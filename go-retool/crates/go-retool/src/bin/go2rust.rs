@@ -22,6 +22,7 @@
 
 use go_retool::callgraph;
 use go_retool::container::scan_container;
+use go_retool::corespec;
 use go_retool::dataflow;
 use go_retool::descriptor;
 use go_retool::handlers;
@@ -457,12 +458,132 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     Ok(())
 }
 
+/// The MACHINE-SPEC of the core of the original: the FULL disassembly of
+/// every function of the work list of the port, with its callees, its
+/// literals (with their EXACT bytes), the types of the contract that it
+/// touches and its callers (the reverse edges of the call graph).
+///
+/// It is the bundle that a free LLM (or an agent) reads to write the body of
+/// a function of the original in Rust: nothing of it is written by hand, it
+/// all comes from the machine code of the engine.
+fn core_spec(
+    data: &[u8],
+    binary: &str,
+    rizin: &str,
+    worklist: &Path,
+    out: &Path,
+    queue_out: &Path,
+) -> Result<(), String> {
+    let started = std::time::Instant::now();
+    let report = scan_container(data).map_err(|e| e.to_string())?;
+    let Some(cand) = report
+        .pclntab_candidates
+        .iter()
+        .max_by_key(|c| (c.names_resolved, c.nfunc))
+    else {
+        return Err("the binary has no pclntab candidate".to_string());
+    };
+    let offset = u64::from_str_radix(cand.file_offset.trim_start_matches("0x"), 16).unwrap_or(0);
+    let opt = ParseOptions {
+        module_index: 0,
+        file_offset: offset,
+        text_base: report
+            .text_base_hint
+            .as_deref()
+            .and_then(|t| u64::from_str_radix(t.trim_start_matches("0x"), 16).ok()),
+        ..Default::default()
+    };
+    let analysis = parse_go118_plus(data, opt).map_err(|e| e.to_string())?;
+    let export = build_export(&analysis, binary);
+    let graph = callgraph::callgraph(data, &export);
+    eprintln!(
+        "go2rust: the call graph of the original: {} functions",
+        graph.functions.len()
+    );
+    let items = corespec::read_worklist(worklist)?;
+    eprintln!(
+        "go2rust: the work list of the port: {} functions",
+        items.len()
+    );
+    let (indexes, unresolved) = corespec::resolve(&items, &graph);
+    eprintln!(
+        "go2rust: {} functions of the work list are in the binary, {} are not",
+        indexes.iter().filter(|i| i.is_some()).count(),
+        unresolved.len()
+    );
+    // The blocks of code, in the order of the address: the state of the
+    // session of rizin depends on the order, and the artifact has to be the
+    // same in every run.
+    let mut blocks: Vec<(u64, u64)> = Vec::new();
+    for index in indexes.iter().flatten() {
+        let function = &graph.functions[*index];
+        blocks.push((function.va, function.size));
+    }
+    blocks.sort_by_key(|(va, _)| *va);
+    blocks.dedup_by_key(|(va, _)| *va);
+    let insns = corespec::disassemble(rizin, Path::new(binary), &blocks)?;
+    eprintln!(
+        "go2rust: the disassembly of {} functions of the core: {:?}",
+        blocks.len(),
+        started.elapsed()
+    );
+    let callers = corespec::callers_of(&graph);
+    let descriptors = descriptors_of(data);
+    let contract = corespec::Contract::of(&descriptors);
+    let map = handlers::Map::of(data);
+    let spec = corespec::spec_of(
+        &items,
+        &indexes,
+        &graph,
+        &insns,
+        &callers,
+        &contract,
+        &map,
+        data,
+        unresolved,
+    );
+    let bundle = corespec::to_json(&spec);
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("the directory of the bundle could not be created: {e}"))?;
+    }
+    std::fs::write(out, &bundle).map_err(|e| format!("the bundle could not be written: {e}"))?;
+    if let Some(parent) = queue_out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::write(queue_out, corespec::to_queue(&spec))
+        .map_err(|e| format!("the queue could not be written: {e}"))?;
+    eprintln!(
+        "go2rust: the spec of the core: {} functions, {} instructions, {} bytes of the bundle",
+        spec.summary.functions,
+        spec.summary.instructions,
+        bundle.len()
+    );
+    eprintln!(
+        "go2rust: {} functions carry the disassembly, {} do not",
+        spec.summary.with_disassembly,
+        spec.summary.without_disassembly
+    );
+    eprintln!(
+        "go2rust: the instructions per function: the mean is {}, the median is {}",
+        spec.summary.mean,
+        spec.summary.median
+    );
+    eprintln!(
+        "go2rust: the whole bundle took {:?}",
+        started.elapsed()
+    );
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         println!("usage: go2rust <binary> [--out generated.rs] [--package <prefix>]");
         println!("       go2rust <binary> --decompile [--evidence-dir <dir>] [--port-out <file>]");
         println!("                       [--gostub-dir <dir>] [--rizin <bin>]");
+        println!("       go2rust <binary> --core-spec [--out <file>] [--queue-out <file>]");
+        println!("                       [--worklist <file>] [--rizin <bin>]");
         if args.is_empty() {
             process::exit(2);
         }
@@ -475,6 +596,8 @@ fn main() {
     let mut port_out = PathBuf::from("artifacts/re/port/port_generated.rs");
     let mut gostub_dir = PathBuf::from("artifacts/re/gostub");
     let mut rizin = String::from("rizin");
+    let mut core_queue = PathBuf::from("artifacts/re/graph/core_queue.tsv");
+    let mut worklist = PathBuf::from("artifacts/re/graph/port_worklist.tsv");
     let mut i = 1usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -501,6 +624,14 @@ fn main() {
             "--rizin" => {
                 i += 1;
                 rizin = args.get(i).cloned().unwrap_or_default();
+            }
+            "--queue-out" => {
+                i += 1;
+                core_queue = PathBuf::from(args.get(i).cloned().unwrap_or_default());
+            }
+            "--worklist" => {
+                i += 1;
+                worklist = PathBuf::from(args.get(i).cloned().unwrap_or_default());
             }
             _ => {}
         }
@@ -557,6 +688,26 @@ fn main() {
             .unwrap_or_else(|| "artifacts/re/graph".to_string());
         if let Err(e) = worklist_of(&data, binary, &out_dir) {
             eprintln!("go2rust: the call graph failed: {e}");
+            process::exit(1);
+        }
+        return;
+    }
+    if args.iter().any(|a| a == "--core-spec") {
+        // The bundle of the spec (the `--out` of this mode).
+        let core_out = if out.is_empty() {
+            PathBuf::from("artifacts/re/evidence/core_spec.json")
+        } else {
+            PathBuf::from(&out)
+        };
+        if let Err(e) = core_spec(
+            &data,
+            binary,
+            &rizin,
+            &worklist,
+            &core_out,
+            &core_queue,
+        ) {
+            eprintln!("go2rust: the spec of the core failed: {e}");
             process::exit(1);
         }
         return;

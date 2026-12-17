@@ -776,6 +776,41 @@ jobs:
           git diff --no-index --stat artifacts/re/graph/port_worklist.tsv /tmp/graph/port_worklist.tsv || true
           TOTAL=$(wc -l < /tmp/graph/port_worklist.tsv)
           echo "::notice::the work list of the port: $TOTAL lines (the functions of the own code of the app that the RPCs need)"
+      # THE MACHINE-SPEC OF THE CORE (the code of the original, for the port).
+      #
+      # The work list says WHAT the port has to write; the spec says HOW the
+      # original does it: the FULL disassembly of every function of the work
+      # list (the text of rizin), the functions that it calls, the literals
+      # that it builds (with their exact bytes), the types of the contract
+      # that it touches and the callers that need it.  It is the bundle that
+      # an agent (or a free LLM) reads to write the body of a function of
+      # the original in Rust.
+      - name: "the spec of the core (the machine code of the original)"
+        run: |
+          set -u -o pipefail
+          BIN=go-retool/target/release/go2rust
+          ENGINE=/tmp/agy-engine/assets/runtime/bin/liblanguage_server.so
+          if [ ! -f "$ENGINE" ]; then
+            echo "::notice::the engine of the original is not here: the spec of the core is skipped"
+            exit 0
+          fi
+          if [ ! -x /tmp/rizin/bin/rizin ]; then
+            echo "::notice::rizin is not here: the spec of the core is skipped"
+            exit 0
+          fi
+          rm -rf /tmp/corespec
+          mkdir -p /tmp/corespec
+          "$BIN" "$ENGINE" --core-spec \
+            --rizin /tmp/rizin/bin/rizin \
+            --worklist artifacts/re/graph/port_worklist.tsv \
+            --out /tmp/corespec/core_spec.json \
+            --queue-out /tmp/corespec/core_queue.tsv
+          # THE DRIFT: the committed artifacts cannot lie about the original.
+          echo "::notice::the drift of the spec of the core against the committed one:"
+          git diff --no-index --stat artifacts/re/evidence/core_spec.json /tmp/corespec/core_spec.json || true
+          git diff --no-index --stat artifacts/re/graph/core_queue.tsv /tmp/corespec/core_queue.tsv || true
+          WITH=$(grep -c '"disassembly":' /tmp/corespec/core_spec.json || true)
+          echo "::notice::the spec of the core: $WITH functions carry the disassembly of the original"
       # THE GO TO RUST TRANSPILER (the mechanical part of the port).
       #
       # The port of the original has two parts: the reconstruction of the Go
