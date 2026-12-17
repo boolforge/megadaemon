@@ -22,6 +22,7 @@
 
 use go_retool::callgraph;
 use go_retool::container::scan_container;
+use go_retool::descriptor;
 use go_retool::handlers;
 use go_retool::pclntab::ParseOptions;
 use go_retool::protodesc;
@@ -468,6 +469,19 @@ fn main() {
             process::exit(1);
         }
     };
+    if args.iter().any(|a| a == "--contract") {
+        let out_dir = args
+            .iter()
+            .position(|a| a == "--out-dir")
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+            .unwrap_or_else(|| "artifacts/re/contract".to_string());
+        if let Err(e) = contract(&data, binary, &out_dir) {
+            eprintln!("go2rust: the contract failed: {e}");
+            process::exit(1);
+        }
+        return;
+    }
     if args.iter().any(|a| a == "--callgraph") {
         let out_dir = args
             .iter()
@@ -660,4 +674,172 @@ fn worklist_of(data: &[u8], binary: &str, out_dir: &str) -> Result<(), String> {
         roots.len()
     );
     Ok(())
+}
+
+/// The FULL contract of the original: the descriptors of the protobuf that
+/// the generated Go of Google carries (compressed) inside the binary.
+///
+/// Every message, every field (with its number and its type) and every
+/// service (with the type of its request and of its response): the metadata
+/// of Go only holds the types that the code touches, the descriptor holds all
+/// of them.
+fn contract(data: &[u8], binary: &str, out_dir: &str) -> Result<(), String> {
+    let report = scan_container(data).map_err(|e| e.to_string())?;
+    let Some(cand) = report
+        .pclntab_candidates
+        .iter()
+        .max_by_key(|c| (c.names_resolved, c.nfunc))
+    else {
+        return Err("the binary has no pclntab candidate".to_string());
+    };
+    let offset = u64::from_str_radix(cand.file_offset.trim_start_matches("0x"), 16).unwrap_or(0);
+    let opt = ParseOptions {
+        module_index: 0,
+        file_offset: offset,
+        text_base: report
+            .text_base_hint
+            .as_deref()
+            .and_then(|t| u64::from_str_radix(t.trim_start_matches("0x"), 16).ok()),
+        ..Default::default()
+    };
+    let analysis = parse_go118_plus(data, opt).map_err(|e| e.to_string())?;
+    let export = build_export(&analysis, binary);
+    let map = handlers::Map::of(data);
+    // The descriptors of the protobuf are LITERALS inside the binary: the
+    // generated Go of Google writes them as a byte slice, and the first field
+    // of a FileDescriptorProto is the name of the file (which ends with
+    // ".proto").  So the contract is found by looking for that pattern and
+    // reading the descriptor from there.
+    let mut files: Vec<descriptor::FileDescriptor> = Vec::new();
+    let mut failed = 0usize;
+    let mut at = 0usize;
+    while at < data.len() {
+        let Some(found) = data[at..].iter().position(|b| *b == 0x0a) else {
+            break;
+        };
+        let start = at + found;
+        at = start + 1;
+        let Some(&len_byte) = data.get(start + 1) else {
+            continue;
+        };
+        if len_byte < 0x10 || len_byte > 0x7f {
+            continue;
+        }
+        let len = len_byte as usize;
+        let name_at = start + 2;
+        let Some(name) = data.get(name_at..name_at + len) else {
+            continue;
+        };
+        if !name.ends_with(b".proto") {
+            continue;
+        }
+        match descriptor::parse_file(&data[start..]) {
+            Some(file) => {
+                if !file.package.is_empty() {
+                    files.push(file);
+                }
+            }
+            None => failed += 1,
+        }
+    }
+    eprintln!(
+        "go2rust: the descriptors of the protobuf: {} files, {} failed",
+        files.len(),
+        failed
+    );
+    let messages: usize = files.iter().map(|f| f.messages.len()).sum();
+    let services: usize = files.iter().map(|f| f.services.len()).sum();
+    let methods: usize = files
+        .iter()
+        .map(|f| f.services.iter().map(|s| s.methods.len()).sum::<usize>())
+        .sum();
+    eprintln!(
+        "go2rust: the FULL contract: {messages} messages, {services} services, {methods} methods"
+    );
+    std::fs::create_dir_all(out_dir).map_err(|e| format!("the directory could not be created: {e}"))?;
+    let rust = contract_rust(&files);
+    std::fs::write(format!("{out_dir}/contract_full_generated.rs"), rust)
+        .map_err(|e| format!("the contract could not be written: {e}"))?;
+    let mut rows: Vec<serde_json::Value> = Vec::new();
+    for f in &files {
+        for s in &f.services {
+            for m in &s.methods {
+                rows.push(serde_json::json!({
+                    "file": f.name,
+                    "package": f.package,
+                    "service": s.name,
+                    "method": m.name,
+                    "input": m.input_type,
+                    "output": m.output_type,
+                    "client_streaming": m.client_streaming,
+                    "server_streaming": m.server_streaming,
+                }));
+            }
+        }
+    }
+    let json = serde_json::json!({
+        "files": files.len(),
+        "messages": messages,
+        "services": services,
+        "methods": methods,
+        "rows": rows,
+    });
+    std::fs::write(format!("{out_dir}/services.json"), json.to_string())
+        .map_err(|e| format!("the services could not be written: {e}"))?;
+    Ok(())
+}
+
+/// The Rust of the FULL contract: one module per package, one struct per
+/// message, and the fields with the name and the type of the original.
+fn contract_rust(files: &[descriptor::FileDescriptor]) -> String {
+    let mut s = String::new();
+    s.push_str("// GENERATED by md-go2rust: the FULL contract of the ORIGINAL, read\n");
+    s.push_str("// from the descriptors of the protobuf that its binary carries\n");
+    s.push_str("// (compressed).  Every message, every field and every service.\n");
+    s.push_str("// Do not edit it by hand: the CI regenerates it.\n\n");
+    for f in files {
+        if f.messages.is_empty() && f.enums.is_empty() {
+            continue;
+        }
+        let module = f.package.replace('.', "_");
+        s.push_str(&format!("/// The contract of `{}`.\n", f.name));
+        s.push_str(&format!("pub mod {module} {{\n"));
+        for m in &f.messages {
+            s.push_str(&format!("    /// The message `{}`.\n", m.name));
+            s.push_str("    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]\n");
+            s.push_str(&format!("    pub struct {} {{\n", m.name));
+            for field in &m.fields {
+                s.push_str(&format!(
+                    "        /// The field `{}` (number {}).\n",
+                    field.name, field.number
+                ));
+                s.push_str(&format!(
+                    "        #[serde(default, rename = \"{}\")]\n",
+                    field.json_name.replace('"', "")
+                ));
+                let kind = match field.kind {
+                    1 | 13 | 14 => "i32",
+                    2 => "i64",
+                    3 => "u64",
+                    4 => "u32",
+                    5 => "f32",
+                    6 => "f64",
+                    8 => "String",
+                    _ => "serde_json::Value",
+                };
+                let kind = if descriptor::is_repeated(field) {
+                    format!("Vec<{kind}>")
+                } else {
+                    format!("Option<{kind}>")
+                };
+                s.push_str(&format!(
+                    "        pub {}: {kind},\n",
+                    field.name.replace('.', "_")
+                ));
+            }
+            s.push_str("    }\n");
+        }
+        s.push_str("}\n\n");
+    }
+    s
 }
