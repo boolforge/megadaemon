@@ -265,28 +265,27 @@ pub fn etapa_apk_profunda(ruta: &str, buscar: Option<&str>, informe: &mut Inform
         "apk",
         "the deep analysis of the original",
         if ok {
-            format!("{} bytes of report", deep.to_string().len())
+            format!("{} bytes of analysis", deep.to_string().len())
         } else {
             format!("the analysis failed: {}", deep)
         },
     );
-    if let Some(libs) = deep.get("native_libraries").and_then(|v| v.as_array()) {
-        let nombres: Vec<String> = libs
+    // The deobfuscation: the names that the obfuscator hid, with the role
+    // that each one plays and the confidence of the guess.
+    if let Some(renames) = deep.get("renames").and_then(|v| v.as_array()) {
+        let obfuscated = renames
             .iter()
-            .filter_map(|l| {
-                let name = l.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                let size = l.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-                Some(format!("{name} ({size} bytes)"))
-            })
-            .collect();
+            .filter(|r| r.get("obfuscated").and_then(|v| v.as_str()).is_some())
+            .count();
+        let classes = renames
+            .iter()
+            .filter(|r| r.get("kind").and_then(|v| v.as_str()) == Some("class"))
+            .count();
         informe.anota(
             "apk",
-            "the native libraries of the original",
-            nombres.join(", "),
+            "the deobfuscation of the original",
+            format!("{obfuscated} names ({classes} classes) with their role and their confidence"),
         );
-    }
-    if let Some(sig) = deep.get("obfuscation") {
-        informe.anota("apk", "the obfuscation of the original", sig.to_string());
     }
     if let Some(endpoints) = deep.get("endpoints").and_then(|v| v.as_array()) {
         let n = endpoints.len();
@@ -294,9 +293,94 @@ pub fn etapa_apk_profunda(ruta: &str, buscar: Option<&str>, informe: &mut Inform
             informe.anota("apk", "the endpoints of the original", format!("{n} endpoints"));
         }
     }
+    // The whole analysis goes into the report: it IS the reverse engineering
+    // of the original (the obfuscation, the classification, the call graph,
+    // the native libraries and the findings).
+    informe.anota("apk", "the analysis of the original, complete", deep.to_string());
     // The classes that match are decompiled (the reader of the DEX of the
     // archive is the one that parses the entries).
     etapa_paquete_por_ruta(ruta, buscar, informe);
+    // The native libraries of the original: the engine is a GO binary and it
+    // is analyzed with the NATIVE extractor (the pclntab).
+    if let Ok(datos) = fs::read(ruta) {
+        etapa_nativas(&datos, informe);
+    }
+}
+
+/// The native libraries of the original (the engine of Go, analyzed natively).
+///
+/// The engine of the app is 181 MB of Go: its RE is the pclntab, and the
+/// extractor is native (`rust-core/src/go_retool.rs`).  The packages that come
+/// out are compared with the Rust that replaces them, so the gap of the port
+/// is measured on every push.
+pub fn etapa_nativas(datos: &[u8], informe: &mut Informe) {
+    let dir = std::env::temp_dir().join("md-re-pipeline-nativas");
+    let _ = fs::create_dir_all(&dir);
+    for nombre in entradas_zip(datos) {
+        if !nombre.ends_with(".so") {
+            continue;
+        }
+        let Some(bytes) = extraer_entrada(datos, &nombre) else {
+            continue;
+        };
+        let base = nombre.rsplit('/').next().unwrap_or("lib.so").to_string();
+        let ruta = dir.join(&base);
+        if fs::write(&ruta, &bytes).is_err() {
+            continue;
+        }
+        match crate::go_retool::analyze_go_file(&ruta) {
+            Ok(rep) => {
+                let paquetes: Vec<String> = rep
+                    .packages
+                    .iter()
+                    .map(|p| format!("{} ({} functions)", p.package, p.function_count))
+                    .collect();
+                informe.anota(
+                    "native",
+                    format!("the original binary {base}: {} functions of Go", rep.total_functions),
+                    paquetes.join(", "),
+                );
+                let names: Vec<String> = rep.packages.iter().map(|p| p.package.clone()).collect();
+                let cmp = crate::antigravity_parity::compare_engine(&names);
+                informe.anota("native", "the parity of the engine with the Rust", cmp.to_string());
+            }
+            Err(e) => informe.anota("native", format!("{base} could not be analyzed"), e),
+        }
+        let _ = fs::remove_file(&ruta);
+    }
+}
+
+/// The same analysis, but for the libraries that are already on the disk.
+pub fn etapa_nativas_por_nombre(nombres: &[String], informe: &mut Informe) {
+    for nombre in nombres {
+        let ruta = Path::new(nombre);
+        let Ok(bytes) = fs::read(ruta) else {
+            continue;
+        };
+        let base = ruta
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| nombre.clone());
+        match crate::go_retool::analyze_go_file(ruta) {
+            Ok(rep) => {
+                let paquetes: Vec<String> = rep
+                    .packages
+                    .iter()
+                    .map(|p| format!("{} ({} functions)", p.package, p.function_count))
+                    .collect();
+                informe.anota(
+                    "native",
+                    format!("the original binary {base}: {} functions of Go", rep.total_functions),
+                    paquetes.join(", "),
+                );
+                let names: Vec<String> = rep.packages.iter().map(|p| p.package.clone()).collect();
+                let cmp = crate::antigravity_parity::compare_engine(&names);
+                informe.anota("native", "the parity of the engine with the Rust", cmp.to_string());
+            }
+            Err(e) => informe.anota("native", format!("{base} could not be analyzed"), e),
+        }
+        let _ = bytes.len();
+    }
 }
 
 /// The stage of an APK/JAR: every DEX inside goes through the DEX stage.
@@ -431,7 +515,13 @@ pub fn ejecutar(ruta: &Path, buscar: Option<&str>) -> Result<Informe, String> {
         Tipo::Apk => etapa_apk_profunda(&ruta.to_string_lossy(), buscar, &mut informe),
         Tipo::Jar => etapa_paquete(&datos, buscar, &mut informe),
         Tipo::Oat | Tipo::Vdex | Tipo::Art => etapa_imagen(&datos, tipo, &mut informe),
-        Tipo::Elf => etapa_elf(&datos, &mut informe),
+        Tipo::Elf => {
+            etapa_elf(&datos, &mut informe);
+            // A Go binary (the engine of the app) is analyzed with the native
+            // extractor and compared with the Rust that replaces it.
+            let nombres = vec![ruta.to_string_lossy().to_string()];
+            etapa_nativas_por_nombre(&nombres, &mut informe);
+        }
         Tipo::Zip => {
             let entradas = entradas_zip(&datos);
             informe.anota(

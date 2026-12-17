@@ -143,6 +143,86 @@ pub fn markdown() -> String {
     s
 }
 
+/// One package of the ORIGINAL engine and the Rust that covers it.
+///
+/// The packages are the ones MEASURED in the original binary (the pclntab of
+/// the 181 MB of the language server, extracted natively: 161,682 functions
+/// in 42,352 of them of the own code of the app, the package
+/// `google3/third_party/jetski/*`).
+#[derive(Debug, Clone, Copy)]
+pub struct EngineFeature {
+    /// The package of the original.
+    pub package: &'static str,
+    /// The Rust module of the daemon that covers it (empty: there is none yet).
+    pub rust: &'static str,
+}
+
+/// The declared parity of the ENGINE: the package of the original and the
+/// Rust that replaces it.
+///
+/// An empty `rust` means that the Rust does NOT cover that package yet: the
+/// comparison reports it as a gap (the gap is the backlog of the port, and it
+/// is measured on every push).
+pub fn engine_features() -> Vec<EngineFeature> {
+    vec![
+        EngineFeature { package: "google3/third_party/jetski/language_server_pb", rust: "antigravity_endpoint" },
+        EngineFeature { package: "google3/third_party/jetski/language_server", rust: "antigravity_bridge" },
+        EngineFeature { package: "google3/third_party/jetski/api_server_pb", rust: "antigravity_endpoint" },
+        EngineFeature { package: "google3/third_party/jetski/extension_server_pb", rust: "mcp_ext" },
+        EngineFeature { package: "google3/third_party/jetski/codeium_common_pb", rust: "antigravity_intel" },
+        EngineFeature { package: "google3/third_party/jetski/chat_pb", rust: "antigravity_sessions" },
+        EngineFeature { package: "google3/third_party/jetski/jetbox_state_pb", rust: "antigravity_model" },
+        EngineFeature { package: "google3/third_party/jetski/project_pb", rust: "antigravity_sessions" },
+        EngineFeature { package: "google3/third_party/jetski/hooks_pb", rust: "agy_instrumentation" },
+        EngineFeature { package: "google3/third_party/jetski/product_api_pb/v1", rust: "antigravity_endpoint" },
+        EngineFeature { package: "google3/third_party/jetski/terminal", rust: "agy-next (the PTY)" },
+        EngineFeature { package: "google3/third_party/jetski/cortex", rust: "agy-agent" },
+        EngineFeature { package: "google3/third_party/jetski/cortex/core/tools", rust: "mcp_ext" },
+        EngineFeature { package: "google3/third_party/jetski/cortex/utils/mcp", rust: "mcp_server" },
+        EngineFeature { package: "google3/third_party/jetski/cortex/trajectory", rust: "antigravity_sessions" },
+        EngineFeature { package: "google3/third_party/jetski/language_server/code_assist_client", rust: "antigravity_gateway" },
+        EngineFeature { package: "google3/third_party/jetski/language_server/interceptor", rust: "antigravity_intercept" },
+        EngineFeature { package: "google3/third_party/jetski/language_server/remotecontrol", rust: "antigravity_endpoint" },
+        EngineFeature { package: "google3/third_party/jetski/cortex_pb", rust: "agy-agent" },
+        EngineFeature { package: "google3/third_party/jetski/jetski_cortex_pb", rust: "agy-agent" },
+        EngineFeature { package: "google3/third_party/jetski/cortex/customizations", rust: "" },
+        EngineFeature { package: "google3/third_party/jetski/opensearch_clients_pb", rust: "" },
+        EngineFeature { package: "google3/third_party/jetski/seat_management_pb", rust: "" },
+        EngineFeature { package: "google3/third_party/jetski/index_pb", rust: "" },
+        EngineFeature { package: "google3/third_party/jetski/context_module_pb", rust: "" },
+        EngineFeature { package: "google3/third_party/jetski/code_edit/code_edit_pb", rust: "" },
+    ]
+}
+
+/// The comparison of the ENGINE: the packages of the original (measured at
+/// run time) against the Rust that replaces them.
+pub fn compare_engine(packages: &[String]) -> Value {
+    let declared = engine_features();
+    let mut covered = 0usize;
+    let mut gap: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for p in packages {
+        // The generics of connectrpc are counted with the package of their
+        // generic: the name of the package is what comes before the bracket.
+        let base = p.split('[').next().unwrap_or(p).to_string();
+        if seen.contains(&base) {
+            continue;
+        }
+        seen.push(base.clone());
+        match declared.iter().find(|f| f.package == base) {
+            Some(f) if !f.rust.is_empty() => covered += 1,
+            _ => gap.push(base),
+        }
+    }
+    let total = seen.len();
+    json!({
+        "packages_of_the_original": total,
+        "packages_with_a_rust_counterpart": covered,
+        "coverage_pct": if total == 0 { 100 } else { covered * 100 / total },
+        "gap": gap,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
