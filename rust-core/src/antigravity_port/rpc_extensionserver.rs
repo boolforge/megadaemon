@@ -19,4 +19,13 @@ impl crate::antigravity_rpc::ExtensionServerService for Engine {
     > {
         Engine::heartbeat(self, request)
     }
+    fn send_terminal_input(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputResponse,
+        PortError,
+    > {
+        Engine::send_terminal_input(self, request)
+    }
 }

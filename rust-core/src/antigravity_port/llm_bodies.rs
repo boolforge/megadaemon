@@ -6,9 +6,13 @@
 //! (`artifacts/re/evidence/llm_spec.json`).  Do not edit it by hand: the CI
 //! regenerates it and reports the drift.
 //!
-//! MEASURED (2026-12-17): every body here was checked against the
-//! contract of the protobuf before it was admitted: the fields that it sets
-//! exist in the message of the original.
+//! MEASURED (2026-12-17): a body enters the port only after FIVE gates:
+//! it carries the messages of the original (the literals of the evidence,
+//! compared by skeleton), it PARSES (rustfmt is the parser), it does not
+//! call itself (the delegation would recurse), every API that it names
+//! EXISTS (the contract and the Engine) and the fields that it sets exist
+//! in the message of the original.  The bodies that fail a gate stay
+//! queued for the next run of the parasite.
 
 use crate::antigravity_rpc::PortError;
 
@@ -20,11 +24,11 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
     pub(super) fn accept_terms_of_service(
-    &self,
-    request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest,
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest,
     ) -> Result<
-    crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse,
-    PortError,
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse,
+        PortError,
     >{
         Err(PortError {
             message: "AcceptTermsOfService is deprecated and no longer supported".to_string(),
@@ -56,7 +60,7 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse,
         PortError,
     > {
-        Ok(crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse {})
+        Ok(AcknowledgeCodeActionStepResponse {})
     }
 
     /// The RPC `AddTrackedWorkspace` of the original (languageServerService).
@@ -120,8 +124,8 @@ impl Engine {
                 let first_line = content.lines().next().unwrap_or("").trim().to_string();
                 if !first_line.is_empty() {
                     return Ok(crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse {
-    exists: Some(first_line),
-    });
+                    exists: Some(first_line),
+                });
                 }
             }
         }
@@ -181,14 +185,12 @@ impl Engine {
                 })
             }
         };
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeResponse {
-                success: None,
-                error_message: None,
-                summary: None,
-                diff_patch: None,
-            },
-        )
+        Ok(CheckoutWorktreeResponse {
+            success: None,
+            error_message: None,
+            summary: None,
+            diff_patch: None,
+        })
     }
 
     /// The RPC `CloseTerminal` of the original (languageServerService).
@@ -202,7 +204,7 @@ impl Engine {
         crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse,
         PortError,
     > {
-        Ok(crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse {})
+        Ok(CloseTerminalResponse {})
     }
 
     /// The RPC `CogCommit` of the original (languageServerService).
@@ -317,7 +319,7 @@ impl Engine {
                 message: "got CreateWorktreeRequest with deprecated repo_path field".to_string(),
             });
         }
-        let response = crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeResponse {
+        let response = CreateWorktreeResponse {
             worktree_dir_uri: None,
             worktree_name: None,
         };
@@ -554,11 +556,9 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse,
         PortError,
     > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse {
-                stopped_conversation_ids: vec![],
-            },
-        )
+        Ok(ForceStopCascadeTreeResponse {
+            stopped_conversation_ids: vec![],
+        })
     }
 
     /// The RPC `GenerateSkillInstallationCL` of the original (languageServerService).
@@ -576,24 +576,6 @@ impl Engine {
             message: "GenerateSkillInstallationCL is only available in Google environments"
                 .to_string(),
         })
-    }
-
-    /// The RPC `GetAllCascadeTrajectories` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_all_cascade_trajectories(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesResponse,
-        PortError,
-    > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesResponse {
-                trajectory_summaries: Vec::new(),
-            },
-        )
     }
 
     /// The RPC `GetAllCustomAgentConfigs` of the original (languageServerService).
@@ -624,22 +606,6 @@ impl Engine {
         Ok(
             crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse {
                 skills: vec![],
-            },
-        )
-    }
-
-    /// The RPC `GetAllWorkflows` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_all_workflows(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsResponse, PortError>
-    {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsResponse {
-                workflows: Vec::new(),
             },
         )
     }
@@ -687,47 +653,6 @@ impl Engine {
         Err(PortError {
             message: "deprecated".to_string(),
         })
-    }
-
-    /// The RPC `GetCascadeModelConfigData` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_cascade_model_config_data(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeModelConfigDataRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData, PortError>
-    {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData {
-                client_model_configs: Vec::new(),
-                client_model_sorts: Vec::new(),
-                default_override_model_config: None,
-                battle_mode_model_configs: Vec::new(),
-                battle_mode_model_sorts: Vec::new(),
-                error_message: None,
-            },
-        )
-    }
-
-    /// The RPC `GetCascadeModelConfigs` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_cascade_model_configs(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse,
-        PortError,
-    > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse {
-                client_model_configs: Vec::new(),
-                client_model_sorts: Vec::new(),
-                default_override_model_config: None,
-            },
-        )
     }
 
     /// The RPC `GetCascadeTrajectorySteps` of the original (languageServerService).
@@ -842,11 +767,7 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse,
         PortError,
     > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse {
-                states: vec![],
-            },
-        )
+        Ok(GetCustomizationStatesResponse { states: vec![] })
     }
 
     /// The RPC `GetDebugDiagnostics` of the original (languageServerService).
@@ -860,11 +781,9 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse,
         PortError,
     > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse {
-                language_server_diagnostics: None,
-            },
-        )
+        Ok(GetDebugDiagnosticsResponse {
+            language_server_diagnostics: None,
+        })
     }
 
     /// The RPC `GetJJWorktrees` of the original (languageServerService).
@@ -895,29 +814,6 @@ impl Engine {
         })
     }
 
-    /// The RPC `GetLocalUserInfo` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_local_user_info(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoResponse, PortError>
-    {
-        let home_dir = crate::antigravity_rpc::fs::local::home_dir().map_err(|_| PortError {
-            message: "failed to get home directory".to_string(),
-        })?;
-        let home_dir_uri = home_dir.uri();
-        let username = crate::antigravity_rpc::language_server::local_username().ok();
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoResponse {
-                username,
-                home_dir_uri: Some(serde_json::Value::String(home_dir_uri)),
-                machine_type: None,
-            },
-        )
-    }
-
     /// The RPC `GetMcpServerStates` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -933,24 +829,6 @@ impl Engine {
             states: vec![],
             is_loading: None,
         }
-    }
-
-    /// The RPC `GetMcpServerTemplates` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_mcp_server_templates(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse,
-        PortError,
-    > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse {
-                templates: Vec::new(),
-            },
-        )
     }
 
     /// The RPC `GetMendelFlags` of the original (languageServerService).
@@ -986,40 +864,6 @@ impl Engine {
         )
     }
 
-    /// The RPC `GetModelStatuses` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_model_statuses(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesResponse,
-        PortError,
-    > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesResponse {
-                model_status_infos: Vec::new(),
-            },
-        )
-    }
-
-    /// The RPC `GetProfileData` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_profile_data(
-        &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataResponse,
-        PortError,
-    > {
-        Ok(crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataResponse {
-    profile_picture_url: Some(serde_json::Value::String("8".to_string())),
-    })
-    }
-
     /// The RPC `GetRemoteControlInfo` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -1053,12 +897,12 @@ impl Engine {
         for uri in &request.repo_uris {
             if let Some(uri_str) = uri.as_str() {
                 repos.push(serde_json::json!({
-                "uri": uri_str,
-                "exists": true
+                    "uri": uri_str,
+                    "exists": true
                 }));
             }
         }
-        Ok(crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosResponse { repos })
+        Ok(GetRepoInfosResponse { repos })
     }
 
     /// The RPC `GetRevertPreview` of the original (languageServerService).
@@ -1081,68 +925,6 @@ impl Engine {
         Err(PortError {
             message: format!("cascade_id is required: @"),
         })
-    }
-
-    /// The RPC `GetRevisionArtifact` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_revision_artifact(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactResponse,
-        PortError,
-    > {
-        let repo_path_uri = match request.repo_path_uri {
-            Some(ref v) => match v.as_str() {
-                Some(s) => s,
-                None => {
-                    return Err(PortError {
-                        message: "repo_path_uri is required".to_string(),
-                    })
-                }
-            },
-            None => {
-                return Err(PortError {
-                    message: "repo_path_uri is required".to_string(),
-                })
-            }
-        };
-        if repo_path_uri.is_empty() {
-            return Err(PortError {
-                message: "repo_path_uri is required".to_string(),
-            });
-        }
-        let path = crate::antigravity_rpc::fs::PathFromURIStringAndFS(repo_path_uri, None)
-            .map_err(|e| PortError {
-                message: format!("the host failed to answer: {}", e),
-            })?;
-        let repo =
-            crate::antigravity_rpc::vcs::GetRepositoryForDir(&path).map_err(|e| PortError {
-                message: format!("the host failed to answer: {}", e),
-            })?;
-        let base_commit = request
-            .base_commit
-            .and_then(|v| v.as_str().map(|s| s.to_string()))
-            .unwrap_or_default();
-        let patch = repo
-            .GetPatchStringShellWithOptions(&base_commit, "@")
-            .map_err(|e| PortError {
-                message: format!("the host failed to answer: {}", e),
-            })?;
-        let stats =
-            crate::antigravity_rpc::language_server::computePatchStats(&patch).map_err(|e| {
-                PortError {
-                    message: format!("the host failed to answer: {}", e),
-                }
-            })?;
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactResponse {
-                stats: Some(serde_json::to_value(stats).unwrap_or_default()),
-                patch: Some(serde_json::Value::String(patch)),
-            },
-        )
     }
 
     /// The RPC `GetSidecarEvents` of the original (languageServerService).
@@ -1201,27 +983,6 @@ impl Engine {
         Err(PortError {
             message: "GetSkillMarketplaceLink is only available in Google environments".to_string(),
         })
-    }
-
-    /// The RPC `GetStatus` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_status(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse, PortError>
-    {
-        let mut val = serde_json::Map::new();
-        val.insert(
-            "status".to_string(),
-            serde_json::Value::String("0".to_string()),
-        );
-        Ok(
-            crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse {
-                status: Some(serde_json::Value::Object(val)),
-            },
-        )
     }
 
     /// The RPC `GetTermsOfService` of the original (languageServerService).
@@ -1290,49 +1051,6 @@ impl Engine {
         backend.get_turn_diff(request)
     }
 
-    /// The RPC `GetUnleashData` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_unleash_data(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataResponse, PortError>
-    {
-        let metadata = crate::third_party::jetski::language_server::metadata_provider::metadata_provider::get_metadata(request.metadata.clone());
-        let unleash_wrapper_factory =
-            crate::third_party::jetski::unleash::unleash::UnleashWrapperFactory {};
-        let unleash_wrapper = unleash_wrapper_factory.new_unleash_wrapper();
-        let experiment_config = unleash_wrapper.get_experiment_config();
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataResponse {
-                context: metadata,
-                experiment_config: Some(experiment_config),
-            },
-        )
-    }
-
-    /// The RPC `GetUserAnalyticsSummary` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_user_analytics_summary(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse,
-        PortError,
-    > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse {
-                completion_statistics: None,
-                completions_by_day: Vec::new(),
-                completions_by_language: Vec::new(),
-                chats_by_model: Vec::new(),
-            },
-        )
-    }
-
     /// The RPC `GetUserMemories` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -1361,23 +1079,6 @@ impl Engine {
         })
     }
 
-    /// The RPC `GetUserStatus` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_user_status(
-        &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusResponse,
-        PortError,
-    > {
-        Ok(crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusResponse {
-    user_status: None,
-    plan_info: None,
-    })
-    }
-
     /// The RPC `GetUserTrajectoryDebug` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -1392,24 +1093,6 @@ impl Engine {
         Err(PortError {
             message: "trajectory manager not initialized".to_string(),
         })
-    }
-
-    /// The RPC `GetVersionControlState` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_version_control_state(
-        &self,
-        request: crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateResponse,
-        PortError,
-    > {
-        Ok(crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateResponse {
-    state: Some(serde_json::json!({
-    "status": "0"
-    })),
-    })
     }
 
     /// The RPC `GetWebDocsOptions` of the original (languageServerService).
@@ -1467,31 +1150,13 @@ impl Engine {
                 let mut resolved = s.to_string();
                 if resolved.starts_with('@') {}
                 workspaces.push(serde_json::json!({
-                "uri": resolved,
+                    "uri": resolved,
                 }));
             }
         }
         Ok(
             crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsResponse {
                 workspaces,
-            },
-        )
-    }
-
-    /// The RPC `GetWorkspaceEditState` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_workspace_edit_state(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateResponse,
-        PortError,
-    > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateResponse {
-                workspace_edits: Vec::new(),
             },
         )
     }
@@ -1700,56 +1365,6 @@ impl Engine {
         })
     }
 
-    /// The RPC `ListTerminals` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn list_terminals(
-        &self,
-        request: crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsResponse,
-        PortError,
-    > {
-        let _ = request;
-        Ok(
-            crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsResponse {
-                terminals: Vec::new(),
-            },
-        )
-    }
-
-    /// The RPC `LoadSharedTrajectory` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn load_shared_trajectory(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryResponse,
-        PortError,
-    > {
-        let path = request
-            .path
-            .and_then(|v| v.as_str().map(|s| s.to_string()))
-            .ok_or_else(|| PortError {
-                message: "path is required".to_string(),
-            })?;
-
-        if path.is_empty() {
-            return Err(PortError {
-                message: "path is required".to_string(),
-            });
-        }
-
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryResponse {
-                cascade_id: Some(serde_json::Value::String(path)),
-            },
-        )
-    }
-
     /// The RPC `ManageSidecar` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -1762,22 +1377,6 @@ impl Engine {
         Err(PortError {
             message: "failed to disable sidecar".to_string(),
         })
-    }
-
-    /// The RPC `MigrateApiKey` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn migrate_api_key(
-        &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse,
-        PortError,
-    > {
-        Ok(crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse {
-    session_token: Some(serde_json::Value::String("8".to_string())),
-    })
     }
 
     /// The RPC `ProvideCompletionFeedback` of the original (languageServerService).
@@ -1903,7 +1502,7 @@ impl Engine {
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse, PortError>
     {
-        Ok(crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse {})
+        Ok(RefreshMcpServersResponse {})
     }
 
     /// The RPC `RemoveTrackedWorkspace` of the original (languageServerService).
@@ -1999,29 +1598,6 @@ impl Engine {
         })
     }
 
-    /// The RPC `ResolveContextUri` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn resolve_context_uri(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriResponse, PortError>
-    {
-        if request.uri.is_none() {
-            return Err(PortError {
-                message: "uri is required".to_string(),
-            });
-        }
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriResponse {
-                ok: Some("false".to_string()),
-                reason: Some(serde_json::Value::String("uri is required".to_string())),
-                item: None,
-            },
-        )
-    }
-
     /// The RPC `ResolveOutstandingSteps` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -2034,34 +1610,6 @@ impl Engine {
         PortError,
     > {
         Ok(crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsResponse {})
-    }
-
-    /// The RPC `ResolveWorkspaceUrlPreview` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn resolve_workspace_url_preview(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse,
-        PortError,
-    > {
-        let url = request
-            .url
-            .and_then(|v| v.as_str().map(|s| s.to_string()))
-            .unwrap_or_default();
-        if url.is_empty() {
-            return Err(PortError {
-                message: "URL cannot be empty".to_string(),
-            });
-        }
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse {
-                title: Some(serde_json::Value::String(url)),
-                resource_type: Some(1),
-            },
-        )
     }
 
     /// The RPC `Restart` of the original (languageServerService).
@@ -2107,22 +1655,6 @@ impl Engine {
         Err(PortError {
             message: "provider_id is required".to_string(),
         })
-    }
-
-    /// The RPC `SearchDriveFiles` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn search_drive_files(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesResponse, PortError>
-    {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesResponse {
-                files: Vec::new(),
-            },
-        )
     }
 
     /// The RPC `SearchMarketplaceCustomizations` of the original (languageServerService).
@@ -2379,26 +1911,6 @@ impl Engine {
         })
     }
 
-    /// The RPC `StartBattleMode` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn start_battle_mode(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeResponse, PortError>
-    {
-        for path in &request.agent_paths {
-            println!("Received StartBattleModeRequest: {}", path);
-        }
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeResponse {
-                children_conversation_ids: Vec::new(),
-                start_step_index: None,
-            },
-        )
-    }
-
     /// The RPC `StartCascade` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -2516,24 +2028,6 @@ impl Engine {
         Err(PortError {
             message: "@".to_string(),
         })
-    }
-
-    /// The RPC `SubscribeToSidecars` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn subscribe_to_sidecars(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse,
-        PortError,
-    > {
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse {
-                sidecars: Vec::new(),
-            },
-        )
     }
 
     /// The RPC `ToggleMcpServer` of the original (languageServerService).
@@ -2654,27 +2148,6 @@ impl Engine {
         )
     }
 
-    /// The RPC `WatchDirectory` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn watch_directory(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryResponse, PortError>
-    {
-        if request.uris.is_empty() {
-            return Err(PortError {
-                message: "no URIs provided to watch".to_string(),
-            });
-        }
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryResponse {
-                uri: request.uris,
-            },
-        )
-    }
-
     /// The RPC `WatchVersionControlState` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -2706,11 +2179,7 @@ impl Engine {
                 message: "workspace_uri is required".to_string(),
             });
         }
-        Ok(
-            crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateResponse {
-                state: None,
-            },
-        )
+        Ok(WatchVersionControlStateResponse { state: None })
     }
 
     /// The RPC `WellSupportedLanguages` of the original (languageServerService).

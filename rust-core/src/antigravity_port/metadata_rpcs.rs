@@ -469,15 +469,6 @@ impl LanguageServerService for Engine {
     > {
         Engine::generate_skill_installation_c_l(self, request)
     }
-    fn get_all_cascade_trajectories(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesResponse,
-        PortError,
-    > {
-        Engine::get_all_cascade_trajectories(self, request)
-    }
     fn get_all_custom_agent_configs(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsRequest,
@@ -493,13 +484,6 @@ impl LanguageServerService for Engine {
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse, PortError>
     {
         Engine::get_all_skills(self, request)
-    }
-    fn get_all_workflows(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsResponse, PortError>
-    {
-        Engine::get_all_workflows(self, request)
     }
     fn get_battle_worktree_diff(
         &self,
@@ -518,22 +502,6 @@ impl LanguageServerService for Engine {
         PortError,
     > {
         Engine::get_cascade_memories(self, request)
-    }
-    fn get_cascade_model_config_data(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeModelConfigDataRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData, PortError>
-    {
-        Engine::get_cascade_model_config_data(self, request)
-    }
-    fn get_cascade_model_configs(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse,
-        PortError,
-    > {
-        Engine::get_cascade_model_configs(self, request)
     }
     fn get_cascade_trajectory_steps(
         &self,
@@ -612,13 +580,6 @@ impl LanguageServerService for Engine {
     {
         Engine::get_knowledge_items(self, request)
     }
-    fn get_local_user_info(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoResponse, PortError>
-    {
-        Engine::get_local_user_info(self, request)
-    }
     fn get_mcp_server_states(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesRequest,
@@ -627,15 +588,6 @@ impl LanguageServerService for Engine {
         PortError,
     > {
         Engine::get_mcp_server_states(self, request)
-    }
-    fn get_mcp_server_templates(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse,
-        PortError,
-    > {
-        Engine::get_mcp_server_templates(self, request)
     }
     fn get_mendel_flags(
         &self,
@@ -650,24 +602,6 @@ impl LanguageServerService for Engine {
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse, PortError>
     {
         Engine::get_model_response(self, request)
-    }
-    fn get_model_statuses(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesResponse,
-        PortError,
-    > {
-        Engine::get_model_statuses(self, request)
-    }
-    fn get_profile_data(
-        &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataResponse,
-        PortError,
-    > {
-        Engine::get_profile_data(self, request)
     }
     fn get_remote_control_info(
         &self,
@@ -691,15 +625,6 @@ impl LanguageServerService for Engine {
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewResponse, PortError>
     {
         Engine::get_revert_preview(self, request)
-    }
-    fn get_revision_artifact(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactResponse,
-        PortError,
-    > {
-        Engine::get_revision_artifact(self, request)
     }
     fn get_sidecar_events(
         &self,
@@ -731,13 +656,6 @@ impl LanguageServerService for Engine {
     > {
         Engine::get_skill_marketplace_link(self, request)
     }
-    fn get_status(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse, PortError>
-    {
-        Engine::get_status(self, request)
-    }
     fn get_terms_of_service(
         &self,
         request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceRequest,
@@ -765,22 +683,6 @@ impl LanguageServerService for Engine {
     > {
         Engine::get_turn_diff(self, request)
     }
-    fn get_unleash_data(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataResponse, PortError>
-    {
-        Engine::get_unleash_data(self, request)
-    }
-    fn get_user_analytics_summary(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse,
-        PortError,
-    > {
-        Engine::get_user_analytics_summary(self, request)
-    }
     fn get_user_memories(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest,
@@ -795,15 +697,6 @@ impl LanguageServerService for Engine {
     {
         Engine::get_user_settings(self, request)
     }
-    fn get_user_status(
-        &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusResponse,
-        PortError,
-    > {
-        Engine::get_user_status(self, request)
-    }
     fn get_user_trajectory_debug(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugRequest,
@@ -812,15 +705,6 @@ impl LanguageServerService for Engine {
         PortError,
     > {
         Engine::get_user_trajectory_debug(self, request)
-    }
-    fn get_version_control_state(
-        &self,
-        request: crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateResponse,
-        PortError,
-    > {
-        Engine::get_version_control_state(self, request)
     }
     fn get_web_docs_options(
         &self,
@@ -848,15 +732,6 @@ impl LanguageServerService for Engine {
         PortError,
     > {
         Engine::get_workspace_changelists(self, request)
-    }
-    fn get_workspace_edit_state(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateResponse,
-        PortError,
-    > {
-        Engine::get_workspace_edit_state(self, request)
     }
     fn git_commit(
         &self,
@@ -940,39 +815,12 @@ impl LanguageServerService for Engine {
     {
         Engine::list_mcp_prompts(self, request)
     }
-    fn list_terminals(
-        &self,
-        request: crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsResponse,
-        PortError,
-    > {
-        Engine::list_terminals(self, request)
-    }
-    fn load_shared_trajectory(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryResponse,
-        PortError,
-    > {
-        Engine::load_shared_trajectory(self, request)
-    }
     fn manage_sidecar(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse, PortError>
     {
         Engine::manage_sidecar(self, request)
-    }
-    fn migrate_api_key(
-        &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse,
-        PortError,
-    > {
-        Engine::migrate_api_key(self, request)
     }
     fn provide_completion_feedback(
         &self,
@@ -1099,13 +947,6 @@ impl LanguageServerService for Engine {
     {
         Engine::reset_onboarding(self, request)
     }
-    fn resolve_context_uri(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriResponse, PortError>
-    {
-        Engine::resolve_context_uri(self, request)
-    }
     fn resolve_outstanding_steps(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsRequest,
@@ -1114,15 +955,6 @@ impl LanguageServerService for Engine {
         PortError,
     > {
         Engine::resolve_outstanding_steps(self, request)
-    }
-    fn resolve_workspace_url_preview(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse,
-        PortError,
-    > {
-        Engine::resolve_workspace_url_preview(self, request)
     }
     fn restart(
         &self,
@@ -1136,13 +968,6 @@ impl LanguageServerService for Engine {
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextResponse, PortError>
     {
         Engine::search_context(self, request)
-    }
-    fn search_drive_files(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesResponse, PortError>
-    {
-        Engine::search_drive_files(self, request)
     }
     fn search_marketplace_customizations(
         &self,
@@ -1270,13 +1095,6 @@ impl LanguageServerService for Engine {
     {
         Engine::skip_onboarding(self, request)
     }
-    fn start_battle_mode(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeResponse, PortError>
-    {
-        Engine::start_battle_mode(self, request)
-    }
     fn start_cascade(
         &self,
         request: crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeRequest,
@@ -1340,15 +1158,6 @@ impl LanguageServerService for Engine {
     > {
         Engine::subscribe_to_mcp_server_states(self, request)
     }
-    fn subscribe_to_sidecars(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse,
-        PortError,
-    > {
-        Engine::subscribe_to_sidecars(self, request)
-    }
     fn toggle_mcp_server(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerRequest,
@@ -1407,13 +1216,6 @@ impl LanguageServerService for Engine {
         PortError,
     > {
         Engine::wait_for_conversation_fully_idle(self, request)
-    }
-    fn watch_directory(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryResponse, PortError>
-    {
-        Engine::watch_directory(self, request)
     }
     fn watch_version_control_state(
         &self,
