@@ -1,6 +1,8 @@
 //! go2rust -- the contract AND the interface of a Go binary, converted to Rust.
 //!
 //! USE: go2rust <binary> [--out generated.rs] [--package <prefix>]
+//!       go2rust <binary> --decompile [--evidence-dir <dir>] [--port-out <file>]
+//!                           [--gostub-dir <dir>] [--rizin <bin>]
 //!
 //! Three things, all of them from the binary itself:
 //!
@@ -12,15 +14,19 @@
 //!   implement it (the pclntab knows every function with its file and its
 //!   line), so the port knows WHERE to look in the original.
 //!
-//! The generated methods have a default body that refuses to lie: they name
-//! the Go function that is still missing.  The surface is complete; the
-//! behavior is filled in, one RPC at a time, against the original.
+//! And with `--decompile`, the EVIDENCE: rizin disassembles the code of
+//! every handler of the original and the tool reads the Go functions that it
+//! calls and the literals that it builds.  From that evidence come the exact
+//! Go reconstruction of the handlers that only refuse, and the Rust port of
+//! the RPCs whose behavior is fully recovered.
 
 use go_retool::container::scan_container;
+use go_retool::handlers;
 use go_retool::pclntab::ParseOptions;
 use go_retool::protodesc;
 use go_retool::symbols::build_export;
 use go_retool::parse_go118_plus;
+use std::path::{Path, PathBuf};
 use std::process;
 
 /// Every function of the OWN CODE of the app, with the file and the line of
@@ -96,10 +102,189 @@ fn candidates(data: &[u8], path: &str) -> Vec<(String, String, i32, u64)> {
     out
 }
 
+/// The decompilation of the handlers of the original: rizin disassembles them
+/// and the tool reads what they call and what they build.
+///
+/// This is the automated reverse engineering: the names, the packages, the
+/// file, the line, the calls and the literals of every handler of the app,
+/// without an agent in the loop.
+fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, gostub: &Path, rizin: &str) -> Result<(), String> {
+    let report = scan_container(data).map_err(|e| e.to_string())?;
+    let Some(cand) = report
+        .pclntab_candidates
+        .iter()
+        .max_by_key(|c| (c.names_resolved, c.nfunc))
+    else {
+        return Err("the binary has no pclntab candidate".to_string());
+    };
+    let offset = u64::from_str_radix(cand.file_offset.trim_start_matches("0x"), 16).unwrap_or(0);
+    let opt = ParseOptions {
+        module_index: 0,
+        file_offset: offset,
+        text_base: report
+            .text_base_hint
+            .as_deref()
+            .and_then(|t| u64::from_str_radix(t.trim_start_matches("0x"), 16).ok()),
+        ..Default::default()
+    };
+    let analysis = parse_go118_plus(data, opt).map_err(|e| e.to_string())?;
+    let export = build_export(&analysis, binary);
+    let services = protodesc::extract_services(data);
+    let rpcs: Vec<handlers::Rpc> = services
+        .iter()
+        .flat_map(|s| {
+            s.methods.iter().map(move |m| handlers::Rpc {
+                service: s.service.clone(),
+                method: m.clone(),
+                package: s.import_path.clone(),
+            })
+        })
+        .collect();
+    eprintln!(
+        "go2rust: {} services, {} RPC methods of the original",
+        services.len(),
+        rpcs.len()
+    );
+    let targets = handlers::resolve(&export, &rpcs);
+    // The blocks of code that the tool reads: the handler of every RPC that
+    // the engine serves, and the stub of the ones that it does not (the stub
+    // carries the answer of the original).
+    let mut blocks: Vec<(u64, usize)> = Vec::new();
+    for t in &targets {
+        if t.kind == handlers::Kind::Served && t.va != 0 {
+            blocks.push((t.va, handlers::count_of(t.size)));
+        }
+    }
+    for t in &targets {
+        if let Some(stub) = &t.stub {
+            if stub.va != 0 {
+                blocks.push((stub.va, handlers::count_of(stub.size)));
+            }
+        }
+    }
+    let insns = handlers::disassemble(rizin, Path::new(binary), &blocks)?;
+    let names = handlers::names_by_address(&export);
+    let map = handlers::Map::of(data);
+    let mut evs = handlers::evidence(&targets, &insns, &names, &map, data);
+    // The paths of the RPCs in the protocol of the original: the binary
+    // carries them as literals, so the port does not compute them.
+    let named: Vec<(String, Vec<String>)> = services
+        .iter()
+        .map(|s| (handlers::trait_name(&s.service), s.methods.clone()))
+        .collect();
+    let paths = handlers::method_paths(data, &named);
+    eprintln!(
+        "go2rust: {} paths of RPC methods read from the binary",
+        paths.len()
+    );
+    // The exact answer of the original for the RPCs that its engine does not
+    // serve: the stub that the original carries builds it.
+    for e in evs.iter_mut() {
+        if e.target.kind != handlers::Kind::NotServed {
+            continue;
+        }
+        let Some(stub) = e.target.stub.clone() else {
+            continue;
+        };
+        let Some(block) = insns.get(&stub.va) else {
+            continue;
+        };
+        let scan = handlers::scan_of(block);
+        let literals = handlers::literals_of(&scan, &map, data);
+        e.stub_literals = literals.clone();
+        e.target.stub_format = literals
+            .iter()
+            .find(|l| l.contains("%q") || l.contains("%s"))
+            .cloned();
+        e.target.path = paths
+            .get(&format!(
+                "{}/{}",
+                handlers::trait_name(&e.target.service),
+                e.target.method
+            ))
+            .cloned();
+        e.target.exact =
+            handlers::exact_message(&e.target, block, &map, data, &paths);
+    }
+
+    // THE EVIDENCE (the artifact).
+    std::fs::create_dir_all(evidence_dir).map_err(|e| format!("the evidence directory could not be created: {e}"))?;
+    std::fs::write(
+        evidence_dir.join("handlers.json"),
+        handlers::report_json(&evs).to_string(),
+    )
+    .map_err(|e| format!("the evidence could not be written: {e}"))?;
+    std::fs::write(
+        evidence_dir.join("handlers.md"),
+        handlers::report_markdown(&evs),
+    )
+    .map_err(|e| format!("the report could not be written: {e}"))?;
+
+    // THE GO RECONSTRUCTIONS (only the ones that the evidence recovers, and
+    // an artifact is NEVER overwritten).
+    let mut written = 0usize;
+    let mut generated: Vec<String> = Vec::new();
+    if std::fs::create_dir_all(gostub).is_ok() {
+        for e in &evs {
+            let go = if e.refusal.is_some() {
+                handlers::go_of(e)
+            } else if e.target.kind == handlers::Kind::NotServed {
+                handlers::go_of_not_served(&e.target)
+            } else {
+                None
+            };
+            let Some(go) = go else {
+                continue;
+            };
+            let name = if e.target.kind == handlers::Kind::Served {
+                format!("{}_{}.go", e.target.receiver, e.target.method)
+            } else {
+                let prefix = e
+                    .target
+                    .service
+                    .strip_suffix("Service")
+                    .unwrap_or(&e.target.service);
+                format!("{prefix}_{}.go", e.target.method)
+            };
+            let path = gostub.join(&name);
+            if std::fs::write(&path, go).is_ok() {
+                written += 1;
+                generated.push(name);
+            }
+        }
+    }
+    generated.sort();
+    let list = generated
+        .iter()
+        .map(|n| format!("{n}\n"))
+        .collect::<String>();
+    let _ = std::fs::write(gostub.join("generated.list"), list);
+
+    // THE RUST PORT (the surface with the body of every RPC that is known).
+    if let Some(parent) = port_out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::write(port_out, handlers::port_rust(&evs))
+        .map_err(|e| format!("the port could not be written: {e}"))?;
+
+    let (served, not_served, exact, pending) = handlers::counters(&evs);
+    eprintln!(
+        "go2rust: the engine of the original serves {served} of the {} RPC methods; {not_served} it does not serve",
+        rpcs.len()
+    );
+    eprintln!(
+        "go2rust: the exact behavior of the original is recovered for {exact} RPC methods; {pending} are pending"
+    );
+    eprintln!("go2rust: {written} Go reconstructions written");
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         println!("usage: go2rust <binary> [--out generated.rs] [--package <prefix>]");
+        println!("       go2rust <binary> --decompile [--evidence-dir <dir>] [--port-out <file>]");
+        println!("                       [--gostub-dir <dir>] [--rizin <bin>]");
         if args.is_empty() {
             process::exit(2);
         }
@@ -108,6 +293,10 @@ fn main() {
     let binary = &args[0];
     let mut out = String::new();
     let mut prefix: Option<String> = None;
+    let mut evidence_dir = PathBuf::from("artifacts/re/evidence");
+    let mut port_out = PathBuf::from("artifacts/re/port/port_generated.rs");
+    let mut gostub_dir = PathBuf::from("artifacts/re/gostub");
+    let mut rizin = String::from("rizin");
     let mut i = 1usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -118,6 +307,22 @@ fn main() {
             "--package" => {
                 i += 1;
                 prefix = args.get(i).cloned();
+            }
+            "--evidence-dir" => {
+                i += 1;
+                evidence_dir = PathBuf::from(args.get(i).cloned().unwrap_or_default());
+            }
+            "--port-out" => {
+                i += 1;
+                port_out = PathBuf::from(args.get(i).cloned().unwrap_or_default());
+            }
+            "--gostub-dir" => {
+                i += 1;
+                gostub_dir = PathBuf::from(args.get(i).cloned().unwrap_or_default());
+            }
+            "--rizin" => {
+                i += 1;
+                rizin = args.get(i).cloned().unwrap_or_default();
             }
             _ => {}
         }
@@ -130,6 +335,20 @@ fn main() {
             process::exit(1);
         }
     };
+    if args.iter().any(|a| a == "--decompile") {
+        if let Err(e) = decompile(
+            &data,
+            binary,
+            &evidence_dir,
+            &port_out,
+            &gostub_dir,
+            &rizin,
+        ) {
+            eprintln!("go2rust: the decompilation failed: {e}");
+            process::exit(1);
+        }
+        return;
+    }
     let (mut files, associated) = protodesc::extract_from_metadata(&data, 64 * 1024);
     eprintln!("go2rust: {} types, {} fields associated", files.len(), associated);
     if let Some(p) = &prefix {

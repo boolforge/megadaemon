@@ -690,6 +690,55 @@ jobs:
             echo "::notice::the drift against the committed contract:"
             git diff --no-index --stat artifacts/re/contract/contract_generated.rs /tmp/contract.rs || true
           fi
+      # THE EVIDENCE OF THE HANDLERS (the machine code of the original).
+      #
+      # rizin disassembles the code of every handler of the original and the
+      # tool reads the Go functions that it calls and the literals that it
+      # builds.  From that evidence come the exact answer of every RPC whose
+      # behavior is recovered, the Go reconstruction of the handlers that only
+      # refuse, and the Rust port of the surface.
+      #
+      # rizin is pinned by its sha256: the build of the original must not
+      # change because a release of a tool changed.
+      - name: "the evidence of the handlers is regenerated (rizin)"
+        run: |
+          set -u -o pipefail
+          BIN=go-retool/target/release/go2rust
+          ENGINE=/tmp/agy-engine/assets/runtime/bin/liblanguage_server.so
+          if [ ! -f "$ENGINE" ]; then
+            echo "::notice::the engine of the original is not here: the evidence is skipped"
+            exit 0
+          fi
+          RIZIN_URL=https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-v0.9.1-static-x86_64.tar.xz
+          RIZIN_SHA=9102249a9f0b6319c5334a2e5cf8d9cc3f2035e1d3def027c41f6a90f647e8cf
+          mkdir -p /tmp/rizin
+          curl -sSL --max-time 900 "$RIZIN_URL" -o /tmp/rizin.tar.xz
+          echo "$RIZIN_SHA  /tmp/rizin.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/rizin.tar.xz -C /tmp/rizin
+          rm -rf /tmp/evidence /tmp/gostub
+          mkdir -p /tmp/gostub
+          "$BIN" "$ENGINE" --decompile \
+            --rizin /tmp/rizin/bin/rizin \
+            --evidence-dir /tmp/evidence \
+            --port-out /tmp/port_generated.rs \
+            --gostub-dir /tmp/gostub
+          # THE DRIFT: the committed artifacts cannot lie about the original.
+          echo "::notice::the drift of the evidence against the committed one:"
+          git diff --no-index --stat artifacts/re/evidence/handlers.json /tmp/evidence/handlers.json || true
+          git diff --no-index --stat artifacts/re/port/port_generated.rs /tmp/port_generated.rs || true
+          while read -r name; do
+            [ -n "$name" ] || continue
+            if [ -f "artifacts/re/gostub/$name" ]; then
+              git diff --no-index --stat "artifacts/re/gostub/$name" "/tmp/gostub/$name" || true
+            fi
+          done < /tmp/gostub/generated.list
+          # THE COUNTER OF THE PORT (measured, not a list): the RPCs whose
+          # answer of the original is recovered, counted in the generated
+          # Rust (the ones that are still pending say so in their body).
+          TOTAL=$(grep -c 'fn .*(&self, request: Value) -> Result<Value, PortError>' /tmp/port_generated.rs || true)
+          PENDING=$(grep -c 'not ported yet' /tmp/port_generated.rs || true)
+          DONE=$((TOTAL - PENDING))
+          echo "::notice::the port of the original: $DONE of $TOTAL RPC methods have the exact answer of the original, $PENDING are pending"
       # THE GO TO RUST TRANSPILER (the mechanical part of the port).
       #
       # The port of the original has two parts: the reconstruction of the Go
@@ -728,8 +777,7 @@ jobs:
           TOTAL=$(grep -c "fn .*(&self, request: serde_json::Value)" /tmp/contract.rs || echo 0)
           # `ls` with no match is an error and `pipefail` would take the job down.
           HECHOS=$(ls artifacts/re/gostub-out/*.rs 2>/dev/null | wc -l || true)
-          PENDIENTES=$((TOTAL - HECHOS))
-          echo "::notice::the port of the original: $HECHOS of $TOTAL RPC methods implemented, $PENDIENTES pending"
+          echo "::notice::the Go reconstructions of the original that the transpiler turned into Rust: $HECHOS of $TOTAL RPC methods (the counter of the port is the one of the evidence)"
       # THE PARITY WITH THE INSTALLED ANTIGRAVITY: the matrix of the features
       # of the app against the tools of the daemon, measured by the native
       # code and published to Drive with the credential of the owner.

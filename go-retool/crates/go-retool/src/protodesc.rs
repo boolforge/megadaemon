@@ -634,6 +634,9 @@ pub fn extract_from_metadata(data: &[u8], window: usize) -> (Vec<ProtoFile>, usi
 #[derive(Debug, Clone)]
 pub struct Service {
     pub package: String,
+    /// The full import path of the generated client of the service (the
+    /// package of the original is the path without its last two elements).
+    pub import_path: String,
     pub service: String,
     pub methods: Vec<String>,
 }
@@ -673,6 +676,16 @@ pub fn extract_services(data: &[u8]) -> Vec<Service> {
             p_start -= 1;
         }
         let package = String::from_utf8_lossy(&data[p_start..p_end]).to_string();
+        // The full import path: the package of the original is the path
+        // without its last two elements (the ones of the generated code).
+        let mut path_start = p_start;
+        while path_start > 0
+            && ((data[path_start - 1] as char).is_ascii_alphanumeric()
+                || matches!(data[path_start - 1], b'_' | b'/' | b'.' | b'-'))
+        {
+            path_start -= 1;
+        }
+        let import_path = String::from_utf8_lossy(&data[path_start..p_end]).to_string();
         let method = String::from_utf8_lossy(&data[m_start..m_end]).to_string();
         // Only the services of the protobuf (their client ends with "Service").
         if service.ends_with("Service") && !method.is_empty() {
@@ -687,6 +700,7 @@ pub fn extract_services(data: &[u8]) -> Vec<Service> {
                 }
                 None => groups.push(Service {
                     package: package.clone(),
+                    import_path: import_path.clone(),
                     service: service.clone(),
                     methods: vec![method.clone()],
                 }),
@@ -813,6 +827,108 @@ pub fn services_to_rust_mapped(
     s
 }
 
+/// The handlers of the original: the functions of the app whose receiver is
+/// a server or a service (the RPC handlers).
+pub fn handlers_of_the_app(export: &crate::symbols::SymbolExport) -> Vec<Handler> {
+    let mut out = Vec::new();
+    for f in &export.functions {
+        let Some((recv, meth)) = f.name.rsplit_once(").") else {
+            continue;
+        };
+        let meth = meth.trim_end_matches("-fm");
+        let recv = recv.rsplit_once("(*").map(|(_, r)| r).unwrap_or(recv);
+        let pkg = f.package.clone().unwrap_or_default();
+        if !pkg.contains("jetski") || pkg.contains("_pb/") || pkg.contains("_proto/") {
+            continue;
+        }
+        if !(recv.ends_with("Server") || recv.ends_with("server") || recv.ends_with("Service")) {
+            continue;
+        }
+        if meth.is_empty() {
+            continue;
+        }
+        out.push(Handler {
+            va: f.va.clone(),
+            method: meth.to_string(),
+            receiver: recv.to_string(),
+            package: pkg.clone(),
+            location: f.file.clone().unwrap_or_default(),
+            line: f.line.unwrap_or(0),
+            size: f.size.unwrap_or(0),
+        });
+    }
+    out
+}
+
+/// A handler of the original.
+#[derive(Debug, Clone, Default)]
+pub struct Handler {
+    pub va: String,
+    pub method: String,
+    pub receiver: String,
+    pub package: String,
+    pub location: String,
+    pub line: i32,
+    pub size: u64,
+}
+
+/// The strings that a disassembly builds (the address and the length).
+pub fn strings_of(lines: &[String]) -> Vec<(u64, Option<u64>)> {
+    let mut pages: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    let mut out: Vec<(u64, Option<u64>)> = Vec::new();
+    for l in lines {
+        if let Some(cap) = l.split("adrp").nth(1) {
+            if let Some(reg) = cap.split_whitespace().next() {
+                if let Some(p) = cap.split("0x").nth(1) {
+                    if let Ok(page) = u64::from_str_radix(p.trim(), 16) {
+                        pages.insert(reg.to_string(), page);
+                    }
+                }
+            }
+        }
+        if let Some(cap) = l.split("add").nth(1) {
+            let mut it = cap.split_whitespace();
+            let reg = it.next().unwrap_or("");
+            let _ = it.next();
+            if let Some(off) = cap.split("0x").nth(1) {
+                if let (Some(page), Ok(off)) = (pages.remove(reg), u64::from_str_radix(off.trim(), 16)) {
+                    out.push((page + off, None));
+                }
+            }
+        }
+        if let Some(cap) = l.split("mov").nth(1) {
+            if let Some(v) = cap.split("0x").nth(1) {
+                if let Ok(n) = u64::from_str_radix(v.trim(), 16) {
+                    if n > 1 && n < 4096 {
+                        out.push((0, Some(n)));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The text of the binary at the virtual address (the ELF mapping).
+pub fn read_at_va(data: &[u8], va: u64, len: usize) -> Option<String> {
+    use object::{Object, ObjectSection};
+    let file = object::File::parse(data).ok()?;
+    for section in file.sections() {
+        let start = section.address();
+        let size = section.size();
+        if va >= start && va + len as u64 <= start + size {
+            let Some((file_start, _)) = section.file_range() else {
+                continue;
+            };
+            let offset = (va - start) as usize + file_start as usize;
+            if offset + len <= data.len() {
+                return Some(String::from_utf8_lossy(&data[offset..offset + len]).to_string());
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod services_tests {
     use super::*;
@@ -833,6 +949,7 @@ mod services_tests {
     fn the_rust_of_a_service_is_emitted() {
         let services = vec![Service {
             package: "p".to_string(),
+            import_path: "p/q/r".to_string(),
             service: "apiServerService".to_string(),
             methods: vec!["Chat".to_string(), "SendMessage".to_string()],
         }];

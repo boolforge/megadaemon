@@ -9,6 +9,7 @@ pub mod container;
 pub mod embed;
 pub mod error;
 pub mod filetab;
+pub mod handlers;
 pub mod model;
 pub mod moduledata;
 pub mod module_chain;

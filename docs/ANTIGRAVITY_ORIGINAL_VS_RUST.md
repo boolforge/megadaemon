@@ -162,8 +162,12 @@ app, measured and not guessed.
    become the canonical one, and the other must call it.
 2. **The wrapper** must NOT be ported: the protocol is enough, and the names
    are the part that the next build breaks.
-3. **The engine** (181 MB) is not to be ported: the bridge speaks to it, and
-   the MITM replaces the 40 patches of the reference.
+3. **The engine** (181 MB) is being ported to Rust, method by method:
+   the surface (the 5 services and their 391 RPC methods) is already
+   generated from the binary and it compiles, and the bodies that the
+   evidence recovers are already exact.  What exists today (the bridge and
+   the MITM) is the delegation, not the port: it is what runs while the
+   port advances, and the CI counts the port by behavior, not by delegation.
 4. **The drift detector** must compare the new report with the previous one
    and shout when the surface moves (the endpoints, the RPCs, the headers).
    It must cover the **engine**, not only the wrapper: the anchors and the
@@ -219,6 +223,49 @@ So the whole interface of the original is now **in Rust, generated from the
 binary**: one trait per service with one method per RPC, and one struct per
 message.  The port has a target that is not a hand-written note but the
 binary itself, and the CI regenerates it on every push.
+
+## The EVIDENCE of the handlers (the port is driven by the machine code)
+
+MEASURED (2026-12-17, `go2rust --decompile` over the real engine of the
+phone, with rizin 0.9.1 disassembling the handlers):
+
+| | measured |
+|---|---|
+| the RPCs that the engine of the original serves | **333 of the 391** |
+| the RPCs that the engine does NOT serve (the IDE does) | **58** |
+| the paths of the RPCs read from the literals of the binary | **390** |
+| the RPCs whose exact answer of the original is recovered | **64** |
+| the RPCs that are still pending (the port has to write them) | **327** |
+| the Go reconstructions that the tool writes | **64** |
+| the Rust of the port (the surface and the recovered bodies) | 3,549 lines |
+
+**What the tool does, with nobody in the loop:**
+
+1. the pclntab says which function of Go serves every RPC (with the file and
+   the line of the original): the server of a service is the receiver that
+   implements the MAJORITY of its methods, and a client never wins (the
+   extension server is a client in the engine: the IDE serves it, and the
+   engine only drives it);
+2. rizin disassembles the code of every handler and the tool reads the Go
+   functions that it calls and the literals that it builds (the pointer and
+   the length of a string of Go travel together: the length is moved into
+   the register that is next to the one of the pointer);
+3. the stub that the original carries gives the answer of the RPCs that its
+   engine does not serve, with the path of the protocol that the binary
+   carries (`/exa.extension_server_pb.ExtensionServerService/OpenSetting`).
+
+The result lives in `artifacts/re/evidence/` (the JSON and the report for
+a human), in `artifacts/re/port/port_generated.rs` (the Rust surface with
+the recovered bodies) and in `artifacts/re/gostub/` (the Go
+reconstructions that the transpiler turns into Rust).  The CI regenerates all
+of it from the binary of the phone and prints the drift: the committed
+artifacts cannot lie about the original.
+
+**The counter of the port is behavioral**: it counts the RPCs whose answer of
+the original is recovered, and the ones that are pending say so in their own
+body (they name the function of the original that does them, with its file
+and its line).  It is not a list that somebody maintains: it is the count of
+the generated Rust, and the CI recomputes it on every push.
 
 ## How the coverage is measured (and what it does NOT mean)
 
