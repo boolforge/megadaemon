@@ -633,9 +633,35 @@ pub fn rust_of(
             body.fn_name
         ));
         // The body of the LLM speaks of the engine as "self": the free
-        // function receives it as "engine".  And the verbs of Go in the
-        // messages become the {} of Rust.
-        let statements = repair_verbs(&body.statements.replace("self.", "engine."));
+        // function receives it as "engine" (both the fields, self.x, and
+        // the value, self).  And the verbs of Go in the messages become the
+        // {} of Rust.
+        let spoken = body.statements.replace("self.", "engine.");
+        let mut statements = String::with_capacity(spoken.len());
+        let mut rest = spoken.as_str();
+        while let Some(at) = rest.find("self") {
+            let before = &rest[..at];
+            let after = &rest[at + 4..];
+            let word_before = before
+                .chars()
+                .next_back()
+                .map(|c| c.is_alphanumeric() || c == '_')
+                .unwrap_or(false);
+            let word_after = after
+                .chars()
+                .next()
+                .map(|c| c.is_alphanumeric() || c == '_')
+                .unwrap_or(false);
+            statements.push_str(before);
+            if word_before || word_after {
+                statements.push_str("self");
+            } else {
+                statements.push_str("engine");
+            }
+            rest = after;
+        }
+        statements.push_str(rest);
+        let statements = repair_verbs(&statements);
         for line in statements.lines() {
             if line.trim().is_empty() {
                 out.push('\n');
@@ -703,10 +729,32 @@ pub fn run(options: &Options) -> Result<Value, String> {
         // invents crate::antigravity_rpc::contract::fs::PathFromURIStringAndFS
         // and there is no such type).
         let invented = invented_paths(&body.statements, &contract);
-        if !invented.is_empty() {
+        // THE METHODS OF THE ENGINE THAT THE BODY CALLS AND THAT THE PORT
+        // DOES NOT HAVE: the model calls the RPC on the engine
+        // (engine.cancel_cascade_steps(...)) and the engine has no such
+        // method.
+        let unknown: Vec<String> = calls_of(&body.statements)
+            .into_iter()
+            .filter(|name| !taken.contains(name))
+            .collect();
+        // THE PACKAGES OF GO AS PATHS OF RUST: the model writes
+        // google3::third_party::jetski::fs::... and the port has no such
+        // module.
+        let go_path = ["google3::", "third_party::", "antigravity_rpc::utils::"]
+            .iter()
+            .find(|marker| body.statements.contains(*marker))
+            .map(|marker| marker.to_string());
+        if !invented.is_empty() || go_path.is_some() || !unknown.is_empty() {
+            let mut reasons: Vec<String> = invented.clone();
+            if let Some(marker) = go_path {
+                reasons.push(marker);
+            }
+            for name in &unknown {
+                reasons.push(format!("engine.{name}()"));
+            }
             skipped.push(json!({
                 "rpc": format!("{}/{}", body.service, body.method),
-                "reason": format!("the body names a type that the contract does not have: {}", invented.join(", ")),
+                "reason": format!("the body names a type or a path that the port does not have: {}", reasons.join(", ")),
             }));
             continue;
         }
