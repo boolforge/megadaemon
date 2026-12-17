@@ -25,7 +25,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn accept_terms_of_service(
         &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest,
+        _request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse,
         PortError,
@@ -41,7 +41,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn acknowledge_cascade_code_edit(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditResponse,
         PortError,
@@ -55,7 +55,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn acknowledge_code_action_step(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse,
         PortError,
@@ -84,7 +84,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn cancel_cascade_invocation(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationResponse,
         PortError,
@@ -98,7 +98,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn check_dev_tools_active_port(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse,
         PortError,
@@ -201,7 +201,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn close_terminal(
         &self,
-        request: crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalRequest,
+        _request: crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse,
         PortError,
@@ -215,7 +215,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn cog_commit(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitResponse, PortError> {
         Err(PortError {
             message: "Cog is not supported on this platform".to_string(),
@@ -228,7 +228,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn cog_squash(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashResponse, PortError> {
         Err(PortError {
             message: "Cog is not supported on this platform".to_string(),
@@ -241,7 +241,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn cog_sync(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncResponse, PortError> {
         Err(PortError {
             message: "Cog is not supported on this platform".to_string(),
@@ -254,7 +254,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn cog_upload(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadResponse, PortError> {
         Err(PortError {
             message: "Cog is not supported on this platform".to_string(),
@@ -267,7 +267,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn complete_mcp_o_auth(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthResponse, PortError>
     {
         Err(PortError {
@@ -281,7 +281,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn copy_builtin_workflow_to_workspace(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceResponse,
         PortError,
@@ -297,7 +297,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn create_citc_workspace(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceResponse,
         PortError,
@@ -334,7 +334,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn delete_cascade_memory(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryResponse,
         PortError,
@@ -350,7 +350,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn delete_cascade_trajectory(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryResponse,
         PortError,
@@ -364,7 +364,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn delete_queued_user_input_step(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepResponse,
         PortError,
@@ -380,7 +380,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn detect_battle_mode_auto_trigger(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerResponse,
         PortError,
@@ -419,7 +419,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn disconnect_mcp_o_auth(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthResponse,
         PortError,
@@ -435,7 +435,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn dump_flight_recorder(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderResponse,
         PortError,
@@ -474,7 +474,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn exit(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ExitRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ExitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ExitResponse, PortError> {
         Ok(crate::antigravity_rpc::contract::exa_cortex_pb::ExitResponse {})
     }
@@ -485,7 +485,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn fig_amend(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendResponse, PortError> {
         Err(PortError {
             message: "Fig is not supported on this platform".to_string(),
@@ -498,7 +498,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn fig_commit(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitResponse, PortError> {
         Err(PortError {
             message: "Fig is not supported on this platform".to_string(),
@@ -511,7 +511,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn fig_sync(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncResponse, PortError> {
         Err(PortError {
             message: "Fig is not supported on this platform".to_string(),
@@ -524,7 +524,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn fig_upload(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadResponse, PortError> {
         Err(PortError {
             message: "Fig is not supported on this platform".to_string(),
@@ -537,7 +537,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn force_background_research_refresh(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshResponse,
         PortError,
@@ -553,7 +553,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn force_stop_cascade_tree(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse,
         PortError,
@@ -571,7 +571,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn generate_skill_installation_c_l(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLResponse,
         PortError,
@@ -588,7 +588,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_all_custom_agent_configs(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsResponse,
         PortError,
@@ -604,7 +604,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_all_skills(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse, PortError>
     {
         Ok(
@@ -649,7 +649,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_cascade_memories(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesResponse,
         PortError,
@@ -721,7 +721,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_command_model_configs(
         &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsRequest,
+        _request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsResponse,
         PortError,
@@ -766,7 +766,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_customization_states(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse,
         PortError,
@@ -784,7 +784,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_debug_diagnostics(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse,
         PortError,
@@ -802,7 +802,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_j_j_worktrees(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesResponse, PortError>
     {
         Err(PortError {
@@ -816,7 +816,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_knowledge_items(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse, PortError>
     {
         Err(PortError {
@@ -830,7 +830,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_mendel_flags(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsResponse, PortError>
     {
         Ok(
@@ -847,7 +847,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_model_response(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse, PortError>
     {
         Ok(
@@ -863,7 +863,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_remote_control_info(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoResponse,
         PortError,
@@ -926,7 +926,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_sidecar_events(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsResponse, PortError>
     {
         Err(PortError {
@@ -940,7 +940,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_sidecar_logs(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsResponse, PortError>
     {
         Err(PortError {
@@ -954,7 +954,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_sidecars(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsResponse, PortError>
     {
         Err(PortError {
@@ -968,7 +968,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_skill_marketplace_link(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkResponse,
         PortError,
@@ -984,7 +984,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_terms_of_service(
         &self,
-        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceRequest,
+        _request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceResponse,
         PortError,
@@ -1025,7 +1025,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_user_memories(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesResponse, PortError>
     {
         Err(PortError {
@@ -1039,7 +1039,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_user_settings(
         &self,
-        request: crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest,
+        _request: crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserSettingsResponse, PortError>
     {
         Err(PortError {
@@ -1053,7 +1053,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_user_trajectory_debug(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugResponse,
         PortError,
@@ -1069,7 +1069,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_web_docs_options(
         &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsRequest,
+        _request: crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsResponse,
         PortError,
@@ -1087,7 +1087,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn get_working_directories(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesResponse,
         PortError,
@@ -1206,7 +1206,7 @@ impl Engine {
     ///
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
-    pub(super) fn handle_cascade_user_interaction(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse, PortError>{
+    pub(super) fn handle_cascade_user_interaction(&self, _request: crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse, PortError>{
         Ok(crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse {})
     }
 
@@ -1216,7 +1216,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn heartbeat(
         &self,
-        request: crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatRequest,
+        _request: crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse,
         PortError,
@@ -1230,7 +1230,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn initialize_cascade_panel_state(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateResponse,
         PortError,
@@ -1246,7 +1246,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn jj_abandon(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonResponse, PortError> {
         Err(PortError {
             message: "jj is not supported on this platform".to_string(),
@@ -1259,7 +1259,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn jj_commit(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitResponse, PortError> {
         Err(PortError {
             message: "jj is not supported on this platform".to_string(),
@@ -1272,7 +1272,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn jj_squash(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashResponse, PortError> {
         Err(PortError {
             message: "jj is not supported on this platform".to_string(),
@@ -1285,7 +1285,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn jj_sync(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncResponse, PortError> {
         Err(PortError {
             message: "jj is not supported on this platform".to_string(),
@@ -1298,7 +1298,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn jj_upload(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadResponse, PortError> {
         Err(PortError {
             message: "jj is not supported on this platform".to_string(),
@@ -1311,7 +1311,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn list_licenses(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesResponse, PortError>
     {
         Err(PortError {
@@ -1325,7 +1325,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn list_mcp_prompts(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsResponse, PortError>
     {
         Err(PortError {
@@ -1339,7 +1339,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn manage_sidecar(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse, PortError>
     {
         Err(PortError {
@@ -1353,7 +1353,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn provide_completion_feedback(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackResponse,
         PortError,
@@ -1367,7 +1367,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn record_chat_feedback(
         &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackRequest,
+        _request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackResponse,
         PortError,
@@ -1381,7 +1381,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn record_chat_panel_session(
         &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionRequest,
+        _request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionResponse,
         PortError,
@@ -1395,7 +1395,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn record_event(
         &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest,
+        _request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse, PortError>
     {
         Ok(crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse {})
@@ -1407,7 +1407,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn record_search_doc_open(
         &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenRequest,
+        _request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenResponse,
         PortError,
@@ -1421,7 +1421,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn record_search_results_view(
         &self,
-        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewRequest,
+        _request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewResponse,
         PortError,
@@ -1435,7 +1435,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn record_sidecar_event(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventResponse,
         PortError,
@@ -1451,7 +1451,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn record_user_step_snapshot(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotResponse,
         PortError,
@@ -1467,7 +1467,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn refresh_mcp_servers(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse, PortError>
     {
         Ok(crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse {})
@@ -1479,7 +1479,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn remove_tracked_workspace(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceResponse,
         PortError,
@@ -1493,7 +1493,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn repo_amend(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendResponse, PortError> {
         Err(PortError {
             message: "Repo is not supported on this platform".to_string(),
@@ -1506,7 +1506,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn repo_commit(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitResponse, PortError>
     {
         Err(PortError {
@@ -1520,7 +1520,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn repo_sync(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncResponse, PortError> {
         Err(PortError {
             message: "Repo is not supported on this platform".to_string(),
@@ -1533,7 +1533,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn repo_upload(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadResponse, PortError>
     {
         Err(PortError {
@@ -1547,7 +1547,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn request_agent_state_page_update(
         &self,
-        request: serde_json::Value,
+        _request: serde_json::Value,
     ) -> Result<serde_json::Value, PortError> {
         Ok(serde_json::json!({}))
     }
@@ -1558,7 +1558,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn reset_onboarding(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingResponse, PortError>
     {
         Err(PortError {
@@ -1572,7 +1572,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn resolve_outstanding_steps(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsResponse,
         PortError,
@@ -1586,7 +1586,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn restart(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::RestartRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::RestartRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RestartResponse, PortError> {
         Ok(crate::antigravity_rpc::contract::exa_cortex_pb::RestartResponse {})
     }
@@ -1631,7 +1631,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn search_marketplace_customizations(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsResponse,
         PortError,
@@ -1665,7 +1665,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn send_action_to_chat_panel(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelResponse,
         PortError,
@@ -1681,7 +1681,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn send_all_queued_messages(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesResponse,
         PortError,
@@ -1697,7 +1697,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn send_steps_to_background(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundResponse,
         PortError,
@@ -1713,7 +1713,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn send_terminal_input(
         &self,
-        request: crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputRequest,
+        _request: crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputResponse,
         PortError,
@@ -1744,7 +1744,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn set_browser_open_conversation(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationResponse,
         PortError,
@@ -1758,7 +1758,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn set_or_verify_static_config(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigResponse,
         PortError,
@@ -1790,7 +1790,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn set_user_settings(
         &self,
-        request: crate::antigravity_rpc::contract::genai::SetUserSettingsRequest,
+        _request: crate::antigravity_rpc::contract::genai::SetUserSettingsRequest,
     ) -> Result<crate::antigravity_rpc::contract::genai::SetUserSettingsResponse, PortError> {
         Err(PortError {
             message: "unimplemented".to_string(),
@@ -1803,7 +1803,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn set_working_directories(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesResponse,
         PortError,
@@ -1817,7 +1817,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn should_enable_unleash(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashResponse,
         PortError,
@@ -1857,7 +1857,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn skip_browser_subagent(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentResponse,
         PortError,
@@ -1871,7 +1871,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn skip_onboarding(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingResponse, PortError>
     {
         Err(PortError {
@@ -1901,7 +1901,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn stream_cascade_panel_reactive_updates(
         &self,
-        request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
+        _request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
@@ -1917,7 +1917,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn stream_cascade_reactive_updates(
         &self,
-        request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
+        _request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
@@ -1933,7 +1933,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn stream_cascade_summaries_reactive_updates(
         &self,
-        request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
+        _request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
@@ -1972,7 +1972,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn stream_user_trajectory_reactive_updates(
         &self,
-        request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
+        _request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
@@ -1988,7 +1988,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn subscribe_to_mcp_server_states(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesResponse,
         PortError,
@@ -2019,7 +2019,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn update_cascade_memory(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryResponse,
         PortError,
@@ -2054,7 +2054,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn update_dev_experiments(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsResponse,
         PortError,
@@ -2085,7 +2085,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn upload_to_drive(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveResponse, PortError>
     {
         Err(PortError {
@@ -2160,7 +2160,7 @@ impl Engine {
     /// of the original (the spec of the handler).
     pub(super) fn well_supported_languages(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesRequest,
+        _request: crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesResponse,
         PortError,
