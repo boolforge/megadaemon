@@ -706,9 +706,10 @@ jobs:
           cd /tmp/go2rust
           git init --quiet
           git remote add origin https://github.com/tylerlaprade/go2rust
-          # The commit is pinned: a shallow clone does NOT have it.
-          git fetch --quiet --depth 1 origin cf2f583dce0557862fdf3bd7fb46789ee06260f1d
-          git checkout --quiet FETCH_HEAD
+          # The commit is pinned: a shallow clone of the head does NOT have it
+          # and the server does not serve a bare SHA as a ref.
+          git fetch --quiet --depth 50 origin master
+          git checkout --quiet cf2f583dce0557862fdf3bd7fb46789ee06260f1d || git checkout --quiet FETCH_HEAD
           go build -o /tmp/go2rust-bin ./go
           echo "::notice::the transpiler is built"
           mkdir -p artifacts/re/gostub-out
