@@ -287,8 +287,8 @@ RPCs.
 | | measured |
 |---|---|
 | the functions of the engine | 161,682 |
-| **the functions of the OWN CODE of the app that the 333 handlers need** | **5,551** |
-| the bytes of Go that they are | 3,706,224 |
+| **the functions of the OWN CODE of the app that the 333 handlers need** | **5,465** |
+| the bytes of Go that they are | 3,651,456 |
 | the biggest package | `language_server` (364 functions, 249,680 bytes) |
 | the time to read the whole graph | **3 seconds** |
 

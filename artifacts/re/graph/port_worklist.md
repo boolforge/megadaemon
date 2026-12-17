@@ -135,9 +135,7 @@ the RPCs and nothing else.
 | `google3/third_party/jetski/language_server/conversationsearch/conversationsearch` | 4 | 2848 |
 | `google3/third_party/jetski/cortex/core/tooldecorators/tooldecorators` | 6 | 2832 |
 | `google3/third_party/jetski_prod/localharness/structconv` | 1 | 2800 |
-| `unique.(*canonMap[go.shape.struct { google3/third_party/jetski/fs/fs` | 5 | 2784 |
 | `google3/third_party/jetski/cortex/customizations/builtin/owl/common/common` | 1 | 2720 |
-| `slices.partitionCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 2720 |
 | `google3/third_party/golang/k8s_io/apimachinery/v/v0_23/pkg/util/sets/sets.Set[google3/third_party/jetski/fs/fs` | 15 | 2608 |
 | `google3/third_party/jetski/cortex/core/prehooks/prehooks` | 2 | 2528 |
 | `google3/third_party/jetski/cortex/customizations/customizations.aggregateCustomizations[go.shape.map[string]google3/third_party/jetski/cortex/customization/hooks/jsonhook/jsonhook` | 3 | 2480 |
@@ -155,62 +153,39 @@ the RPCs and nothing else.
 | `google3/third_party/jetski/cortex/modelutils/modelutils` | 6 | 2144 |
 | `google3/third_party/jetski/language_server/edit_distance/edit_distance` | 3 | 2112 |
 | `google3/third_party/jetski/cortex/sdk/sdkprocess/sdkprocess` | 1 | 2096 |
-| `slices.partitionCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 2096 |
 | `google3/third_party/jetski/cortex/core/contrib/variants/minisweagent/minisweagent` | 1 | 2064 |
-| `slices.partitionCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 2032 |
-| `slices.pdqsortCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 2016 |
-| `slices.partialInsertionSortCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 1968 |
-| `slices.symMergeCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/cortex/customizations/customizations.discoveredPath; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 1936 |
 | `google3/third_party/jetski/language_server/jetbox_summaries_store/jetbox_summaries_store` | 4 | 1856 |
 | `google3/third_party/jetski/telemetryutil/telemetryutil` | 3 | 1744 |
 | `google3/third_party/jetski/cortex/customization/hooks/hookcaller/hookcaller` | 6 | 1728 |
 | `google3/third_party/jetski/cortex/customizations/customizations.(*collector[go.shape.map[string]google3/third_party/jetski/cortex/customization/hooks/jsonhook/jsonhook` | 4 | 1728 |
 | `google3/third_party/jetski/cortex/slashcommands/slashcommands` | 2 | 1728 |
 | `google3/third_party/jetski/radix/radix.Tree[google3/third_party/jetski/fs/fs.Uri,google3/third_party/jetski/gitignore/gitignore` | 9 | 1728 |
-| `slices.pdqsortCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 1712 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.resolveNamedItems[go.shape.func(context.Context, *google3/third_party/gemini_coder/framework/agent/agent` | 1 | 1696 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.resolveNamedItems[go.shape.func(context.Context, *google3/third_party/gemini_coder/framework/agent/agent.StopHookContext) (*google3/third_party/gemini_coder/framework/agent/agent` | 1 | 1696 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.resolveNamedItems[go.shape.func(google3/third_party/gemini_coder/framework/agent/agent.StepHandlerFunc) google3/third_party/gemini_coder/framework/agent/agent` | 1 | 1696 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.resolveNamedItems[go.shape.func(google3/third_party/gemini_coder/framework/agent/agent.ToolConverter) google3/third_party/gemini_coder/framework/agent/agent` | 1 | 1696 |
-| `slices.pdqsortCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 1680 |
 | `google3/third_party/jetski/radix/radix.Tree[google3/third_party/jetski/fs/fs.Uri,google3/third_party/jetski/vcs/vcs` | 9 | 1600 |
-| `slices.stableCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/cortex/customizations/customizations.discoveredPath; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 1568 |
 | `google3/third_party/jetski/cortex/customizations/customizations.(*collector[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/cortex/customizations/customizations.discoveredPath; google3/third_party/jetski/cortex/customizations/customizations` | 3 | 1536 |
-| `slices.partialInsertionSortCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 1536 |
 | `google3/third_party/jetski/cortex/utils/commandutils/commandutils` | 4 | 1520 |
 | `google3/third_party/jetski/cortex/customizations/builtin/search/hooks/hooks` | 1 | 1488 |
-| `slices.partialInsertionSortCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 1488 |
 | `google3/third_party/golang/github_com/hashicorp/golang_lru/v/v2/simplelru/simplelru.(*LRU[google3/third_party/jetski/fs/fs.Uri,*google3/third_party/jetski/vcs/vcs` | 12 | 1344 |
-| `slices.partitionEqualCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 1328 |
 | `google3/third_party/jetski/cortex/fastapply/fastapply` | 1 | 1296 |
 | `google3/third_party/jetski/cortex/utils/webm/webm` | 1 | 1264 |
 | `google3/third_party/jetski/cortex/modelapi/safetysignals/safetysignals` | 2 | 1232 |
-| `slices.pdqsortCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 1232 |
 | `google3/third_party/jetski/cortex/customizations/customizations.(*coalescer[go.shape.9e3d122034edf02099ab7391f3878b45c2bb953906721360ed1971cf6eba3955,go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.done chan struct {}; google3/third_party/jetski/cortex/customizations/customizations.data []uint8; google3/third_party/jetski/cortex/customizations/customizations.err error; google3/third_party/jetski/cortex/customizations/customizations` | 2 | 1216 |
 | `google3/third_party/jetski/cortex/customizations/customizations.(*coalescer[go.shape.9e3d122034edf02099ab7391f3878b45c2bb953906721360ed1971cf6eba3955,go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.done chan struct {}; google3/third_party/jetski/cortex/customizations/customizations.info io/fs.FileInfo; google3/third_party/jetski/cortex/customizations/customizations.err error; google3/third_party/jetski/cortex/customizations/customizations` | 2 | 1216 |
 | `google3/third_party/jetski/radix/radix.Tree[google3/third_party/jetski/fs/fs` | 8 | 1216 |
 | `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.sendStreamRequest[go.shape.struct { google3/third_party/jetski/language_server/code_assist_client/codeassistclient.r *bufio.Scanner; google3/third_party/jetski/language_server/code_assist_client/codeassistclient.rc io.ReadCloser; google3/third_party/jetski/language_server/code_assist_client/codeassistclient.h net/http` | 5 | 1200 |
 | `google3/third_party/golang/k8s_io/apimachinery/v/v0_23/pkg/util/sets/sets.Set[go.shape.struct { google3/third_party/jetski/fs/fs` | 3 | 1184 |
-| `slices.partitionCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 1184 |
 | `google3/third_party/jetski/cortex/chatconverters/code/structhelpers/structhelpers` | 4 | 1152 |
-| `slices.pdqsortCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 1120 |
 | `google3/third_party/jetski/cortex/hookutils/hookutils` | 4 | 1104 |
 | `google3/third_party/jetski/cortex/core/contrib/variants/minimalagent/minimalagent` | 1 | 1040 |
-| `slices.medianCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 1040 |
 | `google3/third_party/jetski/language_server/types/doc_pos_types/doc_pos_types` | 4 | 1024 |
-| `slices.siftDownCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 1024 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.ResolveHooks[go.shape.func(google3/third_party/gemini_coder/framework/agent/agent.ToolConverter) google3/third_party/gemini_coder/framework/agent/agent` | 2 | 1008 |
-| `slices.partitionEqualCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 1008 |
-| `slices.rotateCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/cortex/customizations/customizations.discoveredPath; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 1008 |
 | `google3/third_party/golang/github_com/hashicorp/golang_lru/v/v2/lru.(*Cache[google3/third_party/jetski/fs/fs.Uri,*google3/third_party/jetski/vcs/vcs` | 12 | 976 |
 | `google3/third_party/golang/github_com/hashicorp/golang_lru/v/v2/lru.NewWithEvict[go.shape.struct { google3/third_party/jetski/fs/fs` | 2 | 976 |
 | `google3/third_party/jetski/cortex/core/contrib/variants/nativetools/nativetools` | 1 | 976 |
-| `slices.partialInsertionSortCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/core/contrib/variants/native_swarm/nativeswarm.name string; google3/third_party/jetski/cortex/core/contrib/variants/native_swarm/nativeswarm` | 1 | 976 |
-| `slices.partitionEqualCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 976 |
-| `slices.partitionCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 960 |
 | `google3/third_party/jetski/cortex/core/contrib/variants/pyreplagent/pyreplagent` | 1 | 944 |
-| `slices.partialInsertionSortCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 944 |
-| `runtime.AddCleanup[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 912 |
 | `google3/third_party/jetski/radix/radix.Node[google3/third_party/jetski/fs/fs.Uri,google3/third_party/jetski/fs/workspace_manager/workspace_manager` | 6 | 880 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.ResolveHooks[go.shape.func(google3/third_party/gemini_coder/framework/agent/agent.StepHandlerFunc) google3/third_party/gemini_coder/framework/agent/agent` | 2 | 864 |
 | `google3/third_party/jetski/radix/radix.UriTree[go.shape.struct { WorkspacePaths []unique.Handle[google3/third_party/jetski/fs/fs` | 4 | 848 |
@@ -220,62 +195,34 @@ the RPCs and nothing else.
 | `google3/third_party/jetski/radix/radix.UriTree[go.shape.struct { google3/third_party/jetski/gitignore/gitignore.patterns []google3/third_party/golang/gitv5/plumbing/format/gitignore/gitignore.Pattern; google3/third_party/jetski/gitignore/gitignore.isGitRoot bool; google3/third_party/jetski/gitignore/gitignore.submodules []google3/third_party/jetski/fs/fs` | 3 | 816 |
 | `google3/third_party/jetski/radix/radix.UriTree[go.shape.struct { google3/third_party/jetski/vcs/vcs.contents []uint8; google3/third_party/jetski/vcs/vcs` | 3 | 816 |
 | `google3/third_party/jetski/cortex/agentmanager/agentmanager` | 6 | 800 |
-| `slices.siftDownCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 800 |
-| `slices.partialInsertionSortCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 784 |
 | `google3/third_party/golang/github_com/hashicorp/golang_lru/v/v2/internal/internal.(*LruList[go.shape.struct { google3/third_party/jetski/fs/fs` | 2 | 768 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.ConstructFromRegistry[go.shape.func(context.Context, *google3/third_party/oneharness/internal/core/core.StopContext) (*google3/third_party/oneharness/internal/core/core.StopHookResult, error),go.shape.func(*google3/third_party/jetski/cortex_pb/cortex_go_proto.CascadeConfig, *google3/third_party/gemini_coder/framework/env/env.Env) (google3/third_party/oneharness/internal/core/core` | 1 | 768 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.ConstructFromRegistry[go.shape.func(google3/third_party/oneharness/internal/core/core.Tool) google3/third_party/oneharness/internal/core/core.Tool,go.shape.func(*google3/third_party/jetski/cortex_pb/cortex_go_proto.CascadeConfig, *google3/third_party/gemini_coder/framework/env/env.Env) (google3/third_party/jetski/cortex/core/tooldecorators/tooldecorators` | 1 | 768 |
 | `google3/third_party/jetski/cortex/utils/urlutils/urlutils` | 2 | 768 |
-| `slices.CompactFunc[go.shape.[]google3/third_party/jetski/cortex/customizations/customizations.LoadError,go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 768 |
-| `slices.medianCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 768 |
 | `google3/third_party/jetski/language_server/ls_unleash/ls_unleash` | 3 | 752 |
 | `google3/third_party/jetski/cortex/hookutils/recording/recording` | 3 | 736 |
-| `slices.medianCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 736 |
-| `slices.siftDownCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 720 |
 | `google3/third_party/jetski/cortex/core/posttoolhooks/posttoolhooks` | 1 | 704 |
 | `google3/third_party/jetski/cortex/customizations/builtin/owl/hooks/hooks` | 1 | 704 |
 | `google3/third_party/jetski/cortex/core/stophooks/stophooks` | 2 | 672 |
 | `google3/third_party/jetski/cortex/executors/posthooks/posthooks` | 2 | 656 |
 | `google3/third_party/jetski/language_server/hostclientidentity/hostclientidentity` | 2 | 656 |
 | `google3/third_party/jetski/radix/radix.UriTree[go.shape.struct { FileInfo google3/third_party/jetski/fs/workspace_manager/workspace_manager` | 2 | 640 |
-| `slices.partitionEqualCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 640 |
 | `google3/third_party/golang/github_com/hashicorp/golang_lru/v/v2/internal/internal.(*LruList[google3/third_party/jetski/fs/fs.Uri,*google3/third_party/jetski/vcs/vcs` | 4 | 624 |
 | `google3/third_party/jetski/cortex/customizations/agentname/agentname` | 1 | 624 |
 | `google3/third_party/jetski/cortex/utils/utils.ParseToolArgs[go.shape.struct { Questions []google3/third_party/jetski/cortex/tools/tools` | 1 | 624 |
 | `google3/third_party/jetski/cortex/core/contrib/variants/rsi_lean/shared/shared` | 1 | 608 |
-| `unique.Make[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 592 |
-| `slices.heapSortCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 544 |
 | `google3/third_party/jetski/cortex/shared/providers/providers.AdaptResolvedItems[go.shape.func(google3/third_party/gemini_coder/framework/agent/agent.ToolConverter) google3/third_party/gemini_coder/framework/agent/agent` | 1 | 528 |
-| `slices.breakPatternsCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 528 |
-| `slices.partitionEqualCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 528 |
 | `google3/third_party/jetski/cortex/core/systemprompt/systemprompt` | 1 | 512 |
 | `google3/third_party/jetski/cortex/utils/workflowparse/workflowparse` | 1 | 512 |
-| `slices.siftDownCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 496 |
 | `google3/third_party/jetski/cortex/executors/prehooks/prehooks` | 1 | 480 |
 | `google3/third_party/jetski/cortex/state/state` | 1 | 480 |
 | `google3/third_party/jetski/cortex/utils/steputils/steputils` | 2 | 480 |
-| `slices.heapSortCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 480 |
-| `slices.heapSortCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 480 |
-| `unique.(*entry[go.shape.struct { google3/third_party/jetski/fs/fs` | 2 | 480 |
 | `google3/third_party/golang/github_com/hashicorp/golang_lru/v/v2/simplelru/simplelru.(*LRU[google3/third_party/jetski/language_server/completion_provider/completion_provider.sessionKey,*google3/third_party/jetski/language_server/completion_provider/completion_provider` | 3 | 448 |
-| `maps.Keys[go.shape.map[google3/third_party/jetski/fs/fs.Uri]*google3/third_party/jetski/vcs/vcs.Repository,go.shape.struct { google3/third_party/jetski/fs/fs` | 3 | 448 |
-| `slices.breakPatternsCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 448 |
-| `slices.breakPatternsCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 448 |
-| `slices.medianCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 448 |
-| `slices.choosePivotCmpFunc[go.shape.struct { Plugin string; Provider string; Type string; Domains []string; Scopes []string; StorageKey string; Connected bool; CLIs []string; Accounts []google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy` | 1 | 432 |
-| `slices.choosePivotCmpFunc[go.shape.struct { Type google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.RefreshCustomizationType; Path google3/third_party/jetski/fs/fs` | 1 | 432 |
-| `slices.choosePivotCmpFunc[go.shape.struct { google3/third_party/jetski/cortex/customizations/customizations.path google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations.unitDir google3/third_party/jetski/fs/fs.Path; google3/third_party/jetski/cortex/customizations/customizations` | 1 | 432 |
-| `slices.choosePivotCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 432 |
-| `slices.choosePivotCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 432 |
 | `google3/third_party/jetski/radix/radix` | 3 | 416 |
-| `slices.medianCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 416 |
-| `slices.siftDownCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 416 |
 | `google3/third_party/jetski/cortex/customizations/customizations.(*collector[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 400 |
 | `google3/third_party/jetski/radix/radix.UriTree[google3/third_party/jetski/fs/workspace_manager/workspace_manager` | 3 | 400 |
 | `google3/third_party/jetski/go_utils/cache/cache.(*Cache[*google3/third_party/jetski/language_server/code_assist_client/codeassistclient` | 5 | 384 |
 | `google3/third_party/jetski/transport/transport` | 2 | 384 |
-| `slices.heapSortCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 384 |
-| `slices.heapSortCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 352 |
 | `google3/third_party/jetski/fs/fs.AsFS[go.shape.5431f158624d7acf99629252836fa8873697d532b317ce5947f125aee23caa13,go.shape.*google3/third_party/jetski/fs/fs` | 1 | 336 |
 | `google3/third_party/jetski/fs/fs.AsFS[go.shape.55a3a91c5cc3d001e1e0eda4ee3c4ac11d35e827bb756625e4ad23291ebc0be5,go.shape.*google3/third_party/jetski/fs/fs` | 1 | 336 |
 | `google3/third_party/jetski/fs/fs.AsFS[go.shape.7121883f27ae4a34e9bef9a2f6b58933118e035eedd761c79952051a51e32fcc,go.shape.*google3/third_party/jetski/fs/fs` | 1 | 336 |
@@ -288,11 +235,8 @@ the RPCs and nothing else.
 | `google3/third_party/jetski/fs/fs.AsFS[go.shape.d958a06e998b22befa5c8ed87111b1b3d5a2e1b0501e1ce9d4759d858b8cd655,go.shape.*google3/third_party/jetski/fs/workspace_manager/workspace_manager` | 1 | 336 |
 | `google3/third_party/jetski/fs/fs.AsFS[go.shape.e6060c023e41f6bcceb8eb2d640d4dbe635434b25534c812be06e709d803e8b5,go.shape.*google3/third_party/jetski/fs/fs` | 1 | 336 |
 | `google3/third_party/jetski/language_server/backend/cloudproxy/cloudproxy` | 1 | 336 |
-| `slices.breakPatternsCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs.DoNotCompare; google3/third_party/jetski/fs/fs.fs google3/third_party/jetski/fs/fs.FileSystem; google3/third_party/jetski/fs/fs` | 1 | 336 |
-| `sync/atomic.(*Pointer[google3/third_party/jetski/cortex/trajectory/trajectory` | 5 | 336 |
 | `google3/third_party/jetski/fs/fs.AsFS[go.shape.*uint8,go.shape.**google3/third_party/jetski/fs/local/local` | 1 | 304 |
 | `google3/third_party/jetski/radix/radix.Node[go.shape.struct { google3/third_party/jetski/fs/fs.uri string },go.shape.struct { google3/third_party/jetski/gitignore/gitignore.patterns []google3/third_party/golang/gitv5/plumbing/format/gitignore/gitignore.Pattern; google3/third_party/jetski/gitignore/gitignore.isGitRoot bool; google3/third_party/jetski/gitignore/gitignore.submodules []google3/third_party/jetski/fs/fs` | 2 | 304 |
-| `slices.breakPatternsCmpFunc[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 304 |
 | `google3/third_party/golang/github_com/hashicorp/golang_lru/v/v2/internal/internal.(*LruList[google3/third_party/jetski/language_server/completion_provider/completion_provider.sessionKey,*google3/third_party/jetski/language_server/completion_provider/completion_provider` | 1 | 288 |
 | `google3/third_party/jetski/fs/fs.IsFS[go.shape.5431f158624d7acf99629252836fa8873697d532b317ce5947f125aee23caa13,go.shape.*google3/third_party/jetski/fs/fs` | 1 | 288 |
 | `google3/third_party/jetski/fs/fs.IsFS[go.shape.8896f37bca8e30068e0180eeee084c0f36ad8d4e206cc1910a40b5e8447a98b5,go.shape.*google3/third_party/jetski/fs/fs` | 1 | 288 |
@@ -306,15 +250,10 @@ the RPCs and nothing else.
 | `google3/third_party/jetski/radix/radix.UriTree[google3/third_party/jetski/gitignore/gitignore` | 2 | 256 |
 | `google3/third_party/jetski/radix/radix.UriTree[google3/third_party/jetski/vcs/vcs` | 2 | 256 |
 | `google3/third_party/jetski/language_server/completion_utils/completion_utils` | 1 | 240 |
-| `unique.newEntryNode[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 240 |
 | `google3/third_party/jetski/cortex/core/contrib/agentconfigedit/agentconfigedit` | 1 | 224 |
 | `google3/third_party/jetski/radix/radix.Node[google3/third_party/jetski/fs/fs` | 2 | 224 |
 | `google3/third_party/jetski/radix/radix.Node[google3/third_party/jetski/fs/fs.Uri,google3/third_party/jetski/gitignore/gitignore` | 1 | 224 |
-| `sync/atomic.(*Pointer[unique.entry[google3/third_party/jetski/fs/fs` | 4 | 224 |
-| `sync/atomic.(*Pointer[unique.indirect[google3/third_party/jetski/fs/fs` | 4 | 224 |
 | `google3/third_party/jetski/radix/radix.Node[google3/third_party/jetski/fs/fs.Uri,google3/third_party/jetski/vcs/vcs` | 1 | 192 |
-| `unique.(*canonMap[google3/third_party/jetski/fs/fs` | 2 | 192 |
-| `unique.newCanonMap[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 192 |
 | `google3/third_party/jetski/remoting/remoting` | 1 | 176 |
 | `google3/third_party/jetski/scm_utils/scm_utils` | 1 | 176 |
 | `google3/third_party/jetski/cortex/customizations/customizations.(*collector[google3/third_party/jetski/cortex/customizations/customizations` | 2 | 160 |
@@ -323,20 +262,15 @@ the RPCs and nothing else.
 | `google3/third_party/jetski/cortex/utils/utils.ToJSONSchemaString[go.shape.struct { google3/third_party/jetski/cortex/tools/code/code` | 1 | 160 |
 | `google3/third_party/jetski/cortex/utils/utils.ToJSONSchemaString[go.shape.struct { google3/third_party/jetski/cortex/tools/code/code.writeToFileArgsBase; ArtifactMetadata *google3/third_party/jetski/cortex/tools/code/code` | 1 | 160 |
 | `google3/third_party/jetski/cortex/utils/utils.ToJSONSchemaString[go.shape.struct { google3/third_party/jetski/cortex/tools/tools` | 1 | 160 |
-| `maps.Keys[go.shape.map[string]google3/third_party/jetski/cortex/customization/hooks/jsonhook/jsonhook` | 1 | 160 |
 | `google3/third_party/jetski/cortex/core/pretoolhooks/pretoolhooks` | 1 | 144 |
-| `sync/atomic.(*Pointer[unique.node[google3/third_party/jetski/fs/fs` | 3 | 144 |
-| `weak.Make[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 144 |
 | `google3/third_party/jetski/cortex/core/posthooks/posthooks` | 1 | 128 |
 | `google3/third_party/jetski/radix/radix.Node[go.shape.struct { google3/third_party/jetski/fs/fs` | 1 | 128 |
 | `google3/third_party/jetski/cortex/agent_state_component/agent_state_component.(*pubSub[*google3/third_party/jetski/jetski_cortex_pb/jetski_cortex_go_proto.AgentStateUpdate,*google3/third_party/jetski/cortex/agent_state_component/agent_state_component` | 1 | 80 |
 | `google3/third_party/jetski/cortex/core/contrib/variants/prodvariants/prodvariants` | 1 | 80 |
-| `sync/atomic.(*Pointer[google3/third_party/jetski/go_utils/cache/cache.cachedEntry[*google3/third_party/jetski/language_server/code_assist_client/codeassistclient` | 1 | 80 |
-| `weak.Pointer[google3/third_party/jetski/fs/fs` | 1 | 80 |
 | `google3/third_party/jetski/cortex/utils/overlay/overlay` | 1 | 32 |
 | `google3/third_party/jetski/language_server/google_clients/piper_utils` | 1 | 32 |
 
-**TOTAL:** 5551 functions of the own code of the app, 3706224 bytes, reached from the 333 handlers of the RPCs.
+**TOTAL:** 5465 functions of the own code of the app, 3651456 bytes, reached from the 333 handlers of the RPCs.
 
 **The body of the handlers:** 51 of the 333 handlers call ONE function of the own code of the app or less, so their body is one function to write.
 

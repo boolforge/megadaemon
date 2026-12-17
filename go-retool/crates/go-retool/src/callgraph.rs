@@ -161,6 +161,10 @@ pub fn is_own_code(package: &str, file: &str) -> bool {
         || package.ends_with("_go_proto_connect")
         || package.ends_with("_go_proto_stdiorpc")
         || file.starts_with("blaze-out/")
+        // The runtime and the standard library of Go are not ours to port:
+        // the generic instantiations carry the name of the types of the app
+        // in their mangled name, so the file is what tells them apart.
+        || file.starts_with("third_party/go/")
         || file.starts_with('<');
     if generated {
         return false;
