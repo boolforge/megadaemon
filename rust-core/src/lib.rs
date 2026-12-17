@@ -162,6 +162,7 @@ pub mod antigravity_intel;
 pub mod antigravity_intercept;
 pub mod antigravity_model;
 pub mod antigravity_parity;
+pub mod antigravity_port;
 pub mod antigravity_rpc;
 #[allow(missing_docs)]
 pub mod antigravity_sessions;
