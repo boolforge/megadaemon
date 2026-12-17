@@ -43,9 +43,7 @@ pub mod fs {
         let normalized = normalize_uri(uri);
         let path = match normalized.strip_prefix("file://") {
             Some(rest) => rest.to_string(),
-            None => {
-                return Err(format!("parse {normalized:?}: unsupported scheme"))
-            }
+            None => return Err(format!("parse {normalized:?}: unsupported scheme")),
         };
         // The escapes of the URI (the percent-encoding).
         let mut out = String::with_capacity(path.len());
@@ -392,6 +390,10 @@ pub mod files;
 /// The RPCs of the original that read the metadata of the app and the
 /// ones that read the machine of the user.
 pub mod metadata_rpcs;
+
+/// The bodies that the FREE external LLM wrote from the machine code of
+/// the original (the parasite of the port).
+pub mod llm_bodies;
 
 #[cfg(test)]
 mod tests {

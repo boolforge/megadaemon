@@ -211,6 +211,227 @@ impl LanguageServerService for Engine {
     ) -> Result<WatchDirectoryResponse, PortError> {
         Engine::watch_directory(self, request)
     }
+
+    // >>> BEGIN GENERATED PORT BODIES (the parasite: the free LLMs) >>>
+    fn add_tracked_workspace(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceResponse,
+        PortError,
+    > {
+        super::llm_bodies::add_tracked_workspace(self, request)
+    }
+    fn check_dev_tools_active_port(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse,
+        PortError,
+    > {
+        super::llm_bodies::check_dev_tools_active_port(self, request)
+    }
+    fn create_citc_workspace(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceResponse,
+        PortError,
+    > {
+        super::llm_bodies::create_citc_workspace(self, request)
+    }
+    fn get_cascade_model_configs(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse,
+        PortError,
+    > {
+        super::llm_bodies::get_cascade_model_configs(self, request)
+    }
+    fn get_command_model_configs(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsResponse,
+        PortError,
+    > {
+        super::llm_bodies::get_command_model_configs(self, request)
+    }
+    fn get_knowledge_items(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse, PortError>
+    {
+        super::llm_bodies::get_knowledge_items(self, request)
+    }
+    fn get_mcp_server_templates(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse,
+        PortError,
+    > {
+        super::llm_bodies::get_mcp_server_templates(self, request)
+    }
+    fn get_sidecar_events(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsResponse, PortError>
+    {
+        super::llm_bodies::get_sidecar_events(self, request)
+    }
+    fn get_sidecar_logs(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsResponse, PortError>
+    {
+        super::llm_bodies::get_sidecar_logs(self, request)
+    }
+    fn get_sidecars(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsResponse, PortError>
+    {
+        super::llm_bodies::get_sidecars(self, request)
+    }
+    fn get_status(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse, PortError>
+    {
+        super::llm_bodies::get_status(self, request)
+    }
+    fn handle_streaming_command(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::HandleStreamingCommandRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::HandleStreamingCommandResponse,
+        PortError,
+    > {
+        super::llm_bodies::handle_streaming_command(self, request)
+    }
+    fn list_sidecar_log_files(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesResponse,
+        PortError,
+    > {
+        super::llm_bodies::list_sidecar_log_files(self, request)
+    }
+    fn manage_sidecar(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse, PortError>
+    {
+        super::llm_bodies::manage_sidecar(self, request)
+    }
+    fn migrate_api_key(
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse,
+        PortError,
+    > {
+        super::llm_bodies::migrate_api_key(self, request)
+    }
+    fn record_event(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse, PortError>
+    {
+        super::llm_bodies::record_event(self, request)
+    }
+    fn record_search_doc_open(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenResponse,
+        PortError,
+    > {
+        super::llm_bodies::record_search_doc_open(self, request)
+    }
+    fn record_search_results_view(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewResponse,
+        PortError,
+    > {
+        super::llm_bodies::record_search_results_view(self, request)
+    }
+    fn record_sidecar_event(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventResponse,
+        PortError,
+    > {
+        super::llm_bodies::record_sidecar_event(self, request)
+    }
+    fn register_gdm_user(
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::RegisterGdmUserRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::RegisterGdmUserResponse,
+        PortError,
+    > {
+        super::llm_bodies::register_gdm_user(self, request)
+    }
+    fn remove_tracked_workspace(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceResponse,
+        PortError,
+    > {
+        super::llm_bodies::remove_tracked_workspace(self, request)
+    }
+    fn resolve_sidecar_config(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveSidecarConfigRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::ResolveSidecarConfigResponse,
+        PortError,
+    > {
+        super::llm_bodies::resolve_sidecar_config(self, request)
+    }
+    fn resolve_workspace_url_preview(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse,
+        PortError,
+    > {
+        super::llm_bodies::resolve_workspace_url_preview(self, request)
+    }
+    fn subscribe_to_sidecars(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse,
+        PortError,
+    > {
+        super::llm_bodies::subscribe_to_sidecars(self, request)
+    }
+    fn upload_to_drive(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveResponse, PortError>
+    {
+        super::llm_bodies::upload_to_drive(self, request)
+    }
+    fn well_supported_languages(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesResponse,
+        PortError,
+    > {
+        super::llm_bodies::well_supported_languages(self, request)
+    }
+    // <<< END GENERATED PORT BODIES <<<
 }
 
 /// The answer of the original (`rpcs_local_user_info.go:36`).
