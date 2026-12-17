@@ -556,38 +556,60 @@ pub fn evidence_of(
             call_names.push(name);
         }
     }
+    // The calls that are NOT the machinery of Go: the ones that say what the
+    // handler DOES.
+    let significant: Vec<String> = call_names
+        .iter()
+        .filter(|c| !is_noise(c))
+        .cloned()
+        .collect();
     // The refusal: the handler builds exactly one error and returns it.
     let expected = format!("{} is not implemented", target.method);
+    // The constructor of the error: the function that builds it.
+    let constructor = call_names
+        .iter()
+        .find(|c| c.contains("NewWithDepth") || c.ends_with(".New") || c.contains("Errorf"))
+        .cloned()
+        .unwrap_or_default();
+    let constructor_package = if constructor.is_empty() {
+        String::new()
+    } else {
+        package_of(&constructor)
+    };
+    // The depth: the first argument of the constructor, which the code moves
+    // into x0 right before the call.
+    let at = calls
+        .iter()
+        .position(|(_, c)| names.get(c).map(|n| n == &constructor).unwrap_or(false));
+    let depth = at
+        .and_then(|at| {
+            let index = calls[at].0;
+            x0_moves
+                .iter()
+                .filter(|(j, _)| *j < index && index - *j <= 6)
+                .max_by_key(|(j, _)| *j)
+                .map(|(_, v)| *v as i64)
+        })
+        .unwrap_or(1);
     let refusal = if literals.len() == 1 && literals[0] == expected {
-        let constructor = call_names
-            .iter()
-            .find(|c| c.contains("NewWithDepth") || c.ends_with(".New") || c.contains("Errorf"))
-            .cloned()
-            .unwrap_or_default();
-        let constructor_package = if constructor.is_empty() {
-            String::new()
-        } else {
-            package_of(&constructor)
-        };
-        // The depth: the first argument of the constructor, which the code
-        // moves into x0 right before the call.
-        let at = calls
-            .iter()
-            .position(|(_, c)| names.get(c).map(|n| n == &constructor).unwrap_or(false));
-        let depth = at
-            .and_then(|at| {
-                let index = calls[at].0;
-                x0_moves
-                    .iter()
-                    .filter(|(j, _)| *j < index && index - *j <= 6)
-                    .max_by_key(|(j, _)| *j)
-                    .map(|(_, v)| *v as i64)
-            })
-            .unwrap_or(1);
+        // The refusal that the original answers, verbatim.
         Some(Refusal {
             message: literals[0].clone(),
             constructor,
             constructor_package,
+            depth,
+        })
+    } else if literals.len() == 1
+        && significant.len() == 1
+        && is_error_constructor(&significant[0])
+        && !literals[0].contains('%')
+    {
+        // The handler builds exactly one error and returns it: the answer of
+        // the original is that literal, verbatim.
+        Some(Refusal {
+            message: literals[0].clone(),
+            constructor: significant[0].clone(),
+            constructor_package: package_of(&significant[0]),
             depth,
         })
     } else {
@@ -1314,3 +1336,48 @@ fn is_package_byte(byte: u8) -> bool {
     byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'_' | b'.')
 }
 
+
+/// Whether a call is the machinery of Go (the allocator, the write barrier,
+/// the panic) and not something that the handler DOES.
+pub fn is_noise(call: &str) -> bool {
+    const NOISE: &[&str] = &[
+        "mallocgc",
+        "gcWriteBarrier",
+        "morestack",
+        "newobject",
+        "duffcopy",
+        "duffzero",
+        "concatstring",
+        "growslice",
+        "makeslice",
+        "memmove",
+        "typedmemmove",
+        "makechan",
+        "chanrecv",
+        "chansend",
+        "selectgo",
+        "newproc",
+        "checkptr",
+        "deferreturn",
+        "memequal",
+        "memhash",
+        "mapdelete",
+        "mapiter",
+        "gopanic",
+        "asyncPreempt",
+        "convT",
+        "gcDrain",
+    ];
+    if call.starts_with("runtime.") {
+        return true;
+    }
+    NOISE.iter().any(|n| call.contains(n))
+}
+
+/// Whether a call is the constructor of an error.
+pub fn is_error_constructor(call: &str) -> bool {
+    call.contains("NewWithDepth")
+        || call.contains("NewWithDepthf")
+        || call.ends_with(".New")
+        || call.contains("Errorf")
+}

@@ -234,9 +234,9 @@ phone, with rizin 0.9.1 disassembling the handlers):
 | the RPCs that the engine of the original serves | **333 of the 391** |
 | the RPCs that the engine does NOT serve (the IDE does) | **58** |
 | the paths of the RPCs read from the literals of the binary | **390** |
-| the RPCs whose exact answer of the original is recovered | **64** |
-| the RPCs that are still pending (the port has to write them) | **327** |
-| the Go reconstructions that the tool writes | **64** |
+| the RPCs whose exact answer of the original is recovered | **83** |
+| the RPCs that are still pending (the port has to write them) | **308** |
+| the Go reconstructions that the tool writes | **83** |
 | the Rust of the port (the surface and the recovered bodies) | 3,549 lines |
 
 **What the tool does, with nobody in the loop:**
@@ -252,7 +252,10 @@ phone, with rizin 0.9.1 disassembling the handlers):
    the register that is next to the one of the pointer);
 3. the stub that the original carries gives the answer of the RPCs that its
    engine does not serve, with the path of the protocol that the binary
-   carries (`/exa.extension_server_pb.ExtensionServerService/OpenSetting`).
+   carries (`/exa.extension_server_pb.ExtensionServerService/OpenSetting`);
+4. a handler whose body is exactly ONE error (the constructor of the error and
+   one literal, with nothing else but the machinery of Go) answers that
+   literal, verbatim: 25 of the handlers of the engine are of that kind.
 
 The result lives in `artifacts/re/evidence/` (the JSON and the report for
 a human), in `artifacts/re/port/port_generated.rs` (the Rust surface with

@@ -9,7 +9,7 @@ every handler).  Nothing of this report is written by hand.
 | `contextProviderService` | 3 | 0 | 0 |
 | `extensionServerService` | 53 | 0 | 0 |
 | `hostBridgeService` | 3 | 2 | 0 |
-| `languageServerService` | 331 | 331 | 6 |
+| `languageServerService` | 331 | 331 | 25 |
 | `s2AService` | 1 | 0 | 0 |
 
 ## `hostBridgeService` `GetUpdateStatus`
@@ -683,24 +683,28 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ResetOnboarding`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResetOnboarding` (80 bytes, `third_party/jetski/language_server/rpcs_deprecated.go:14`)
+- the answer is, verbatim: `ResetOnboarding is deprecated and no longer supported` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `ResetOnboarding is deprecated and no longer supported`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SkipOnboarding`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SkipOnboarding` (80 bytes, `third_party/jetski/language_server/rpcs_deprecated.go:21`)
+- the answer is, verbatim: `SkipOnboarding is deprecated and no longer supported` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `SkipOnboarding is deprecated and no longer supported`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetTermsOfService`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTermsOfService` (80 bytes, `third_party/jetski/language_server/rpcs_deprecated.go:28`)
+- the answer is, verbatim: `GetTermsOfService is deprecated and no longer supported` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `GetTermsOfService is deprecated and no longer supported`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `AcceptTermsOfService`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AcceptTermsOfService` (80 bytes, `third_party/jetski/language_server/rpcs_deprecated.go:35`)
+- the answer is, verbatim: `AcceptTermsOfService is deprecated and no longer supported` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `AcceptTermsOfService is deprecated and no longer supported`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -742,24 +746,28 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetCascadeMemories`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeMemories` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1030`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DeleteCascadeMemory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteCascadeMemory` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1054`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `UpdateCascadeMemory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCascadeMemory` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1046`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetUserMemories`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserMemories` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1038`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -880,12 +888,14 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `SendAllQueuedMessages`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAllQueuedMessages` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:640`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DeleteQueuedUserInputStep`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteQueuedUserInputStep` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:649`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -904,6 +914,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `RecordUserStepSnapshot`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordUserStepSnapshot` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:680`)
+- the answer is, verbatim: `unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `unimplemented`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -977,12 +988,14 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `StreamCascadeReactiveUpdates`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamCascadeReactiveUpdates` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:990`)
+- the answer is, verbatim: `reactive state is deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `reactive state is deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `StreamCascadeSummariesReactiveUpdates`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamCascadeSummariesReactiveUpdates` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:999`)
+- the answer is, verbatim: `Summaries reactive state is deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Summaries reactive state is deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -1136,12 +1149,14 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetAllCustomAgentConfigs`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllCustomAgentConfigs` (80 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1503`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CopyBuiltinWorkflowToWorkspace`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CopyBuiltinWorkflowToWorkspace` (80 bytes, `third_party/jetski/language_server/rpcs_customizations.go:347`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -1212,6 +1227,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ImportFromCursor`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ImportFromCursor` (80 bytes, `third_party/jetski/language_server/rpcs_customizations.go:260`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -1436,6 +1452,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `SaveAgentScriptCommandSpec`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SaveAgentScriptCommandSpec` (80 bytes, `third_party/jetski/language_server/rpcs_agent_scripts.go:40`)
+- the answer is, verbatim: `deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `deprecated`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
@@ -1643,6 +1660,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ReconnectExtensionServer`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReconnectExtensionServer` (560 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:640`)
+- the answer is, verbatim: `extension server client not configured` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `extension server client not configured`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.typeAssert`
 
@@ -1866,6 +1884,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `LoginWithBrowser`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoginWithBrowser` (80 bytes, `third_party/jetski/language_server/rpcs_deprecated.go:42`)
+- the answer is, verbatim: `LoginWithBrowser is deprecated and no longer supported` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `LoginWithBrowser is deprecated and no longer supported`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 

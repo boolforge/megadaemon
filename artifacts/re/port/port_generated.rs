@@ -1557,39 +1557,31 @@ pub trait LanguageServerService {
     }
     /// The RPC `ResetOnboarding` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResetOnboarding` (`third_party/jetski/language_server/rpcs_deprecated.go:14`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `ResetOnboarding is deprecated and no longer supported`.
     fn reset_onboarding(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_deprecated.go:14".to_string() })
+        Err(PortError { message: "ResetOnboarding is deprecated and no longer supported".to_string() })
     }
     /// The RPC `SkipOnboarding` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SkipOnboarding` (`third_party/jetski/language_server/rpcs_deprecated.go:21`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `SkipOnboarding is deprecated and no longer supported`.
     fn skip_onboarding(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_deprecated.go:21".to_string() })
+        Err(PortError { message: "SkipOnboarding is deprecated and no longer supported".to_string() })
     }
     /// The RPC `GetTermsOfService` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTermsOfService` (`third_party/jetski/language_server/rpcs_deprecated.go:28`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `GetTermsOfService is deprecated and no longer supported`.
     fn get_terms_of_service(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_deprecated.go:28".to_string() })
+        Err(PortError { message: "GetTermsOfService is deprecated and no longer supported".to_string() })
     }
     /// The RPC `AcceptTermsOfService` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AcceptTermsOfService` (`third_party/jetski/language_server/rpcs_deprecated.go:35`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `AcceptTermsOfService is deprecated and no longer supported`.
     fn accept_terms_of_service(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_deprecated.go:35".to_string() })
+        Err(PortError { message: "AcceptTermsOfService is deprecated and no longer supported".to_string() })
     }
     /// The RPC `ListLicenses` of the original.
     ///
@@ -1647,39 +1639,31 @@ pub trait LanguageServerService {
     }
     /// The RPC `GetCascadeMemories` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeMemories` (`third_party/jetski/language_server/rpcs_cascade.go:1030`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn get_cascade_memories(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1030".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `DeleteCascadeMemory` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteCascadeMemory` (`third_party/jetski/language_server/rpcs_cascade.go:1054`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn delete_cascade_memory(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1054".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `UpdateCascadeMemory` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCascadeMemory` (`third_party/jetski/language_server/rpcs_cascade.go:1046`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn update_cascade_memory(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1046".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `GetUserMemories` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserMemories` (`third_party/jetski/language_server/rpcs_cascade.go:1038`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn get_user_memories(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1038".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `UpdateConversationAnnotations` of the original.
     ///
@@ -1863,21 +1847,17 @@ pub trait LanguageServerService {
     }
     /// The RPC `SendAllQueuedMessages` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAllQueuedMessages` (`third_party/jetski/language_server/rpcs_cascade.go:640`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn send_all_queued_messages(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:640".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `DeleteQueuedUserInputStep` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteQueuedUserInputStep` (`third_party/jetski/language_server/rpcs_cascade.go:649`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn delete_queued_user_input_step(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:649".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `RevertToCascadeStep` of the original.
     ///
@@ -1899,12 +1879,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `RecordUserStepSnapshot` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordUserStepSnapshot` (`third_party/jetski/language_server/rpcs_cascade.go:680`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `unimplemented`.
     fn record_user_step_snapshot(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:680".to_string() })
+        Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `GetAllCascadeTrajectories` of the original.
     ///
@@ -2016,21 +1994,17 @@ pub trait LanguageServerService {
     }
     /// The RPC `StreamCascadeReactiveUpdates` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamCascadeReactiveUpdates` (`third_party/jetski/language_server/rpcs_cascade.go:990`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `reactive state is deprecated`.
     fn stream_cascade_reactive_updates(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:990".to_string() })
+        Err(PortError { message: "reactive state is deprecated".to_string() })
     }
     /// The RPC `StreamCascadeSummariesReactiveUpdates` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamCascadeSummariesReactiveUpdates` (`third_party/jetski/language_server/rpcs_cascade.go:999`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Summaries reactive state is deprecated`.
     fn stream_cascade_summaries_reactive_updates(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:999".to_string() })
+        Err(PortError { message: "Summaries reactive state is deprecated".to_string() })
     }
     /// The RPC `StreamAgentStateUpdates` of the original.
     ///
@@ -2268,21 +2242,17 @@ pub trait LanguageServerService {
     }
     /// The RPC `GetAllCustomAgentConfigs` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllCustomAgentConfigs` (`third_party/jetski/language_server/rpcs_cascade.go:1503`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn get_all_custom_agent_configs(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1503".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `CopyBuiltinWorkflowToWorkspace` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CopyBuiltinWorkflowToWorkspace` (`third_party/jetski/language_server/rpcs_customizations.go:347`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn copy_builtin_workflow_to_workspace(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:347".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `GetAllRules` of the original.
     ///
@@ -2385,12 +2355,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `ImportFromCursor` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ImportFromCursor` (`third_party/jetski/language_server/rpcs_customizations.go:260`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn import_from_cursor(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:260".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `CreateCustomizationFile` of the original.
     ///
@@ -2736,12 +2704,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `SaveAgentScriptCommandSpec` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SaveAgentScriptCommandSpec` (`third_party/jetski/language_server/rpcs_agent_scripts.go:40`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `deprecated`.
     fn save_agent_script_command_spec(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_scripts.go:40".to_string() })
+        Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `RecordLints` of the original.
     ///
@@ -3030,12 +2996,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `ReconnectExtensionServer` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReconnectExtensionServer` (`third_party/jetski/language_server/rpcs_miscellaneous.go:640`, 560 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `extension server client not configured`.
     fn reconnect_extension_server(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:640".to_string() })
+        Err(PortError { message: "extension server client not configured".to_string() })
     }
     /// The RPC `SetCloudCodeURL` of the original.
     ///
@@ -3390,12 +3354,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `LoginWithBrowser` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoginWithBrowser` (`third_party/jetski/language_server/rpcs_deprecated.go:42`, 80 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `LoginWithBrowser is deprecated and no longer supported`.
     fn login_with_browser(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_deprecated.go:42".to_string() })
+        Err(PortError { message: "LoginWithBrowser is deprecated and no longer supported".to_string() })
     }
     /// The RPC `Login` of the original.
     ///
