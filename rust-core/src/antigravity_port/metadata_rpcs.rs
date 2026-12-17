@@ -744,6 +744,15 @@ impl LanguageServerService for Engine {
     fn handle_cascade_user_interaction(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse, PortError>{
         Engine::handle_cascade_user_interaction(self, request)
     }
+    fn heartbeat(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse,
+        PortError,
+    > {
+        Engine::heartbeat(self, request)
+    }
     fn initialize_cascade_panel_state(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateRequest,
@@ -993,6 +1002,15 @@ impl LanguageServerService for Engine {
         PortError,
     > {
         Engine::send_steps_to_background(self, request)
+    }
+    fn send_terminal_input(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputResponse,
+        PortError,
+    > {
+        Engine::send_terminal_input(self, request)
     }
     fn send_user_cascade_message(
         &self,
