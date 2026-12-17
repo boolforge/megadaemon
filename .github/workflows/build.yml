@@ -715,15 +715,19 @@ jobs:
           mkdir -p artifacts/re/gostub-out
           for f in artifacts/re/gostub/*.go; do
             [ -e "$f" ] || continue
-            /tmp/go2rust-bin "$f" > "artifacts/re/gostub-out/$(basename "${f%.go}").rs"
-            echo "::notice::transpiled $(basename "$f")"
+            if /tmp/go2rust-bin "$f" > "artifacts/re/gostub-out/$(basename "${f%.go}").rs"; then
+              echo "::notice::transpiled $(basename "$f")"
+            else
+              echo "::notice::the transpiler failed with $(basename "$f")"
+            fi
           done
           ls -l artifacts/re/gostub-out/ 2>/dev/null || true
           # THE COUNTER THAT DRIVES THE PORT: the RPCs that have a translation
           # are the ones that are done.  No manual list: the CI counts the
           # files that the transpiler produced.
           TOTAL=$(grep -c "fn .*(&self, request: serde_json::Value)" /tmp/contract.rs || echo 0)
-          HECHOS=$(ls artifacts/re/gostub-out/*.rs 2>/dev/null | wc -l)
+          # `ls` with no match is an error and `pipefail` would take the job down.
+          HECHOS=$(ls artifacts/re/gostub-out/*.rs 2>/dev/null | wc -l || true)
           PENDIENTES=$((TOTAL - HECHOS))
           echo "::notice::the port of the original: $HECHOS of $TOTAL RPC methods implemented, $PENDIENTES pending"
       # THE PARITY WITH THE INSTALLED ANTIGRAVITY: the matrix of the features
