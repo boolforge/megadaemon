@@ -683,9 +683,93 @@ jobs:
           set -u -o pipefail
           go version
           rm -rf /tmp/go2rust
-          git clone --depth 1 https://github.com/tylerlaprade/go2rust /tmp/go2rust
+          mkdir -p /tmp/go2rust
           cd /tmp/go2rust
-          git checkout --quiet cf2f583dce0557862fdf3bd7fb46789ee06260f1d
+          git init --quiet
+          git remote add origin https://github.com/tylerlaprade/go2rust
+          # The commit is pinned: a shallow clone does NOT have it.
+          git fetch --quiet --depth 1 origin cf2f583dce0557862fdf3bd7fb46789ee06260f1d
+          git checkout --quiet FETCH_HEAD
+          go build -o /tmp/go2rust-bin ./go
+          echo "::notice::the transpiler is built"
+          mkdir -p artifacts/re/gostub-out
+          for f in artifacts/re/gostub/*.go; do
+            [ -e "$f" ] || continue
+            /tmp/go2rust-bin "$f" > "artifacts/re/gostub-out/$(basename "${f%.go}").rs"
+            echo "::notice::transpiled $(basename "$f")"
+          done
+          ls -l artifacts/re/gostub-out/ 2>/dev/null || true
+      # THE PARITY WITH THE INSTALLED ANTIGRAVITY: the matrix of the features
+      # of the app against the tools of the daemon, measured by the native
+      # code and published to Drive with the credential of the owner.
+      - name: "the parity with the installed Antigravity is measured and published"
+        working-directory: rust-core
+        env:
+          MD_GDRIVE_CREDENTIAL: ${{ secrets.MEGADAEMON_GDRIVE_CREDENTIAL }}
+        run: |
+          set -u -o pipefail
+          BIN=target/debug/md-agy-parity
+          "$BIN" --markdown
+          if [ -z "${MD_GDRIVE_CREDENTIAL:-}" ]; then
+            echo "::notice::no credential of Google Drive: the parity report is not uploaded"
+            exit 0
+          fi
+          mkdir -p /tmp/md-drive-state
+          printf '%s' "$MD_GDRIVE_CREDENTIAL" | base64 -d > /tmp/md-drive-state/gdrive_credentials.json
+          chmod 600 /tmp/md-drive-state/gdrive_credentials.json
+          "$BIN" --publicar --state-dir /tmp/md-drive-state
+      # THE CONTRACT OF THE ORIGINAL, CONVERTED TO RUST.
+      #
+      # The engine of the app is 181 MB of GO: its protocol lives in the
+      # binary as the metadata of Go (the full names of the types and the
+      # tags of the fields).  The native tool go2rust extracts it and emits
+      # the Rust: the contract of the original, converted, not transcribed.
+      - name: "the contract of the original, converted to Rust"
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
+          BIN=go-retool/target/release/go2rust
+          # The FILE of the APK (the stage of the natives makes a directory
+          # with a similar name: `find -type f` is what tells them apart).
+          APK=$(find /tmp -maxdepth 1 -type f -name 'md-re-pipeline-*' | head -1)
+          if [ -z "$APK" ]; then
+            echo "::notice::the APK of the phone is not here: the conversion is skipped"
+            exit 0
+          fi
+          mkdir -p /tmp/agy-engine
+          unzip -o -q "$APK" "assets/runtime/bin/liblanguage_server.so" -d /tmp/agy-engine
+          "$BIN" /tmp/agy-engine/assets/runtime/bin/liblanguage_server.so --out /tmp/contract.rs
+          echo "::notice::the contract of the original, in Rust: $(wc -l < /tmp/contract.rs) lines"
+          # THE COUNTER THAT DRIVES THE PORT: every RPC that is still missing
+          # says so in its body, so the number of the pending ones is the
+          # number of the lines that say it.  No manual list: the CI counts.
+          TOTAL=$(grep -c "fn .*(&self, request: serde_json::Value)" /tmp/contract.rs || echo 0)
+          PENDIENTES=$(grep -c "not implemented yet" /tmp/contract.rs || echo 0)
+          HECHOS=$((TOTAL - PENDIENTES))
+          echo "::notice::the port of the original: $HECHOS of $TOTAL RPC methods implemented, $PENDIENTES pending"
+          if [ -f artifacts/re/contract/contract_generated.rs ]; then
+            echo "::notice::the drift against the committed contract:"
+            git diff --no-index --stat artifacts/re/contract/contract_generated.rs /tmp/contract.rs || true
+          fi
+      # THE GO TO RUST TRANSPILER (the mechanical part of the port).
+      #
+      # The port of the original has two parts: the reconstruction of the Go
+      # of a handler (an agent, from the decompilation and the contract) and
+      # the translation of that Go to Rust (a tool: go2rust).  The runner has
+      # Go, so the transpiler is built here, pinned to a commit, and it
+      # translates every reconstruction of artifacts/re/gostub.
+      - name: "the Go to Rust transpiler (go2rust)"
+        run: |
+          set -u -o pipefail
+          go version
+          rm -rf /tmp/go2rust
+          mkdir -p /tmp/go2rust
+          cd /tmp/go2rust
+          git init --quiet
+          git remote add origin https://github.com/tylerlaprade/go2rust
+          # The commit is pinned: a shallow clone does NOT have it.
+          git fetch --quiet --depth 1 origin cf2f583dce0557862fdf3bd7fb46789ee06260f1d
+          git checkout --quiet FETCH_HEAD
           go build -o /tmp/go2rust-bin ./go
           echo "::notice::the transpiler is built"
           mkdir -p artifacts/re/gostub-out
