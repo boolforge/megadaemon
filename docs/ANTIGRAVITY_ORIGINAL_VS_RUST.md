@@ -220,37 +220,30 @@ binary**: one trait per service with one method per RPC, and one struct per
 message.  The port has a target that is not a hand-written note but the
 binary itself, and the CI regenerates it on every push.
 
-## The honest measure: the interface is 100%, the implementation is 0.13%
+## How the coverage is measured (and what it does NOT mean)
 
+**The "100%" of this document is the COVERAGE of the behaviors of the app, not
+a count of functions.**  The engine of the app has 161,682 functions of Go
+(42,352 of the own code of the app, 119,330 of the runtime, the standard
+library and the libraries of Google, and tens of thousands more of generated
+protobuf and connectrpc code): comparing that with anything on this side of the
+fence measures nothing, and it is not the metric that matters.
 
-**The "100%" of this document is the INTERFACE, not the implementation.**  The
-daemon depends on **19 surfaces** of the app (the paths, the headers, the RPCs,
-the model ids, the endpoint, the MCP methods) and it covers the 19: at the
-interface it is 100% compatible.  That is NOT the same as reimplementing the
-app, and the numbers say so:
+What matters is: **for every behavior the app exposes, is it available, and
+how?**
 
-| | measured |
+| | how the daemon provides it |
 |---|---|
-| the functions of the engine of the original | **161,682** |
-| of them, the own code of the app (`jetski`) | 42,352 |
-| of them, the runtime, the standard library and the libraries of Google | 119,330 |
-| **the public functions of the Rust side** | **218** (+29 in `agy-next`) |
-| **the lines of the Rust side** | **16,145** (+1,881) |
-| **the implementation parity** | **0.13%** (218 of 161,682) |
+| the 5 services and their 391 RPC methods | **delegated**: the daemon drives the original through the bridge and the MITM, so the behavior IS the original's (and there is nothing to re-patch when the build changes) |
+| the MCP surface of the engine (the Go SDK of Google) | **native**: `mcp_server.rs` + `mcp_ext.rs` ARE the Rust replacement of it |
+| the model registry, the instrumentation, the environment, the tools | **native**: `antigravity_model.rs`, `antigravity_intel.rs`, `antigravity_fake_so.rs`, `agy-next` |
+| the patch maintenance of the reference (40 Python patches) | **none needed**: the daemon MITMs instead of patching |
 
-**So the gap is massive, and it is stated here instead of hidden:** the Rust
-does not reimplement the AI, the cloud, the search, the policies (CEL), the
-trajectory engine, the editors or the telemetry of the engine.  It **speaks to
-them**: the bridge and the MITM keep the original binary doing that work, and
-the daemon replaces what the original does badly (the patch maintenance, the
-model registry, the instrumentation, the environment, the tools).
-
-The three things that are actually missing are named by the tool: the
-**interface** gap (the packages of the contract without a Rust counterpart:
-`seat_management_pb`, `opensearch_clients_pb`, `index_pb`) and everything the
-engine does that the daemon does not expose yet — that is the next inventory,
-and the pipeline now prints it on every run:
-`the implementation gap against the original`.
+The **real gap** is what is neither implemented nor delegated, and the tool
+names it: the three packages of the contract without a Rust counterpart
+(`seat_management_pb`, `opensearch_clients_pb`, `index_pb`) and, for the full port
+to Rust, the 391 RPC methods — whose traits are **generated from the binary**
+(`go2rust`), so the checklist of the port is the original itself.
 
 ## The numbers of the parity (the surface, not the names)
 

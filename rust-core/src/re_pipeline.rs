@@ -347,10 +347,11 @@ pub fn etapa_nativas(datos: &[u8], informe: &mut Informe) {
                 let names: Vec<String> = rep.packages.iter().map(|p| p.package.clone()).collect();
                 let cmp = crate::antigravity_parity::compare_engine(&names);
                 informe.anota("native", "the parity of the engine with the Rust", cmp.to_string());
-                // The honest measure: the interface is covered, the
-                // implementation is NOT reimplemented (it is spoken to).
-                let gap = crate::antigravity_parity::implementation_gap(rep.total_functions);
-                informe.anota("native", "the implementation gap against the original", gap.to_string());
+                // The coverage of the original: for every service, whether the
+                // daemon implements it, drives it or misses it.
+                let servicios = extraer_servicios(&bytes);
+                let coverage = crate::antigravity_parity::coverage_of_original(&servicios);
+                informe.anota("native", "the coverage of the original", coverage.to_string());
             }
             Err(e) => informe.anota("native", format!("{base} could not be analyzed"), e),
         }
@@ -384,15 +385,62 @@ pub fn etapa_nativas_por_nombre(nombres: &[String], informe: &mut Informe) {
                 let names: Vec<String> = rep.packages.iter().map(|p| p.package.clone()).collect();
                 let cmp = crate::antigravity_parity::compare_engine(&names);
                 informe.anota("native", "the parity of the engine with the Rust", cmp.to_string());
-                // The honest measure: the interface is covered, the
-                // implementation is NOT reimplemented (it is spoken to).
-                let gap = crate::antigravity_parity::implementation_gap(rep.total_functions);
-                informe.anota("native", "the implementation gap against the original", gap.to_string());
+                // The coverage of the original: for every service, whether the
+                // daemon implements it, drives it or misses it.
+                let servicios = extraer_servicios(&bytes);
+                let coverage = crate::antigravity_parity::coverage_of_original(&servicios);
+                informe.anota("native", "the coverage of the original", coverage.to_string());
             }
             Err(e) => informe.anota("native", format!("{base} could not be analyzed"), e),
         }
         let _ = bytes.len();
     }
+}
+
+/// The services of the original: the RPC methods of each one.
+///
+/// The generated Go of the connectrpc has one client per service
+/// (`(*theServiceClient).TheMethod`), so the names are in the binary: the
+/// INTERFACE of the app is measurable, and it is what the daemon drives (or
+/// what the Rust has to replace).
+pub fn extraer_servicios(datos: &[u8]) -> Vec<(String, Vec<String>)> {
+    let mut grupos: Vec<(String, Vec<String>)> = Vec::new();
+    let marcador = b"Client).";
+    let mut i = 0usize;
+    while let Some(at) = buscar(datos, i, marcador) {
+        let mut m = at + marcador.len();
+        let mut mend = m;
+        while mend < datos.len() && (datos[mend].is_ascii_alphanumeric() || datos[mend] == b'_') {
+            mend += 1;
+        }
+        let mut s = at;
+        while s > 0 && (datos[s - 1].is_ascii_alphanumeric() || datos[s - 1] == b'_') {
+            s -= 1;
+        }
+        let servicio = String::from_utf8_lossy(&datos[s..at]).to_string();
+        let metodo = String::from_utf8_lossy(&datos[m..mend]).to_string();
+        if servicio.ends_with("Service") && !metodo.is_empty() {
+            match grupos.iter_mut().find(|(n, _)| *n == servicio) {
+                Some((_, metodos)) => {
+                    if !metodos.contains(&metodo) {
+                        metodos.push(metodo);
+                    }
+                }
+                None => grupos.push((servicio, vec![metodo])),
+            }
+        }
+        i = mend.max(at + 1);
+    }
+    grupos
+}
+
+/// The index of the next occurrence of the needle.
+fn buscar(datos: &[u8], desde: usize, aguja: &[u8]) -> Option<usize> {
+    if aguja.is_empty() || desde >= datos.len() {
+        return None;
+    }
+    let ultimo = datos.len() - aguja.len();
+    (desde..=ultimo).find(|&i| &datos[i..i + aguja.len()] == aguja)
 }
 
 /// The stage of an APK/JAR: every DEX inside goes through the DEX stage.

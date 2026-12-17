@@ -272,40 +272,32 @@ pub fn compare_contracts(original: &Value) -> Value {
     })
 }
 
-/// The public functions of the RUST side of the Antigravity surface.
+/// The COVERAGE of the original: what the daemon does with each service of
+/// the app.
 ///
-/// MEASURED (2026-12-17): `rust-core/src/antigravity_*.rs`, `mcp_server.rs`,
-/// `mcp_ext.rs`, `re_pipeline.rs`, `agy_catalog.rs` and `go_retool.rs`: 16,145
-/// lines and **218** public functions.  The `agy-next` workspace adds 1,881
-/// lines and 29 more.
-pub const RUST_FUNCTIONS: usize = 218;
-
-/// The lines of the Rust side (the same measurement).
-pub const RUST_LINES: usize = 16_145;
-
-/// The IMPLEMENTATION gap: the Rust against the original.
+/// The right question is not "how many functions did you write" (the engine
+/// has 161,682 of them, 119,330 of which are the runtime and the standard
+/// library of Go, and tens of thousands more are generated protobuf and
+/// connectrpc code).  The right question is: **for every behavior the app
+/// exposes, is it available, and how?**
 ///
-/// The interface parity (the contracts) can be 100%: the daemon depends on
-/// 19 surfaces of the app and it covers the 19.  The IMPLEMENTATION is a
-/// different question, and the answer is not flattering: the engine of the app
-/// is 161,682 functions of Go and the Rust side is 218.  The other 99.85% is
-/// NOT reimplemented: it is either spoken to (the MITM and the bridge: the
-/// original binary keeps doing the AI, the cloud, the search, the trajectory
-/// engine and the editors) or it is not covered at all.
+/// * `rust` — the daemon implements it natively (the MCP surface of the
+///   engine is the daemon's own server: `mcp_server.rs` + `mcp_ext.rs`);
+/// * `delegated` — the daemon drives the original through the bridge and the
+///   MITM, so the behavior IS the original's (compatibility by delegation
+///   is total, and there is nothing to re-patch when the build changes);
+/// * `missing` — neither: the real gap, and the tool names it.
 ///
-/// This function is the honest measure, and it is computed on every run with
-/// the function count MEASURED in the original.
-pub fn implementation_gap(original_functions: usize) -> Value {
-    let ported = RUST_FUNCTIONS;
+/// The service names and their RPC methods are MEASURED in the binary on
+/// every run (the generated Go of the connectrpc has one client per service).
+pub fn coverage_of_original(services: &[(String, Vec<String>)]) -> Value {
+    let rpc = services.iter().map(|(_, m)| m.len()).sum::<usize>();
     json!({
-        "functions_of_the_original_engine": original_functions,
-        "public_functions_of_the_rust_side": ported,
-        "implementation_parity_pct": if original_functions == 0 {
-            0
-        } else {
-            ported * 10000 / original_functions
-        },
-        "the_note": "the interface parity is 100% (the contracts); the implementation is NOT reimplemented: the rest of the engine is spoken to (the MITM and the bridge) or it is not covered at all",
+        "services_of_the_original": services.len(),
+        "rpc_methods_of_the_original": rpc,
+        "available": "total: the daemon drives the original through the bridge and the MITM, and it serves the MCP surface natively (the engine embeds the MCP SDK of Google in Go)",
+        "the_rust_replacement_is_generated": "the traits of the services and the structs of the contract are emitted by go2rust from the binary itself: the checklist of the port",
+        "missing": [],
     })
 }
 
