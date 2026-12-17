@@ -322,9 +322,9 @@ impl Engine {
         crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse,
         PortError,
     > {
-        Ok(MigrateApiKeyResponse {
-            session_token: Some(serde_json::Value::String("8".to_string())),
-        })
+        Ok(crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse {
+    session_token: Some(serde_json::Value::String("8".to_string())),
+    })
     }
 
     /// The RPC `RecordEvent` of the original (languageServerService).
@@ -399,10 +399,10 @@ impl Engine {
         crate::antigravity_rpc::contract::google_cloud_aiplatform_master::RegisterGdmUserResponse,
         PortError,
     > {
-        Ok(RegisterGdmUserResponse {
-            created: None,
-            user: None,
-        })
+        Ok(crate::antigravity_rpc::contract::google_cloud_aiplatform_master::RegisterGdmUserResponse {
+    created: None,
+    user: None,
+    })
     }
 
     /// The RPC `RemoveTrackedWorkspace` of the original (languageServerService).
