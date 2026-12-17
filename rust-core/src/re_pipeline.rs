@@ -347,6 +347,10 @@ pub fn etapa_nativas(datos: &[u8], informe: &mut Informe) {
                 let names: Vec<String> = rep.packages.iter().map(|p| p.package.clone()).collect();
                 let cmp = crate::antigravity_parity::compare_engine(&names);
                 informe.anota("native", "the parity of the engine with the Rust", cmp.to_string());
+                // The honest measure: the interface is covered, the
+                // implementation is NOT reimplemented (it is spoken to).
+                let gap = crate::antigravity_parity::implementation_gap(rep.total_functions);
+                informe.anota("native", "the implementation gap against the original", gap.to_string());
             }
             Err(e) => informe.anota("native", format!("{base} could not be analyzed"), e),
         }
@@ -380,6 +384,10 @@ pub fn etapa_nativas_por_nombre(nombres: &[String], informe: &mut Informe) {
                 let names: Vec<String> = rep.packages.iter().map(|p| p.package.clone()).collect();
                 let cmp = crate::antigravity_parity::compare_engine(&names);
                 informe.anota("native", "the parity of the engine with the Rust", cmp.to_string());
+                // The honest measure: the interface is covered, the
+                // implementation is NOT reimplemented (it is spoken to).
+                let gap = crate::antigravity_parity::implementation_gap(rep.total_functions);
+                informe.anota("native", "the implementation gap against the original", gap.to_string());
             }
             Err(e) => informe.anota("native", format!("{base} could not be analyzed"), e),
         }

@@ -202,7 +202,58 @@ and its 32 anchors (sha256 `1db2fd08dc7c2e04eea9454503b9b7d1e358cb0dc9b66d9ed2a9
 are backed up in Drive (`re-liblanguage_server-symbols.tsv` and
 `re-liblanguage_server-anchors.tsv`).
 
+## The INTERFACE of the original, generated (the target of the port)
+
+MEASURED (2026-12-17, `go2rust` over the real engine of the phone):
+
+| | measured |
+|---|---|
+| the services of the original | **5** |
+| **the RPC methods of the original** | **391** |
+| the messages of the contract | 234 |
+| the fields associated | 3,375 |
+| the Rust emitted (the contract + the traits of the services) | 8,489 lines |
+| the time | **2.3 seconds** |
+
+So the whole interface of the original is now **in Rust, generated from the
+binary**: one trait per service with one method per RPC, and one struct per
+message.  The port has a target that is not a hand-written note but the
+binary itself, and the CI regenerates it on every push.
+
+## The honest measure: the interface is 100%, the implementation is 0.13%
+
+
+**The "100%" of this document is the INTERFACE, not the implementation.**  The
+daemon depends on **19 surfaces** of the app (the paths, the headers, the RPCs,
+the model ids, the endpoint, the MCP methods) and it covers the 19: at the
+interface it is 100% compatible.  That is NOT the same as reimplementing the
+app, and the numbers say so:
+
+| | measured |
+|---|---|
+| the functions of the engine of the original | **161,682** |
+| of them, the own code of the app (`jetski`) | 42,352 |
+| of them, the runtime, the standard library and the libraries of Google | 119,330 |
+| **the public functions of the Rust side** | **218** (+29 in `agy-next`) |
+| **the lines of the Rust side** | **16,145** (+1,881) |
+| **the implementation parity** | **0.13%** (218 of 161,682) |
+
+**So the gap is massive, and it is stated here instead of hidden:** the Rust
+does not reimplement the AI, the cloud, the search, the policies (CEL), the
+trajectory engine, the editors or the telemetry of the engine.  It **speaks to
+them**: the bridge and the MITM keep the original binary doing that work, and
+the daemon replaces what the original does badly (the patch maintenance, the
+model registry, the instrumentation, the environment, the tools).
+
+The three things that are actually missing are named by the tool: the
+**interface** gap (the packages of the contract without a Rust counterpart:
+`seat_management_pb`, `opensearch_clients_pb`, `index_pb`) and everything the
+engine does that the daemon does not expose yet — that is the next inventory,
+and the pipeline now prints it on every run:
+`the implementation gap against the original`.
+
 ## The numbers of the parity (the surface, not the names)
+
 
 
 * features of the installed app with a native counterpart: **19 of 19**

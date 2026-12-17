@@ -51,9 +51,20 @@ fn main() {
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let messages: usize = files.iter().map(|f| f.messages.len()).sum();
     let rust = protodesc::to_rust(&files);
+    // The INTERFACE of the original: the services and their RPC methods.
+    let services = protodesc::extract_services(&data);
+    let methods: usize = services.iter().map(|s| s.methods.len()).sum();
+    let traits = protodesc::services_to_rust(&services);
+    eprintln!(
+        "go2rust: {} services, {} RPC methods of the original",
+        services.len(),
+        methods
+    );
+    let completo = format!("{rust}
+{traits}");
     if out.is_empty() {
-        print!("{rust}");
-    } else if let Err(e) = std::fs::write(&out, &rust) {
+        print!("{completo}");
+    } else if let Err(e) = std::fs::write(&out, &completo) {
         eprintln!("go2rust: {out} could not be written: {e}");
         process::exit(1);
     }

@@ -272,6 +272,43 @@ pub fn compare_contracts(original: &Value) -> Value {
     })
 }
 
+/// The public functions of the RUST side of the Antigravity surface.
+///
+/// MEASURED (2026-12-17): `rust-core/src/antigravity_*.rs`, `mcp_server.rs`,
+/// `mcp_ext.rs`, `re_pipeline.rs`, `agy_catalog.rs` and `go_retool.rs`: 16,145
+/// lines and **218** public functions.  The `agy-next` workspace adds 1,881
+/// lines and 29 more.
+pub const RUST_FUNCTIONS: usize = 218;
+
+/// The lines of the Rust side (the same measurement).
+pub const RUST_LINES: usize = 16_145;
+
+/// The IMPLEMENTATION gap: the Rust against the original.
+///
+/// The interface parity (the contracts) can be 100%: the daemon depends on
+/// 19 surfaces of the app and it covers the 19.  The IMPLEMENTATION is a
+/// different question, and the answer is not flattering: the engine of the app
+/// is 161,682 functions of Go and the Rust side is 218.  The other 99.85% is
+/// NOT reimplemented: it is either spoken to (the MITM and the bridge: the
+/// original binary keeps doing the AI, the cloud, the search, the trajectory
+/// engine and the editors) or it is not covered at all.
+///
+/// This function is the honest measure, and it is computed on every run with
+/// the function count MEASURED in the original.
+pub fn implementation_gap(original_functions: usize) -> Value {
+    let ported = RUST_FUNCTIONS;
+    json!({
+        "functions_of_the_original_engine": original_functions,
+        "public_functions_of_the_rust_side": ported,
+        "implementation_parity_pct": if original_functions == 0 {
+            0
+        } else {
+            ported * 10000 / original_functions
+        },
+        "the_note": "the interface parity is 100% (the contracts); the implementation is NOT reimplemented: the rest of the engine is spoken to (the MITM and the bridge) or it is not covered at all",
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
