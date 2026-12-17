@@ -268,6 +268,14 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     }
     std::fs::write(port_out, handlers::port_rust(&evs))
         .map_err(|e| format!("the port could not be written: {e}"))?;
+    // THE TESTS OF THE PORT (one per RPC whose answer of the original is
+    // recovered: the test comes from the machine code, not from an agent).
+    if let Some(parent) = port_out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tests_out = port_out.with_file_name("port_generated_test.rs");
+    std::fs::write(&tests_out, handlers::tests_rust(&evs))
+        .map_err(|e| format!("the tests of the port could not be written: {e}"))?;
 
     let (served, not_served, exact, pending) = handlers::counters(&evs);
     eprintln!(

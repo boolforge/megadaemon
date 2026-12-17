@@ -1,14 +1,18 @@
 //! The port of the original: the answers that the machine code of the
 //! original gives, checked against the evidence that was recovered from it.
 //!
-//! The test does NOT compare code with code: it checks that the native port
-//! answers, verbatim, what the original answers.  The strings come from the
-//! binary of the original (the 181 MB of the engine of Antigravity), read by
-//! `go2rust --decompile` with rizin.
+//! The file `artifacts/re/port/port_generated_test.rs` is INCLUDED here:
+//! it holds one test per RPC whose answer of the original is recovered, and
+//! every one of them comes from the binary of the original (the 181 MB of the
+//! engine of Antigravity), read by `go2rust --decompile` with rizin.
+//! The native port cannot drift away from the original without a test going
+//! red.
 
 use megadaemon_core::antigravity_rpc::{
-    ContextProviderService, ExtensionServerService, LanguageServerService, PortError,
+    ContextProviderService, ExtensionServerService, HostBridgeService, LanguageServerService,
+    PortError, S2AService,
 };
+use serde_json::Value;
 
 /// The original, with the default body of every method: the one that the
 /// evidence of the original gives.
@@ -17,41 +21,13 @@ struct Original;
 impl LanguageServerService for Original {}
 impl ExtensionServerService for Original {}
 impl ContextProviderService for Original {}
-
-#[test]
-fn a_refusal_answers_what_the_original_answers_verbatim() {
-    let error: PortError = LanguageServerService::add_to_browser_whitelist(
-        &Original,
-        serde_json::Value::Null,
-    )
-    .unwrap_err();
-    assert_eq!(error.message, "AddToBrowserWhitelist is not implemented");
-}
-
-#[test]
-fn an_rpc_that_the_engine_does_not_serve_answers_what_its_stub_answers() {
-    let error: PortError =
-        ExtensionServerService::open_setting(&Original, serde_json::Value::Null).unwrap_err();
-    assert_eq!(
-        error.message,
-        "method \"/exa.extension_server_pb.ExtensionServerService/OpenSetting\" not implemented"
-    );
-}
-
-#[test]
-fn the_path_of_the_protocol_is_the_one_that_the_binary_carries() {
-    let error: PortError =
-        ContextProviderService::probe(&Original, serde_json::Value::Null).unwrap_err();
-    assert_eq!(
-        error.message,
-        "method \"/exa.plugin_context_pb.ContextProviderService/Probe\" not implemented"
-    );
-}
+impl HostBridgeService for Original {}
+impl S2AService for Original {}
 
 #[test]
 fn a_pending_rpc_does_not_lie_and_names_the_function_of_the_original() {
     let error: PortError =
-        LanguageServerService::get_update_status(&Original, serde_json::Value::Null).unwrap_err();
+        LanguageServerService::get_update_status(&Original, Value::Null).unwrap_err();
     assert!(
         error
             .message
@@ -81,3 +57,5 @@ fn the_surface_of_the_port_is_the_surface_of_the_original() {
     assert_eq!(traits, 5, "the original has five services");
     assert_eq!(methods, 391, "the original has 391 RPC methods");
 }
+
+include!("../../artifacts/re/port/port_generated_test.rs");

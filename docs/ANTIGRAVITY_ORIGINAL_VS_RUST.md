@@ -270,6 +270,11 @@ body (they name the function of the original that does them, with its file
 and its line).  It is not a list that somebody maintains: it is the count of
 the generated Rust, and the CI recomputes it on every push.
 
+**And every recovered answer is a TEST**: `artifacts/re/port/port_generated_test.rs`
+has one test per RPC whose answer is known, generated from the machine code
+of the original, and `rust-core/tests/antigravity_port.rs` includes it.  The
+native port cannot drift away from the original without a test going red.
+
 ## The SIZE of the port, measured (the call graph of the original)
 
 A `bl` of AArch64 carries the offset of the callee, so the whole call
