@@ -637,6 +637,12 @@ pub mod unifier;
 pub mod util_fs;
 pub mod util_text;
 pub mod veredicto_permisos;
+/// The provisioner of a free VPS (Oracle Cloud / AWS).
+///
+/// MEASURED (2026-12-17): the credentials of a cloud provider are a SECRET:
+/// they live in the ENVIRONMENT of the process and NOWHERE else (not in the
+/// tree, not in a log, not in the state file, not in the report).
+pub mod vps_provision;
 pub mod verifica_citas;
 // MEASURED (2026-12-08, the owner's phone): the read-back of the
 // publications (the object uploaded to Drive and the channel published to the
