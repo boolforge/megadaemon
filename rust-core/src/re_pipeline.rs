@@ -297,6 +297,10 @@ pub fn etapa_apk_profunda(ruta: &str, buscar: Option<&str>, informe: &mut Inform
     // of the original (the obfuscation, the classification, the call graph,
     // the native libraries and the findings).
     informe.anota("apk", "the analysis of the original, complete", deep.to_string());
+    // The low-level comparison: the contracts of the original (its endpoints
+    // and its strings of the protocol) against the contracts of the daemon.
+    let contratos = crate::antigravity_parity::compare_contracts(&deep);
+    informe.anota("apk", "the parity of the contracts of the original", contratos.to_string());
     // The classes that match are decompiled (the reader of the DEX of the
     // archive is the one that parses the entries).
     etapa_paquete_por_ruta(ruta, buscar, informe);

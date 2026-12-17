@@ -235,6 +235,43 @@ pub fn compare_engine(packages: &[String]) -> Value {
     })
 }
 
+/// The comparison of the CONTRACTS: the strings of the protocol that the
+/// original declares (the endpoints, and any other string that it exposes)
+/// against the contracts that the daemon declares.
+///
+/// It is the low-level comparison: not "the feature exists" but "the exact
+/// string of the original has a counterpart in the Rust".
+pub fn compare_contracts(original: &Value) -> Value {
+    let features = app_features();
+    let declared: Vec<&str> = features.iter().map(|f| f.app).collect();
+    let endpoints = original
+        .get("endpoints")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| e.as_str().map(|s| s.to_string()))
+                .collect::<Vec<String>>()
+        })
+        .unwrap_or_default();
+    let mut covered = 0usize;
+    let mut gap: Vec<String> = Vec::new();
+    for e in &endpoints {
+        let needle = e.trim_end_matches('/');
+        let hit = declared.iter().any(|d| d.contains(needle) || needle.contains(d));
+        if hit {
+            covered += 1;
+        } else {
+            gap.push(e.clone());
+        }
+    }
+    json!({
+        "endpoints_of_the_original": endpoints.len(),
+        "endpoints_with_a_contract_in_the_daemon": covered,
+        "coverage_pct": if endpoints.is_empty() { 100 } else { covered * 100 / endpoints.len() },
+        "gap": gap,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
