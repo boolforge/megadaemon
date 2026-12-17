@@ -1099,6 +1099,7 @@ fn usage() {
     println!("                       [--providers <a,b>] (an alias of --provider)");
     println!("       go2rust --llm-wire --bodies-dir <dir> [--out-rust <file>]");
     println!("                       [--out-overrides <file>] [--contract <file>] [--spec <file>]");
+    println!("                       [--port-dir <dir>] (the bodies that are written by hand)");
     println!("                       [--examples N]");
     println!();
     println!("THE PARASITE (the lever of the port):");
@@ -1247,6 +1248,10 @@ fn llm_wire(args: &[String]) -> Result<(), String> {
         spec: PathBuf::from(flag(args, "--spec").unwrap_or_else(|| {
             "artifacts/re/evidence/llm_spec.json".to_string()
         })),
+        port_dir: PathBuf::from(
+            flag(args, "--port-dir")
+                .unwrap_or_else(|| "rust-core/src/antigravity_port".to_string()),
+        ),
     };
     let report = wire::run(&options)?;
     let report_path = flag(args, "--wire-report")
