@@ -9,6 +9,14 @@ use agy_core::{ops, pty, run_shell, watch_file, RepoAudit};
 use agy_testkit::{check, temp_dir, write};
 use std::time::Duration;
 
+/// The environment is GLOBAL and the tests of a binary run in parallel: the
+/// tests that change it are serialized with this lock.
+///
+/// MEASURED (2026-12-17, the CI): two tests changed `HOME` at the same time
+/// and the store of the tasks was read from the wrong directory: the suite
+/// was green in the sandbox and red in the runner.
+static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The shell returns the exit code of the command.
 #[test]
 fn the_shell_returns_the_exit_code() {
@@ -169,6 +177,7 @@ fn the_watcher_of_a_file_that_does_not_exist_does_not_fire() {
 /// restored here: the tests of the same binary run in parallel).
 #[test]
 fn the_package_and_task_stores() {
+    let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
     let dir = temp_dir("ops");
     let prefix = dir.join("usr");
     let status = "Package: alpha\nVersion: 1.2.3\nStatus: install ok installed\n\nPackage: beta\nVersion: 0.1\nStatus: install ok installed\n\nPackage: gamma\nVersion: 9\nStatus: deinstall ok config-files\n";
@@ -213,6 +222,7 @@ fn the_package_and_task_stores() {
 /// store: the format is a TSV).
 #[test]
 fn the_task_store_rejects_the_control_characters() {
+    let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
     let dir = temp_dir("ops-tsv");
     std::env::set_var("HOME", &dir);
     assert!(

@@ -53,7 +53,42 @@ duplicate each other, and the rule of the repository (no duplication) applies
 to the environment: `rust-core/src/mobile/` and `agy-box` both touch the
 supervisor and the task store.
 
+## The engine is GO, and the repo already has its reverse engineering
+
+**MEASURED (`go-retool/validation/antigravity-go1.28.anchors.tsv`, 32 anchors
+with the source paths of the original):**
+
+```
+0x4d59d68   runtime.main                       third_party/go/gc/src/runtime/proc.go:153
+0x716e828   main.main                          third_party/jetski/cmd/language_server/main.go:219
+0x61cef28   mcp.NewClient                      .../modelcontextprotocol/go_sdk/v/v0/mcp/client.go:51
+0x61cf868   mcp.(*Client).Connect              .../mcp/client.go:308
+0x61e49e8   mcp.initializeMethodInfo            .../mcp/server.go:1895
+0x61dd2d8   mcp.(*Server).AddTool               .../mcp/server.go:315
+0x61dfbd8   mcp.(*Server).callTool              .../mcp/server.go:1005
+```
+
+Three facts fall out of those anchors, and they are the whole strategy:
+
+1. The engine is a **Go** binary (the package `third_party/jetski/cmd/
+   language_server`), not a C++ one: its reverse engineering is the
+   **pclntab**, not the DEX.  The repository already has the native
+   extractor (`rust-core/src/go_retool.rs` and the binary `md-re`), the
+   anchors and a sample of the symbols of THIS binary.
+2. The engine embeds the **MCP SDK of Google in Go** (the server and the
+   client of the protocol).  So the daemon's native MCP server
+   (`rust-core/src/mcp_server.rs` + `mcp_ext.rs`: initialize, tools/list,
+   tools/call, the dispatch, the schema) **IS the Rust replacement of the
+   MCP surface of the original**, measured and not guessed.
+3. The reference patches the binary at run time with Python modules
+   (`patches/groups/{syscalls,gates,failfast,sigill,userns,resolv,auth}`):
+   40 patches that have to be maintained against every new build.  The
+   daemon **MITMs** the binary instead (the fake `.so`, the bridge, the
+   model catalog): there is nothing to re-patch when the build changes,
+   only the 19 features of the matrix to re-measure.
+
 ## The obfuscation of the newer versions (the risk, measured)
+
 
 The build of the app uses **R8** (the shrinker and the obfuscator of Google:
 the repo of the reference ships `tools/r8.jar`).  A new build can therefore
@@ -99,6 +134,9 @@ app, measured and not guessed.
    the MITM replaces the 40 patches of the reference.
 4. **The drift detector** must compare the new report with the previous one
    and shout when the surface moves (the endpoints, the RPCs, the headers).
+   It must cover the **engine**, not only the wrapper: the anchors and the
+   symbols of the Go binary (`md-re`, `go_retool.rs`) are the fingerprint of
+   the engine, and they change when the build changes.
 5. **The web IDE** of the app (9.9 MB of `main.js`) is the surface that the
    cockpit replaces: that is where the comparison of the features has to be
    measured, not assumed.
