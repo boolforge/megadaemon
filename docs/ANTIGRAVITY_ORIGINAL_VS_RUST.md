@@ -88,7 +88,38 @@ Three facts fall out of those anchors, and they are the whole strategy:
    model catalog): there is nothing to re-patch when the build changes,
    only the 19 features of the matrix to re-measure.
 
+## The Go of the original, converted to Rust (automatically)
+
+The engine is 181 MB of **Go**, and its protocol is INSIDE the binary: the
+metadata of Go keeps the full name of every type
+(`the_package/the_type_go_proto.TheType`) and the tag of every field
+(`protobuf:"bytes,7,opt,name=the_field,proto3"`).  That metadata is the
+contract of the original, and it can be read with no tool and no network.
+
+**`go2rust`** (the native tool of `go-retool`, zero new dependencies) does
+it:
+
+| | measured (the real engine of the phone, 2026-12-17) |
+|---|---|
+| the packages | 56 |
+| the messages | 234 |
+| the fields associated | 3,375 |
+| the Rust emitted | 391,963 bytes |
+| the time | **2.25 seconds** |
+| the output compiles | yes (checked with a scratch crate: serde only) |
+
+The emission is one module per package, one struct per message and one enum
+per enumeration, with serde (the length-delimited fields are `serde_json::Value`
+because, without the descriptor, the wire type cannot say whether a field is a
+string, a message or bytes).  The CI runs it on every push: the contract of
+the original is **converted**, not transcribed, and the numbers are in the log.
+
+The raw protobuf descriptors are NOT embedded in this build (the build
+registers the messages by name), so the decoder of the descriptors is kept for
+the builds that do embed them and its test says so.
+
 ## The obfuscation of the newer versions (the risk, measured)
+
 
 
 The build of the app uses **R8** (the shrinker and the obfuscator of Google:

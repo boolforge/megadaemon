@@ -13,6 +13,7 @@ pub mod model;
 pub mod moduledata;
 pub mod module_chain;
 pub mod pctab;
+pub mod protodesc;
 pub mod pclntab;
 pub mod reader;
 pub mod sha256;

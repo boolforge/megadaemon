@@ -638,6 +638,26 @@ jobs:
           chmod 600 /tmp/md-drive-state/gdrive_credentials.json
           printf 'dex\n035\x00' > /tmp/md_re_pipeline_probe.dex
           "$BIN" /tmp/md_re_pipeline_probe.dex --publicar --state-dir /tmp/md-drive-state | tail -1
+      # THE CONTRACT OF THE ORIGINAL, CONVERTED TO RUST.
+      #
+      # The engine of the app is 181 MB of GO: its protocol lives in the
+      # binary as the metadata of Go (the full names of the types and the
+      # tags of the fields).  The native tool go2rust extracts it and emits
+      # the Rust: the contract of the original, converted, not transcribed.
+      - name: "the contract of the original, converted to Rust"
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
+          BIN=go-retool/target/release/go2rust
+          APK=$(ls -t /tmp/md-re-pipeline-* 2>/dev/null | head -1)
+          if [ -z "$APK" ]; then
+            echo "::notice::the APK of the phone is not here: the conversion is skipped"
+            exit 0
+          fi
+          mkdir -p /tmp/agy-engine
+          unzip -o -q "$APK" "assets/runtime/bin/liblanguage_server.so" -d /tmp/agy-engine
+          "$BIN" /tmp/agy-engine/assets/runtime/bin/liblanguage_server.so --out /tmp/contract.rs
+          echo "::notice::the contract of the original, in Rust: $(wc -l < /tmp/contract.rs) lines"
       # THE PARITY WITH THE INSTALLED ANTIGRAVITY: the matrix of the features
       # of the app against the tools of the daemon, measured by the native
       # code and published to Drive with the credential of the owner.

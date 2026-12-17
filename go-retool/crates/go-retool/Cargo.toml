@@ -13,3 +13,7 @@ object = { version = "0.41", features = ["read"] }
 [[bin]]
 name = "go-retool"
 path = "src/main.rs"
+
+[[bin]]
+name = "go2rust"
+path = "src/bin/go2rust.rs"
