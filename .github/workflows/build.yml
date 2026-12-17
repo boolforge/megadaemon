@@ -667,7 +667,7 @@ jobs:
   # it builds the workspace, runs EVERY test (the properties included) and
   # lints it.  The crate has NO external dependency, so the build is seconds.
   agy-next:
-    name: agy-next (the clean-room crate: build, tests, lint)
+    name: "agy-next (the clean-room crate: build, tests, lint)"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -675,7 +675,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_TERM_COLOR: "never"
     steps:
-      - uses: - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: "the Rust toolchain (stable)"

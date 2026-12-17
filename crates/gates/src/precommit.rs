@@ -73,6 +73,12 @@ const PUERTAS: &[(&str, &str, &str, &str)] = &[
         "Call the native tool instead, or register the file in tools/nativo-allowlist.txt with its real number of lines and the reason why it stays.",
     ),
     (
+        "yaml",
+        "a workflow of the CI that does not parse (or a workflow that is not what it claims)",
+        "MEASURED (2026-12-16): a workflow that does not parse produces a run with ZERO jobs and the verdict `failure`: the CI looks green in the list of the workflows and nothing ever ran.",
+        "Run `md-gates yaml`: it parses every workflow of .github/workflows and it names the line that is broken.  A name with a colon has to be quoted.",
+    ),
+    (
         "lang",
         "the ratchet of the language went up (Spanish comments or British spellings)",
         "The project is in American English: a comment in Spanish is a defect, not a style.",
@@ -120,6 +126,23 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
             "mod-duplicados" => crate::mod_duplicados::cmd(&[], raiz),
             "python" => crate::python_ratchet::cmd(&[], raiz),
             "nativo" => crate::nativo::cmd(&[], raiz),
+            "yaml" => {
+                // Every workflow of the CI: one that does not parse produces
+                // a run with ZERO jobs and the verdict `failure`.
+                let dir = raiz.join(".github/workflows");
+                let mut files: Vec<String> = Vec::new();
+                if let Ok(entries) = std::fs::read_dir(&dir) {
+                    for entry in entries.flatten() {
+                        let name = entry.file_name().to_string_lossy().to_string();
+                        if name.ends_with(".yml") || name.ends_with(".yaml") {
+                            files.push(format!(".github/workflows/{name}"));
+                        }
+                    }
+                }
+                files.sort();
+                crate::yaml::cmd(&files, raiz)
+            }
+
             _ => crate::cmd_lang(&[]),
         };
         if rc != ExitCode::SUCCESS {
@@ -136,6 +159,7 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
                     "mod-duplicados" => "md-gates mod-duplicados",
                     "python" => "md-gates python",
                     "nativo" => "md-gates nativo",
+                    "yaml" => "md-gates yaml",
                     _ => "md-gates lang",
                 },
             });
