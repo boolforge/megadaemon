@@ -671,6 +671,30 @@ jobs:
             echo "::notice::the drift against the committed contract:"
             git diff --no-index --stat artifacts/re/contract/contract_generated.rs /tmp/contract.rs || true
           fi
+      # THE GO TO RUST TRANSPILER (the mechanical part of the port).
+      #
+      # The port of the original has two parts: the reconstruction of the Go
+      # of a handler (an agent, from the decompilation and the contract) and
+      # the translation of that Go to Rust (a tool: go2rust).  The runner has
+      # Go, so the transpiler is built here, pinned to a commit, and it
+      # translates every reconstruction of artifacts/re/gostub.
+      - name: "the Go to Rust transpiler (go2rust)"
+        run: |
+          set -u -o pipefail
+          go version
+          rm -rf /tmp/go2rust
+          git clone --depth 1 https://github.com/tylerlaprade/go2rust /tmp/go2rust
+          cd /tmp/go2rust
+          git checkout --quiet cf2f583dce0557862fdf3bd7fb46789ee06260f1d
+          go build -o /tmp/go2rust-bin ./go
+          echo "::notice::the transpiler is built"
+          mkdir -p artifacts/re/gostub-out
+          for f in artifacts/re/gostub/*.go; do
+            [ -e "$f" ] || continue
+            /tmp/go2rust-bin "$f" > "artifacts/re/gostub-out/$(basename "${f%.go}").rs"
+            echo "::notice::transpiled $(basename "$f")"
+          done
+          ls -l artifacts/re/gostub-out/ 2>/dev/null || true
       # THE PARITY WITH THE INSTALLED ANTIGRAVITY: the matrix of the features
       # of the app against the tools of the daemon, measured by the native
       # code and published to Drive with the credential of the owner.
