@@ -2,19 +2,19 @@
 //!
 //! USE: go2rust <binary> [--out generated.rs] [--package <prefix>]
 //!
-//! It does three things, all of them from the binary itself:
+//! Three things, all of them from the binary itself:
 //!
 //! * the CONTRACT: the messages of the protobuf (the metadata of Go keeps the
 //!   name of every type and the tag of every field) -> the Rust structs;
 //! * the INTERFACE: the services and their RPC methods (the generated Go of
 //!   the connectrpc has one client per service) -> the Rust traits;
-//! * the LOW-LEVEL MAP: the file and the line of the original where each RPC
-//!   is implemented (the pclntab knows it), so every generated method says
-//!   WHICH Go function it replaces.
+//! * the LOW-LEVEL MAP: for every RPC, the functions of the app that can
+//!   implement it (the pclntab knows every function with its file and its
+//!   line), so the port knows WHERE to look in the original.
 //!
 //! The generated methods have a default body that refuses to lie: they name
-//! the Go handler that is missing.  The surface is complete; the behavior is
-//! filled in, one RPC at a time, against the original.
+//! the Go function that is still missing.  The surface is complete; the
+//! behavior is filled in, one RPC at a time, against the original.
 
 use go_retool::container::scan_container;
 use go_retool::pclntab::ParseOptions;
@@ -23,9 +23,9 @@ use go_retool::symbols::build_export;
 use go_retool::parse_go118_plus;
 use std::process;
 
-/// The Go handler of an RPC: the service, the method, the file, the line and
-/// the size of the original function.
-fn handlers(data: &[u8], path: &str) -> Vec<(String, String, String, i32, u64)> {
+/// Every function of the OWN CODE of the app, with the file and the line of
+/// the original: the candidates that can implement each RPC.
+fn candidates(data: &[u8], path: &str) -> Vec<(String, String, i32, u64)> {
     let Ok(report) = scan_container(data) else {
         return Vec::new();
     };
@@ -52,34 +52,27 @@ fn handlers(data: &[u8], path: &str) -> Vec<(String, String, String, i32, u64)> 
     let export = build_export(&analysis, path);
     let mut out = Vec::new();
     for f in &export.functions {
-        // The implementation of a service: the receiver is the service.
-        if !f.name.contains("Service).") && !f.name.contains("ServiceClient).") {
-            continue;
-        }
-        let Some((receiver, method)) = f.name.rsplit_once(").") else {
-            continue;
-        };
-        let service = match receiver.rsplit_once("(*") {
-            Some((_, s)) => s.to_string(),
-            None => receiver.to_string(),
-        };
-        // The client of the connectrpc: the service is the same one.
-        let service = service
-            .strip_suffix("Client")
-            .unwrap_or(&service)
-            .to_string();
-        if !service.ends_with("Service") {
-            continue;
-        }
-        // Only the own code of the app, and only the RPC methods: the
-        // boilerplate of the protobuf (Descriptor, Reset, String, ...) is on
-        // the messages, not on the services.
         let package = f.package.clone().unwrap_or_default();
-        if !package.contains("jetski") {
+        // The own code of the app AND the packages of Google that the app
+        // calls (the implementation of an RPC is not always in the package of
+        // the service: it is in the package that serves it).
+        if !package.contains("jetski")
+            && !package.contains("google3/google/internal/cloud/code")
+            && !package.contains("learning/genai")
+            && !package.contains("google3/security/zatar")
+        {
             continue;
         }
+        let name = f.name.clone();
+        let method = match name.rsplit_once(").") {
+            Some((_, m)) => m.to_string(),
+            None => match name.rsplit_once('.') {
+                Some((_, m)) => m.to_string(),
+                None => continue,
+            },
+        };
         if matches!(
-            method,
+            method.as_str(),
             "Descriptor"
                 | "Reset"
                 | "String"
@@ -94,8 +87,7 @@ fn handlers(data: &[u8], path: &str) -> Vec<(String, String, String, i32, u64)> 
             continue;
         }
         out.push((
-            service,
-            method.to_string(),
+            method,
             f.file.clone().unwrap_or_default(),
             f.line.unwrap_or(0),
             f.size.unwrap_or(0),
@@ -147,13 +139,13 @@ fn main() {
     let messages: usize = files.iter().map(|f| f.messages.len()).sum();
     let rust = protodesc::to_rust(&files);
 
-    // The interface with the LOW-LEVEL MAP (the Go handler of every RPC).
+    // The interface with the LOW-LEVEL MAP (where to look for each RPC).
     let services = protodesc::extract_services(&data);
     let methods: usize = services.iter().map(|s| s.methods.len()).sum();
-    let map = handlers(&data, binary);
+    let map = candidates(&data, binary);
     let traits = protodesc::services_to_rust_mapped(&services, &map);
     eprintln!(
-        "go2rust: {} services, {} RPC methods of the original, {} handlers mapped",
+        "go2rust: {} services, {} RPC methods of the original, {} functions of the app as candidates",
         services.len(),
         methods,
         map.len()
