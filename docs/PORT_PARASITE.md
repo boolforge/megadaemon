@@ -28,7 +28,6 @@ out to a free external LLM and the body of the Rust comes back.
 | the bodies of a run with Google AI Studio | 4 bodies in **8.4 s**, 4/4 parse as Rust |
 | the providers that answer from the sandbox | Google AI Studio, OpenRouter, Groq, Cerebras, Mistral, NVIDIA (each needs a key) |
 | Pollinations without a key | **1 reply every 45 s** per network (HTTP 402): ~13 bodies in 10 minutes |
-| GitHub Models | `models.github.ai` is **STUBBED in the development sandbox** (it answers the 4 bytes `OK` to everything, even with a dead token) but a **CI runner has the full egress** |
 | the evidence of the original | the local engine reproduces it **byte for byte** (handlers.json, core.json, dataflow.json, tasks.json, port_generated.rs, port_generated_test.rs) |
 
 ## The keys

@@ -28,7 +28,7 @@ on:
     inputs:
       providers:
         description: 'The free providers, comma separated'
-        default: 'gemini,openrouter,github_models'
+        default: 'gemini,openrouter'
         required: false
       workers:
         description: 'How many LLM calls in parallel'
@@ -66,12 +66,8 @@ jobs:
       # MEASURED (2026-12-17): the key of Google AI Studio is the secret
       # MEGADAEMON_LLM_GEMINI (sealed with the public key of the repository,
       # HTTP 201) and the key of OpenRouter was already there.  GitHub Models
-      # needs NO signup: the token of the workflow IS the key, and the runner
-      # of the CI has the full egress (the sandbox of the development box
-      # STUBS that host: it answers the 4 bytes `OK` to everything).
       GEMINI_API_KEY: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - name: 'the Rust toolchain (stable)'
@@ -112,7 +108,7 @@ jobs:
         run: |
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
-          PROVIDERS=${PROVIDERS:-gemini,openrouter,github_models}
+          PROVIDERS=${PROVIDERS:-gemini,openrouter}
           WORKERS=${WORKERS:-4}
           BUDGET=${BUDGET:-1800}
           CORE_FLAG=${CORE:+--core}
