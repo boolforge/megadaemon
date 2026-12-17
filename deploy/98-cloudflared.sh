@@ -372,9 +372,15 @@ reiniciar_cloudflared() {
     # phone (load1=22) refused to relaunch the tunnel while UNREACHABLE:
     # the higher ceiling does not choke the stack (supervisor settles at
     # load1=5-9 at idle) and lets a new process start.
+    # MEASURED (2026-12-17, this same SM-G998B): the phone was frozen (load1=28,
+    # /data 92% full, zram 100%) and the tunnel was DEAD: the guard refused to
+    # relaunch it and the script published the URL of a connector that never
+    # came up, so the hostname did not resolve and the device was blind for
+    # 40 minutes.  A DEAD tunnel is worse than a saturated phone (the PID file
+    # and the lock below already guarantee ONE connector), so the load is now
+    # only a WARNING: the tunnel goes up anyway.
     if [ "$L" -ge "$MAX_LOAD" ] 2>/dev/null; then
-        log "movil SATURADO (load1=$L >= $MAX_LOAD): no relanzo cloudflared"
-        return 1
+        log "AVISO: movil SATURADO (load1=$L >= $MAX_LOAD): el tunel muerto es PEOR; lo levanto igual (el PID y el cerrojo garantizan uno solo)"
     fi
     # --- is there already a live cloudflared? (PID file: NOT cmdline) -------
     # Relaunching the tunnel REGENERATES the public hostname => if one is alive
