@@ -290,6 +290,14 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         "go2rust: the core of the app that the RPCs need: {} functions",
         core_functions.len()
     );
+    // A TOTAL order: the evidence of the core is the same in every run.
+    core_functions.sort_by(|a, b| {
+        a.1.cmp(&b.1)
+            .then(a.2.cmp(&b.2))
+            .then(a.3.cmp(&b.3))
+            .then(a.4.cmp(&b.4))
+            .then(a.0.cmp(&b.0))
+    });
     let names = handlers::names_by_address(&export);
     let map = handlers::Map::of(data);
     let mut evs = handlers::evidence(&targets, &insns, &names, &map, data);

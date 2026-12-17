@@ -225,7 +225,17 @@ pub fn worklist_rows(
             *distance,
         ));
     }
-    rows.sort_by(|a, b| a.1.cmp(&b.1).then(a.2.cmp(&b.2)));
+    // A TOTAL order: the rows with the same name (the closures of the same
+    // function) are ordered by their file, their line and their distance, so
+    // the work list is the same in every run.
+    rows.sort_by(|a, b| {
+        a.1.cmp(&b.1)
+            .then(a.2.cmp(&b.2))
+            .then(a.3.cmp(&b.3))
+            .then(a.4.cmp(&b.4))
+            .then(a.5.cmp(&b.5))
+            .then(a.6.cmp(&b.6))
+    });
     rows
 }
 
