@@ -462,6 +462,21 @@ fn worklist_of(data: &[u8], binary: &str, out_dir: &str) -> Result<(), String> {
     let reachable = graph.closure(&roots);
     let rows = callgraph::worklist_rows(&graph, &reachable);
     let packages = callgraph::worklist(&graph, &roots, &reachable);
+    // The work of every RPC: the quick wins (the ones that need one
+    // function) and the deep ones (the ones that need hundreds).
+    let mut per_rpc: Vec<(String, String, usize, usize)> = Vec::new();
+    for t in &targets {
+        if t.kind != handlers::Kind::Served {
+            continue;
+        }
+        let Some(root) = by_va.get(&t.va) else {
+            continue;
+        };
+        let closure = graph.closure(&[*root]);
+        let (own, direct) = callgraph::work_of_rpc(&graph, *root, &closure);
+        per_rpc.push((t.service.clone(), t.method.clone(), own, direct));
+    }
+    per_rpc.sort_by_key(|(_, _, own, _)| *own);
     let mut text = String::new();
     text.push_str("# package\tfunction\tfile\tline\tbytes\tdistance\n");
     for (_, package, name, file, line, size, distance) in &rows {
@@ -489,6 +504,22 @@ fn worklist_of(data: &[u8], binary: &str, out_dir: &str) -> Result<(), String> {
         rows.len(),
         packages.iter().map(|(_, _, b)| *b).sum::<u64>(),
         roots.len()
+    ));
+    std::fs::write(format!("{out_dir}/port_worklist.md"), &markdown)
+        .map_err(|e| format!("the report could not be written: {e}"))?;
+    // THE WORK OF EVERY RPC (the order of the port: the quick wins first).
+    let mut by_rpc = String::new();
+    by_rpc.push_str("# service\tmethod\town functions\tdirect calls\n");
+    for (service, method, own, direct) in &per_rpc {
+        by_rpc.push_str(&format!("{service}\t{method}\t{own}\t{direct}\n"));
+    }
+    std::fs::write(format!("{out_dir}/port_work_by_rpc.tsv"), by_rpc)
+        .map_err(|e| format!("the work of the RPCs could not be written: {e}"))?;
+    let quick = per_rpc.iter().filter(|(_, _, _, direct)| *direct <= 1).count();
+    markdown.push_str(&format!(
+        "\n**The body of the handlers:** {quick} of the {} handlers call ONE function of the own code of the app or less, so their body is one function to write.\n\n\
+         The CLOSURE is the same for all of them (the core of the language server is shared), so the column that orders the port is the one of the DIRECT calls.\n",
+        per_rpc.len()
     ));
     std::fs::write(format!("{out_dir}/port_worklist.md"), markdown)
         .map_err(|e| format!("the report could not be written: {e}"))?;

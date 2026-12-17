@@ -224,3 +224,28 @@ pub fn worklist_rows(
     rows.sort_by(|a, b| a.1.cmp(&b.1).then(a.2.cmp(&b.2)));
     rows
 }
+
+/// The work of every RPC: how many functions of the own code of the app it
+/// needs, and how many it calls DIRECTLY.
+///
+/// It is the order of the port: the RPCs that need one function are the
+/// quick wins, and the ones that need hundreds are the deep ones.
+pub fn work_of_rpc(
+    graph: &CallGraph,
+    root: usize,
+    reachable: &HashMap<usize, u32>,
+) -> (usize, usize) {
+    let mut own = 0usize;
+    let mut direct = 0usize;
+    for (index, _) in reachable {
+        let f = &graph.functions[*index];
+        if !is_own_code(&f.package, &f.file) {
+            continue;
+        }
+        own += 1;
+        if *index != root && reachable.get(index) == Some(&1) {
+            direct += 1;
+        }
+    }
+    (own, direct)
+}

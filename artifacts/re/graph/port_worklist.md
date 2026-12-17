@@ -337,3 +337,7 @@ the RPCs and nothing else.
 | `google3/third_party/jetski/language_server/google_clients/piper_utils` | 1 | 32 |
 
 **TOTAL:** 5551 functions of the own code of the app, 3706224 bytes, reached from the 333 handlers of the RPCs.
+
+**The body of the handlers:** 51 of the 333 handlers call ONE function of the own code of the app or less, so their body is one function to write.
+
+The CLOSURE is the same for all of them (the core of the language server is shared), so the column that orders the port is the one of the DIRECT calls.
