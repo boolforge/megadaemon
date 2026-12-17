@@ -7,11 +7,12 @@
 //! it calls and the literals that it builds are the ones of that row, and
 //! the message of every error is the literal of the original, verbatim.
 //!
-//! WHERE THE BODIES LIVE: Rust allows SEVERAL `impl` blocks of the same
-//! trait for the same type as long as no METHOD is implemented twice (the
-//! conflict of implementations, E0119, is raised only for a method that
-//! repeats), so this module holds the file RPCs of the engine and
-//! `metadata_rpcs` holds the rest.
+//! WHERE THE BODIES LIVE: Rust allows only ONE `impl` of a trait for a
+//! type (two of them are a conflict of implementations, E0119, even when
+//! the methods do not repeat: MEASURED with rustc 1.100), so the single
+//! block of the service lives in the module `metadata_rpcs`: this module
+//! holds the bodies of the file RPCs, as methods of the engine, and that
+//! block calls them.
 
 use crate::antigravity_rpc::contract::antigravity_localharness::{
     ReadDirRequest, ReadDirResponse, ReadFileRequest, ReadFileResponse,
@@ -22,7 +23,7 @@ use crate::antigravity_rpc::contract::exa_cortex_pb::{
     StatUriRequest, StatUriResponse, WatchDirectoryRequest, WatchDirectoryResponse,
     WriteFileRequest, WriteFileResponse,
 };
-use crate::antigravity_rpc::{LanguageServerService, PortError};
+use crate::antigravity_rpc::PortError;
 
 use super::engine::Engine;
 use super::path::Path;
@@ -101,6 +102,12 @@ fn content_of(value: &Option<serde_json::Value>) -> Vec<u8> {
     }
 }
 
+/// The URI of a local path: the URI of the app data dir of the app,
+/// which the original keeps in its filesystem.
+fn uri_of_local(path: &std::path::Path) -> String {
+    format!("file://{}", path.display())
+}
+
 /// The time of a file, in the JSON of the protobuf (`google.protobuf.
 /// Timestamp`): the seconds and the nanoseconds, as strings, exactly as
 /// the JSON of the protobuf renders them.
@@ -115,14 +122,14 @@ fn timestamp_of(time: std::io::Result<std::time::SystemTime>) -> serde_json::Val
     serde_json::json!({ "seconds": seconds.to_string(), "nanos": nanos.to_string() })
 }
 
-impl LanguageServerService for Engine {
+impl Engine {
     /// MEASURED (the machine code of the original,
     /// `third_party/jetski/language_server/rpcs_miscellaneous.go:144`):
     /// the handler joins the app data dir with "scratch" and answers with
     /// the display string of the path (`fs.Path.Join` and
     /// `fs.Path.DisplayString`); when the app data dir is not there it
     /// answers with the error "failed to get app data dir".
-    fn get_standalone_dir(
+    pub(super) fn get_standalone_dir(
         &self,
         _request: GetStandaloneDirRequest,
     ) -> Result<GetStandaloneDirResponse, PortError> {
@@ -131,7 +138,7 @@ impl LanguageServerService for Engine {
         })?;
         let path = Path {
             local: app_data.clone(),
-            uri: format!("file://{}", app_data.display()),
+            uri: uri_of_local(app_data),
         };
         let scratch = path.join(&["scratch"]);
         Ok(GetStandaloneDirResponse {
@@ -159,7 +166,7 @@ impl LanguageServerService for Engine {
     /// repository carries (the contract of the messages does not carry the
     /// enumerations), so the field is left empty: the port does not invent
     /// a value that the original may not use.
-    fn stat_uri(&self, request: StatUriRequest) -> Result<StatUriResponse, PortError> {
+    pub(super) fn stat_uri(&self, request: StatUriRequest) -> Result<StatUriResponse, PortError> {
         let path = Path::from_uri(&uri_of(&request.uri)).map_err(|_| PortError {
             message: FAILED_TO_STAT_URI.to_string(),
         })?;
@@ -192,7 +199,10 @@ impl LanguageServerService for Engine {
     /// limit of the size), so the messages that the original wraps the
     /// other errors with are NOT in the evidence: the port answers with the
     /// error of the operation itself.
-    fn read_file(&self, request: ReadFileRequest) -> Result<ReadFileResponse, PortError> {
+    pub(super) fn read_file(
+        &self,
+        request: ReadFileRequest,
+    ) -> Result<ReadFileResponse, PortError> {
         let path = Path::from_uri(&uri_of(&request.path)).map_err(|e| PortError { message: e })?;
         let meta = path.stat().map_err(|e| PortError { message: e })?;
         if meta.len() > MAX_DISPLAY_BYTES {
@@ -228,7 +238,10 @@ impl LanguageServerService for Engine {
     /// with `errutil.NewWithDepth` and a message that the evidence of the
     /// binary does NOT carry; the port does not invent one: it names the
     /// function of the original that does it.
-    fn write_file(&self, request: WriteFileRequest) -> Result<WriteFileResponse, PortError> {
+    pub(super) fn write_file(
+        &self,
+        request: WriteFileRequest,
+    ) -> Result<WriteFileResponse, PortError> {
         let path = Path::from_uri(&uri_of(&request.uri)).map_err(|e| PortError { message: e })?;
         let overwrite = request.overwrite.as_deref() == Some("true");
         if !overwrite && path.stat().is_ok() {
@@ -254,7 +267,7 @@ impl LanguageServerService for Engine {
     /// (`third_party/jetski/language_server_pb/language_server.pb.go:729`);
     /// the numbers of that enumeration are NOT in the evidence that this
     /// repository carries, so the port answers the URI of the entry only.
-    fn read_dir(&self, request: ReadDirRequest) -> Result<ReadDirResponse, PortError> {
+    pub(super) fn read_dir(&self, request: ReadDirRequest) -> Result<ReadDirResponse, PortError> {
         let path = Path::from_uri(&uri_of(&request.path)).map_err(|_| PortError {
             message: FAILED_TO_PARSE_URI.to_string(),
         })?;
@@ -275,7 +288,7 @@ impl LanguageServerService for Engine {
     /// `third_party/jetski/language_server/rpcs_filewatching.go:202`):
     /// the handler parses the URI (`fs.PathFromURIStringAndFS`) and
     /// removes the file or the directory (`fs.Path.RemoveAll`).
-    fn delete_file_or_directory(
+    pub(super) fn delete_file_or_directory(
         &self,
         request: DeleteFileOrDirectoryRequest,
     ) -> Result<DeleteFileOrDirectoryResponse, PortError> {
@@ -292,7 +305,7 @@ impl LanguageServerService for Engine {
     /// `third_party/jetski/language_server/rpcs_filewatching.go:216`):
     /// the handler parses the URI (`fs.PathFromURIStringAndFS`) and
     /// creates the directory (`fs.Path.MkdirAll`).
-    fn create_directory(
+    pub(super) fn create_directory(
         &self,
         request: CreateDirectoryRequest,
     ) -> Result<CreateDirectoryResponse, PortError> {
@@ -316,7 +329,7 @@ impl LanguageServerService for Engine {
     /// NOTE: the watcher and the report are NOT ported (the watcher is a
     /// dependency of the original that this port does not add), so the
     /// port names the function of the original that does it.
-    fn watch_directory(
+    pub(super) fn watch_directory(
         &self,
         request: WatchDirectoryRequest,
     ) -> Result<WatchDirectoryResponse, PortError> {
@@ -368,7 +381,6 @@ mod tests {
         let engine = Engine::new();
         let request = CreateDirectoryRequest {
             uri: Some(serde_json::json!("not a uri")),
-            ..Default::default()
         };
         let error = LanguageServerService::create_directory(&engine, request)
             .expect_err("the URI of the request is not one");
@@ -380,7 +392,6 @@ mod tests {
         let engine = Engine::new();
         let request = DeleteFileOrDirectoryRequest {
             uri: Some(serde_json::json!("not a uri")),
-            ..Default::default()
         };
         let error = LanguageServerService::delete_file_or_directory(&engine, request)
             .expect_err("the URI of the request is not one");
@@ -466,7 +477,6 @@ mod tests {
         let engine = Engine::new();
         let request = CreateDirectoryRequest {
             uri: Some(serde_json::json!(uri_of_file(&created))),
-            ..Default::default()
         };
         LanguageServerService::create_directory(&engine, request)
             .expect("the directory of the test is created");
@@ -482,7 +492,6 @@ mod tests {
         let engine = Engine::new();
         let request = DeleteFileOrDirectoryRequest {
             uri: Some(serde_json::json!(uri_of_file(&file))),
-            ..Default::default()
         };
         LanguageServerService::delete_file_or_directory(&engine, request)
             .expect("the file of the test is deleted");
@@ -499,7 +508,6 @@ mod tests {
         let engine = Engine::new();
         let request = DeleteFileOrDirectoryRequest {
             uri: Some(serde_json::json!(uri_of_file(&sub))),
-            ..Default::default()
         };
         LanguageServerService::delete_file_or_directory(&engine, request)
             .expect("the directory of the test is deleted");
@@ -555,7 +563,6 @@ mod tests {
         let engine = Engine::new();
         let request = StatUriRequest {
             uri: Some(serde_json::json!(uri_of_file(&file))),
-            ..Default::default()
         };
         let response = LanguageServerService::stat_uri(&engine, request)
             .expect("the file of the test is there");
@@ -574,7 +581,6 @@ mod tests {
         let engine = Engine::new();
         let request = StatUriRequest {
             uri: Some(serde_json::json!(uri_of_file(&file))),
-            ..Default::default()
         };
         let error = LanguageServerService::stat_uri(&engine, request)
             .expect_err("the file of the test is not there");

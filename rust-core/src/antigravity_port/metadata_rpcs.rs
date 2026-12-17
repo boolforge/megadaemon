@@ -53,9 +53,16 @@
 
 use std::path::PathBuf;
 
+use crate::antigravity_rpc::contract::antigravity_localharness::{
+    ReadDirRequest, ReadDirResponse, ReadFileRequest, ReadFileResponse,
+};
 use crate::antigravity_rpc::contract::exa_cortex_pb::{
-    GetGrantedScopesRequest, GetGrantedScopesResponse, GetLocalUserInfoRequest,
-    GetLocalUserInfoResponse, ValidateProjectRequest, ValidateProjectResponse,
+    CreateDirectoryRequest, CreateDirectoryResponse, DeleteFileOrDirectoryRequest,
+    DeleteFileOrDirectoryResponse, GetGrantedScopesRequest, GetGrantedScopesResponse,
+    GetLocalUserInfoRequest, GetLocalUserInfoResponse, GetStandaloneDirRequest,
+    GetStandaloneDirResponse, StatUriRequest, StatUriResponse, ValidateProjectRequest,
+    ValidateProjectResponse, WatchDirectoryRequest, WatchDirectoryResponse, WriteFileRequest,
+    WriteFileResponse,
 };
 use crate::antigravity_rpc::contract::google_cloud_aiplatform_master::{
     GetUserStatusRequest, GetUserStatusResponse,
@@ -143,6 +150,66 @@ impl LanguageServerService for Engine {
         _request: GetLocalUserInfoRequest,
     ) -> Result<GetLocalUserInfoResponse, PortError> {
         local_user_info(fs::home_dir(), language_server::local_username)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn get_standalone_dir(
+        &self,
+        request: GetStandaloneDirRequest,
+    ) -> Result<GetStandaloneDirResponse, PortError> {
+        Engine::get_standalone_dir(self, request)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn stat_uri(&self, request: StatUriRequest) -> Result<StatUriResponse, PortError> {
+        Engine::stat_uri(self, request)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn read_file(&self, request: ReadFileRequest) -> Result<ReadFileResponse, PortError> {
+        Engine::read_file(self, request)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn write_file(&self, request: WriteFileRequest) -> Result<WriteFileResponse, PortError> {
+        Engine::write_file(self, request)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn read_dir(&self, request: ReadDirRequest) -> Result<ReadDirResponse, PortError> {
+        Engine::read_dir(self, request)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn delete_file_or_directory(
+        &self,
+        request: DeleteFileOrDirectoryRequest,
+    ) -> Result<DeleteFileOrDirectoryResponse, PortError> {
+        Engine::delete_file_or_directory(self, request)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn create_directory(
+        &self,
+        request: CreateDirectoryRequest,
+    ) -> Result<CreateDirectoryResponse, PortError> {
+        Engine::create_directory(self, request)
+    }
+
+    /// The body of the original is in the module `files` (the file RPCs
+    /// of the engine): the single block of the service calls it.
+    fn watch_directory(
+        &self,
+        request: WatchDirectoryRequest,
+    ) -> Result<WatchDirectoryResponse, PortError> {
+        Engine::watch_directory(self, request)
     }
 }
 
