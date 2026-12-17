@@ -141,7 +141,37 @@ app, measured and not guessed.
    cockpit replaces: that is where the comparison of the features has to be
    measured, not assumed.
 
+## The engine, measured by the CI (the numbers of the original)
+
+MEASURED (2026-12-17, the CI run that published the report of the installed
+app: `MegaDaemon/re/informe.md`, 32,304 bytes, the APK of the phone with the
+sha256 `c43b4adbc20050619dc441522385cd78500d3b8fd00a525b3d15f0ee258411b8`):
+
+| what | measured |
+|---|---|
+| the functions of the engine | **161,682** (the pclntab, extracted natively in 1.3 s) |
+| the packages of the engine | 50 |
+| the packages of the OWN code of the app (`jetski`) | **11** |
+| the libraries of Go and of Google (not ours to port) | 39 |
+| the packages with a Rust counterpart | **8 of 11** |
+| **the coverage of the engine by the Rust** | **72%** |
+
+**The gap, measured (and it is the work list, not a guess):**
+
+1. `jetski/seat_management_pb` — the seats (the accounts of the user of the
+   IDE).
+2. `jetski/opensearch_clients_pb` — the clients of the search.
+3. `jetski/index_pb` — the index of the workspace.
+
+Every run of the CI recomputes this list: when the Rust grows, the gap
+shrinks; when the app changes, the gap moves.  The symbol table of the
+original (43,809,869 bytes, sha256 `30df48a6c903a1fadc7b08588322198070ab5cb2181aa74d5b9151ab028e761e`)
+and its 32 anchors (sha256 `1db2fd08dc7c2e04eea9454503b9b7d1e358cb0dc9b66d9ed2a9701f9de8b12f`)
+are backed up in Drive (`re-liblanguage_server-symbols.tsv` and
+`re-liblanguage_server-anchors.tsv`).
+
 ## The numbers of the parity (the surface, not the names)
+
 
 * features of the installed app with a native counterpart: **19 of 19**
   (100%), measured by `rust-core/src/antigravity_parity.rs`;
