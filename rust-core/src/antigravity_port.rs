@@ -253,47 +253,12 @@ pub mod language_server {
     }
 }
 
-/// The engine of the original: the state that its RPCs serve.
-///
-/// The bodies of the RPCs that the evidence allows to write are here; the
-/// others keep the body of the generated trait (the one that names the
-/// function of the original that does them).
-pub mod engine {
-    use super::language_server::auth_client_unavailable;
-    use super::metadata::MetadataProvider;
-
-    /// The state of the engine of the original.
-    #[derive(Debug, Default)]
-    pub struct Engine {
-        /// The metadata of the app.
-        pub metadata: MetadataProvider,
-        /// Whether the auth client is available (`(*Server).cliSessionAuthResult`).
-        pub auth_client_available: bool,
-        /// The mode of the session ("antigravity-hub", "cli", "standalone" or
-        /// "stubby-auth"): it is the argument of the error of the auth client.
-        pub mode: String,
-    }
-
-    impl Engine {
-        /// An engine with no metadata and no auth client.
-        pub fn new() -> Self {
-            Self {
-                metadata: MetadataProvider::new(),
-                auth_client_available: false,
-                mode: String::new(),
-            }
-        }
-
-        /// The error of the original when the auth client is not available.
-        pub fn auth_error(&self) -> String {
-            auth_client_unavailable(&self.mode)
-        }
-    }
-}
+/// The engine of the original: the state that its RPCs serve, and the bodies
+/// of the RPCs that the evidence of the machine code allows to write.
+pub mod engine;
 
 #[cfg(test)]
 mod tests {
-    use super::engine::Engine;
     use super::fs;
     use super::metadata::MetadataProvider;
     use super::path::Path;
@@ -345,22 +310,7 @@ mod tests {
     fn the_metadata_of_the_app_is_a_map_under_a_read_lock() {
         let provider = MetadataProvider::new();
         provider.set("nuxes", serde_json::json!(["one"]));
-        assert_eq!(
-            provider.get_one("nuxes"),
-            Some(serde_json::json!(["one"]))
-        );
+        assert_eq!(provider.get_one("nuxes"), Some(serde_json::json!(["one"])));
         assert_eq!(provider.get_one("missing"), None);
-    }
-
-    #[test]
-    fn the_error_of_the_auth_client_is_the_message_of_the_original() {
-        let engine = Engine {
-            mode: "cli".to_string(),
-            ..Engine::new()
-        };
-        assert_eq!(
-            engine.auth_error(),
-            "auth client is not initialized for cli: interactive auth is only supported in antigravity-hub mode and is unavailable in cli, standalone, or stubby-auth modes"
-        );
     }
 }

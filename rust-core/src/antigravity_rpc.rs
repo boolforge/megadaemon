@@ -26,12 +26,12 @@
 //! the drift: the surface cannot say that it is complete when it is not.
 
 /// The contract of the messages that the RPCs of the original use.
-mod contract {
+pub mod contract {
     include!("../../artifacts/re/contract/contract_rpc_generated.rs");
 }
 
 /// The port: the surface of the original with the bodies that are recovered.
-mod port {
+pub mod port {
     include!("../../artifacts/re/port/port_generated.rs");
 }
 
