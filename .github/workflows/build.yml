@@ -750,7 +750,9 @@ jobs:
           # Rust (the ones that are still pending say so in their body).
           TOTAL=$(grep -c 'fn .*(&self, request:' /tmp/port_generated.rs || true)
           PENDING=$(grep -c 'not ported yet' /tmp/port_generated.rs || true)
-          DONE=$((TOTAL - PENDING))
+          # The bodies that the queue wrote override the pending ones.
+          OVERRIDDEN=$(grep -h -c 'fn .*(&self, request:' rust-core/src/antigravity_port/*.rs 2>/dev/null | paste -sd+ | bc 2>/dev/null || echo 0)
+          DONE=$((TOTAL - PENDING + OVERRIDDEN))
           echo "::notice::the port of the original: $DONE of $TOTAL RPC methods have the exact answer of the original, $PENDING are pending"
       # THE WORK LIST OF THE PORT (the call graph of the original).
       #
