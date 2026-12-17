@@ -1,17 +1,22 @@
 //! md-re-pipeline -- the pipeline of reverse engineering of Android artifacts.
 //!
-//! USE: md-re-pipeline <artifact> [--buscar TERM] [--markdown] [--publicar [--state-dir D]]
+//! USE: md-re-pipeline <artifact> | --drive <file-id> [--buscar TERM] [--markdown]
+//!               [--publicar [--state-dir D]]
 //!
 //! It detects what the artifact is (DEX, APK, JAR, OAT, VDEX, ART, ELF, ZIP),
 //! runs the stages that make sense for that type and prints the report.
 //! With --buscar it also decompiles the classes whose name matches.
+//!
+//! With --drive it takes the artifact from Google Drive (the installed app of
+//! the phone lives there): the download is native and it uses the credential
+//! of the owner (the one of the state directory).
 
 use megadaemon_core::re_pipeline;
 use std::path::PathBuf;
 
 /// The usage of the binary (one language in the whole daemon: English).
 const USO: &str =
-    "usage: md-re-pipeline <artifact> [--buscar TERM] [--markdown] [--publicar [--state-dir DIR]]";
+    "usage: md-re-pipeline <artifact> | --drive <file-id> [--buscar TERM] [--markdown] [--publicar [--state-dir DIR]]";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -24,9 +29,14 @@ fn main() {
     let mut md = false;
     let mut publicar = false;
     let mut state_dir: Option<String> = None;
+    let mut drive_id: Option<String> = None;
     let mut i = 0usize;
     while i < args.len() {
         match args[i].as_str() {
+            "--drive" => {
+                i += 1;
+                drive_id = args.get(i).cloned();
+            }
             "--buscar" => {
                 i += 1;
                 buscar = args.get(i).cloned();
@@ -40,6 +50,25 @@ fn main() {
             otro => ruta = Some(PathBuf::from(otro)),
         }
         i += 1;
+    }
+    // The artifact can come from Google Drive (the installed app of the
+    // phone): the download is native and it uses the credential of the state
+    // directory.
+    if let Some(id) = drive_id {
+        let sd = state_dir
+            .clone()
+            .unwrap_or_else(|| megadaemon_core::state_dir::state_dir());
+        let dest = std::env::temp_dir().join(format!("md-re-pipeline-{id}"));
+        match megadaemon_core::drive_native::download_file(&id, &dest, Some(&sd)) {
+            Ok(bytes) => {
+                eprintln!("md-re-pipeline: the artifact of Drive {id} is here ({bytes} bytes)");
+                ruta = Some(dest);
+            }
+            Err(e) => {
+                eprintln!("md-re-pipeline: the download of {id} failed: {e}");
+                std::process::exit(1);
+            }
+        }
     }
     let Some(ruta) = ruta else {
         eprintln!("{USO}");

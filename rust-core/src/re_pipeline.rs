@@ -249,6 +249,56 @@ fn extraer_entrada(datos: &[u8], nombre: &str) -> Option<Vec<u8>> {
     Some(buf)
 }
 
+/// The DEEP analysis of an APK: the original binaries, the obfuscation, the
+/// classification of the classes and the call graph.
+///
+/// The pipeline used to open the archive and parse the DEX inside it.  The
+/// deep analysis of the ORIGINAL (the signatures of the obfuscator, the
+/// classification of every class and method, the call graph, the endpoints
+/// and the native libraries) already exists in `apk_deobfuscator`: it is
+/// called here, so the report of the pipeline IS the reverse engineering of
+/// the original.
+pub fn etapa_apk_profunda(ruta: &str, buscar: Option<&str>, informe: &mut Informe) {
+    let deep = crate::apk_deobfuscator::scan(ruta);
+    let ok = deep.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    informe.anota(
+        "apk",
+        "the deep analysis of the original",
+        if ok {
+            format!("{} bytes of report", deep.to_string().len())
+        } else {
+            format!("the analysis failed: {}", deep)
+        },
+    );
+    if let Some(libs) = deep.get("native_libraries").and_then(|v| v.as_array()) {
+        let nombres: Vec<String> = libs
+            .iter()
+            .filter_map(|l| {
+                let name = l.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                let size = l.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+                Some(format!("{name} ({size} bytes)"))
+            })
+            .collect();
+        informe.anota(
+            "apk",
+            "the native libraries of the original",
+            nombres.join(", "),
+        );
+    }
+    if let Some(sig) = deep.get("obfuscation") {
+        informe.anota("apk", "the obfuscation of the original", sig.to_string());
+    }
+    if let Some(endpoints) = deep.get("endpoints").and_then(|v| v.as_array()) {
+        let n = endpoints.len();
+        if n > 0 {
+            informe.anota("apk", "the endpoints of the original", format!("{n} endpoints"));
+        }
+    }
+    // The classes that match are decompiled (the reader of the DEX of the
+    // archive is the one that parses the entries).
+    etapa_paquete_por_ruta(ruta, buscar, informe);
+}
+
 /// The stage of an APK/JAR: every DEX inside goes through the DEX stage.
 pub fn etapa_paquete(datos: &[u8], buscar: Option<&str>, informe: &mut Informe) {
     for nombre in entradas_zip(datos) {
@@ -264,6 +314,20 @@ pub fn etapa_paquete(datos: &[u8], buscar: Option<&str>, informe: &mut Informe) 
             ),
         }
     }
+}
+
+/// The same stage, but reading the archive from its path (the deep analysis
+/// needs the file: the bundle of the APK and its native libraries).
+pub fn etapa_paquete_por_ruta(ruta: &str, buscar: Option<&str>, informe: &mut Informe) {
+    let Ok(datos) = fs::read(ruta) else {
+        informe.anota(
+            "zip",
+            "the archive could not be read",
+            ruta.to_string(),
+        );
+        return;
+    };
+    etapa_paquete(&datos, buscar, informe);
 }
 
 /// The stage of the header of an OAT / VDEX / ART image.
@@ -364,7 +428,8 @@ pub fn ejecutar(ruta: &Path, buscar: Option<&str>) -> Result<Informe, String> {
     };
     match tipo {
         Tipo::Dex => etapa_dex(&datos, buscar, &mut informe, "the file"),
-        Tipo::Apk | Tipo::Jar => etapa_paquete(&datos, buscar, &mut informe),
+        Tipo::Apk => etapa_apk_profunda(&ruta.to_string_lossy(), buscar, &mut informe),
+        Tipo::Jar => etapa_paquete(&datos, buscar, &mut informe),
         Tipo::Oat | Tipo::Vdex | Tipo::Art => etapa_imagen(&datos, tipo, &mut informe),
         Tipo::Elf => etapa_elf(&datos, &mut informe),
         Tipo::Zip => {

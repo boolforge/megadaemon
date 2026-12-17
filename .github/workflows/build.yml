@@ -657,6 +657,28 @@ jobs:
           printf '%s' "$MD_GDRIVE_CREDENTIAL" | base64 -d > /tmp/md-drive-state/gdrive_credentials.json
           chmod 600 /tmp/md-drive-state/gdrive_credentials.json
           "$BIN" --publicar --state-dir /tmp/md-drive-state
+      # THE DEEP REVERSE ENGINEERING OF THE INSTALLED APP (the original
+      # binaries).  The APK of the phone (`com.agy.app`, the backup of Drive
+      # 1RCkAR2JB9We6-WRZ1W-LXXnanUdiZYVM) is taken from Drive, the pipeline
+      # analyzes it (the DEX, the obfuscation, the classification of the
+      # classes and the methods, the call graph and the native libraries: the
+      # 181 MB of the original language server) and the report is published to
+      # Drive.  It is the reverse engineering of the ORIGINAL, not of a copy.
+      - name: "the deep reverse engineering of the installed app"
+        working-directory: rust-core
+        env:
+          MD_GDRIVE_CREDENTIAL: ${{ secrets.MEGADAEMON_GDRIVE_CREDENTIAL }}
+        run: |
+          set -u -o pipefail
+          BIN=target/debug/md-re-pipeline
+          if [ -z "${MD_GDRIVE_CREDENTIAL:-}" ]; then
+            echo "::notice::no credential of Google Drive: the deep RE of the installed app is skipped"
+            exit 0
+          fi
+          mkdir -p /tmp/md-drive-state
+          printf '%s' "$MD_GDRIVE_CREDENTIAL" | base64 -d > /tmp/md-drive-state/gdrive_credentials.json
+          chmod 600 /tmp/md-drive-state/gdrive_credentials.json
+          "$BIN" --drive 1RCkAR2JB9We6-WRZ1W-LXXnanUdiZYVM --state-dir /tmp/md-drive-state --publicar --state-dir /tmp/md-drive-state
 
   # THE CLEAN-ROOM CRATE agy-next (zero dependencies, native ARM64).
   #
