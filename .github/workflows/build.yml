@@ -702,6 +702,8 @@ jobs:
           set -u -o pipefail
           go version
           rm -rf /tmp/go2rust
+          mkdir -p /tmp/go2rust
+          cd /tmp/go2rust
           git init --quiet
           git remote add origin https://github.com/tylerlaprade/go2rust
           # The commit is pinned: a shallow clone does NOT have it.
