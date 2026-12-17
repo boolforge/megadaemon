@@ -10,9 +10,10 @@ every push.
 
 ## The original (measured on the APK of the phone)
 
-The APK is `com.agy.app` (the backup of the phone in Google Drive, file
-`1RCkAR2JB9We6-WRZ1W-LXXnanUdiZYVM`, 103,469,317 bytes; the backup of the
-next day has the same size: **the same build**).
+The APK is `com.agy.app` (the backup of the phone in Google Drive, 103,469,317
+bytes; every day has its own copy and the copy of yesterday is deleted, so
+the pipeline looks the artifact up **by name** and takes the newest one: the
+id of a backup is dead the next morning).
 
 | what | measured |
 |---|---|

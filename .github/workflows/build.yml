@@ -678,7 +678,10 @@ jobs:
           mkdir -p /tmp/md-drive-state
           printf '%s' "$MD_GDRIVE_CREDENTIAL" | base64 -d > /tmp/md-drive-state/gdrive_credentials.json
           chmod 600 /tmp/md-drive-state/gdrive_credentials.json
-          "$BIN" --drive 1RCkAR2JB9We6-WRZ1W-LXXnanUdiZYVM --state-dir /tmp/md-drive-state --publicar --state-dir /tmp/md-drive-state
+          # The artifact is looked up BY NAME: the backups of the phone rotate
+          # EVERY DAY (the file of yesterday is deleted), so an id written here
+          # is dead the next morning.  The pipeline takes the newest one.
+          "$BIN" --drive-name "com.agy.app" --state-dir /tmp/md-drive-state --publicar --state-dir /tmp/md-drive-state
 
   # THE CLEAN-ROOM CRATE agy-next (zero dependencies, native ARM64).
   #

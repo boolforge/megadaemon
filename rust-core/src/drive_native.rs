@@ -524,6 +524,55 @@ pub fn zip_directory(dir: &Path, zip_path: &Path) -> Result<u64, String> {
     Ok(count)
 }
 
+/// The files of Drive whose name contains the pattern, with their id, their
+/// name, their size and the day they were created.
+///
+/// WHY: the backups of the phone rotate EVERY DAY (the file of yesterday is
+/// deleted), so an id written in a script is dead the next morning: the
+/// artifact has to be looked up by its name.
+pub fn buscar_por_nombre(
+    patron: &str,
+    state_dir: Option<&str>,
+) -> Result<Vec<(String, String, u64, String)>, String> {
+    let (ak, av) = crate::google_auth::auth_header(state_dir)?;
+    let mut encoded = String::new();
+    for b in format!("name contains '{}' and trashed=false", patron).bytes() {
+        match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(b as char)
+            }
+            _ => encoded.push_str(&format!("%{b:02X}")),
+        }
+    }
+    let url = format!(
+        "https://www.googleapis.com/drive/v3/files?q={encoded}&pageSize=50&fields=files(id,name,size,createdTime)&includeItemsFromAllDrives=true&supportsAllDrives=true"
+    );
+    let resp = ureq::get(&url)
+        .header(ak.as_str(), av.as_str())
+        .call()
+        .map_err(|e| format!("Drive did not answer: {e}"))?;
+    let status = resp.status().as_u16();
+    let body = resp.into_body().read_to_vec().unwrap_or_default();
+    if status != 200 {
+        let txt: String = String::from_utf8_lossy(&body).chars().take(200).collect();
+        return Err(format!("Drive answered {status}: {txt}"));
+    }
+    let v: serde_json::Value =
+        serde_json::from_slice(&body).map_err(|e| format!("the answer of Drive is not JSON: {e}"))?;
+    let mut out = Vec::new();
+    if let Some(files) = v.get("files").and_then(|x| x.as_array()) {
+        for f in files {
+            out.push((
+                f.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                f.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                f.get("size").and_then(|x| x.as_u64()).unwrap_or(0),
+                f.get("createdTime").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            ));
+        }
+    }
+    Ok(out)
+}
+
 /// Upload a **path** (file or directory) to Drive. A directory is
 /// compressed into ZIP and uploaded as a unit.
 pub fn upload_path(
