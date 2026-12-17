@@ -700,6 +700,10 @@ jobs:
       #
       # rizin is pinned by its sha256: the build of the original must not
       # change because a release of a tool changed.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/rizin
+          key: rizin-0.9.1-${ runner.os }}
       - name: "the evidence of the handlers is regenerated (rizin)"
         run: |
           set -u -o pipefail
@@ -709,12 +713,17 @@ jobs:
             echo "::notice::the engine of the original is not here: the evidence is skipped"
             exit 0
           fi
-          RIZIN_URL=https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-v0.9.1-static-x86_64.tar.xz
-          RIZIN_SHA=9102249a9f0b6319c5334a2e5cf8d9cc3f2035e1d3def027c41f6a90f647e8cf
-          mkdir -p /tmp/rizin
-          curl -sSL --max-time 900 "$RIZIN_URL" -o /tmp/rizin.tar.xz
-          echo "$RIZIN_SHA  /tmp/rizin.tar.xz" | sha256sum -c -
-          tar -xJf /tmp/rizin.tar.xz -C /tmp/rizin
+          # The static build of rizin 0.9.1, pinned by its sha256 (the build
+          # of the original must not change because a release of a tool
+          # changed).  The cache saves the 137 MB of the download.
+          if [ ! -x /tmp/rizin/bin/rizin ]; then
+            RIZIN_URL=https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-v0.9.1-static-x86_64.tar.xz
+            RIZIN_SHA=9102249a9f0b6319c5334a2e5cf8d9cc3f2035e1d3def027c41f6a90f647e8cf
+            mkdir -p /tmp/rizin
+            curl -sSL --max-time 900 "$RIZIN_URL" -o /tmp/rizin.tar.xz
+            echo "$RIZIN_SHA  /tmp/rizin.tar.xz" | sha256sum -c -
+            tar -xJf /tmp/rizin.tar.xz -C /tmp/rizin
+          fi
           rm -rf /tmp/evidence /tmp/gostub
           mkdir -p /tmp/gostub
           "$BIN" "$ENGINE" --decompile \
