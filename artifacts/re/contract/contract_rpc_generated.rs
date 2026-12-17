@@ -2,7 +2,21 @@
 // of the original use, read from the descriptors of the protobuf that
 // its binary carries.  Do not edit it by hand: the CI regenerates it.
 
-/// The contract of `third_party/s2a_proto/s2a/proto/v2/s2a_context.proto`.
+/// The contract of the package `exa.cortex_pb`.
+pub mod exa_cortex_pb {
+    /// The message `NotebookBlob`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct NotebookBlob {
+        /// The field `mime_type` (number 1).
+        #[serde(default, rename = "mimeType")]
+        pub mime_type: Option<serde_json::Value>,
+        /// The field `data` (number 2).
+        #[serde(default, rename = "data")]
+        pub data: Option<serde_json::Value>,
+    }
+}
+
+/// The contract of the package `s2a.proto.v2`.
 pub mod s2a_proto_v2 {
     /// The message `S2AContext`.
     #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -42,10 +56,6 @@ pub mod s2a_proto_v2 {
         #[serde(default, rename = "value")]
         pub value: Option<serde_json::Value>,
     }
-}
-
-/// The contract of `third_party/s2a_proto/s2a/proto/v2/common.proto`.
-pub mod s2a_proto_v2 {
     /// The message `L7lbId`.
     #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
     pub struct L7lbId {
@@ -91,151 +101,6 @@ pub mod s2a_proto_v2 {
         #[serde(default, rename = "value")]
         pub value: Option<serde_json::Value>,
     }
-}
-
-/// The contract of `third_party/jetski/reactive_component_pb/reactive_component.proto`.
-pub mod exa_reactive_component_pb {
-    /// The message `StreamReactiveUpdatesRequest`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct StreamReactiveUpdatesRequest {
-        /// The field `protocol_version` (number 1).
-        #[serde(default, rename = "protocolVersion")]
-        pub protocol_version: Option<i32>,
-        /// The field `id` (number 2).
-        #[serde(default, rename = "id")]
-        pub id: Option<serde_json::Value>,
-        /// The field `subscriber_id` (number 3).
-        #[serde(default, rename = "subscriberId")]
-        pub subscriber_id: Option<serde_json::Value>,
-    }
-    /// The message `StreamReactiveUpdatesResponse`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct StreamReactiveUpdatesResponse {
-        /// The field `version` (number 1).
-        #[serde(default, rename = "version")]
-        pub version: Option<u32>,
-        /// The field `diff` (number 2).
-        #[serde(default, rename = "diff")]
-        pub diff: Option<serde_json::Value>,
-    }
-    /// The message `MessageDiff`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct MessageDiff {
-        /// The field `field_diffs` (number 1).
-        #[serde(default, rename = "fieldDiffs")]
-        pub field_diffs: Vec<serde_json::Value>,
-    }
-    /// The message `FieldDiff`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct FieldDiff {
-        /// The field `field_number` (number 1).
-        #[serde(default, rename = "fieldNumber")]
-        pub field_number: Option<i32>,
-        /// The field `update_singular` (number 2).
-        #[serde(default, rename = "updateSingular")]
-        pub update_singular: Option<serde_json::Value>,
-        /// The field `update_repeated` (number 3).
-        #[serde(default, rename = "updateRepeated")]
-        pub update_repeated: Option<serde_json::Value>,
-        /// The field `update_map` (number 4).
-        #[serde(default, rename = "updateMap")]
-        pub update_map: Option<serde_json::Value>,
-        /// The field `clear` (number 5).
-        #[serde(default, rename = "clear")]
-        pub clear: Option<String>,
-    }
-    /// The message `RepeatedDiff`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct RepeatedDiff {
-        /// The field `new_length` (number 1).
-        #[serde(default, rename = "newLength")]
-        pub new_length: Option<i32>,
-        /// The field `update_values` (number 2).
-        #[serde(default, rename = "updateValues")]
-        pub update_values: Vec<serde_json::Value>,
-        /// The field `update_indices` (number 3).
-        #[serde(default, rename = "updateIndices")]
-        pub update_indices: Vec<i32>,
-    }
-    /// The message `MapDiff`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct MapDiff {
-        /// The field `map_key_diffs` (number 1).
-        #[serde(default, rename = "mapKeyDiffs")]
-        pub map_key_diffs: Vec<serde_json::Value>,
-    }
-    /// The message `MapKeyDiff`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct MapKeyDiff {
-        /// The field `map_key` (number 1).
-        #[serde(default, rename = "mapKey")]
-        pub map_key: Option<serde_json::Value>,
-        /// The field `update_singular` (number 2).
-        #[serde(default, rename = "updateSingular")]
-        pub update_singular: Option<serde_json::Value>,
-        /// The field `clear` (number 3).
-        #[serde(default, rename = "clear")]
-        pub clear: Option<String>,
-    }
-    /// The message `SingularValue`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct SingularValue {
-        /// The field `double_value` (number 1).
-        #[serde(default, rename = "doubleValue")]
-        pub double_value: Option<i32>,
-        /// The field `float_value` (number 2).
-        #[serde(default, rename = "floatValue")]
-        pub float_value: Option<i64>,
-        /// The field `int32_value` (number 3).
-        #[serde(default, rename = "int32Value")]
-        pub int32_value: Option<f32>,
-        /// The field `int64_value` (number 4).
-        #[serde(default, rename = "int64Value")]
-        pub int64_value: Option<u64>,
-        /// The field `uint32_value` (number 5).
-        #[serde(default, rename = "uint32Value")]
-        pub uint32_value: Option<i32>,
-        /// The field `uint64_value` (number 6).
-        #[serde(default, rename = "uint64Value")]
-        pub uint64_value: Option<u32>,
-        /// The field `sint32_value` (number 7).
-        #[serde(default, rename = "sint32Value")]
-        pub sint32_value: Option<serde_json::Value>,
-        /// The field `sint64_value` (number 8).
-        #[serde(default, rename = "sint64Value")]
-        pub sint64_value: Option<serde_json::Value>,
-        /// The field `fixed32_value` (number 9).
-        #[serde(default, rename = "fixed32Value")]
-        pub fixed32_value: Option<serde_json::Value>,
-        /// The field `fixed64_value` (number 10).
-        #[serde(default, rename = "fixed64Value")]
-        pub fixed64_value: Option<f64>,
-        /// The field `sfixed32_value` (number 11).
-        #[serde(default, rename = "sfixed32Value")]
-        pub sfixed32_value: Option<serde_json::Value>,
-        /// The field `sfixed64_value` (number 12).
-        #[serde(default, rename = "sfixed64Value")]
-        pub sfixed64_value: Option<serde_json::Value>,
-        /// The field `bool_value` (number 13).
-        #[serde(default, rename = "boolValue")]
-        pub bool_value: Option<String>,
-        /// The field `enum_value` (number 14).
-        #[serde(default, rename = "enumValue")]
-        pub enum_value: Option<i32>,
-        /// The field `string_value` (number 15).
-        #[serde(default, rename = "stringValue")]
-        pub string_value: Option<serde_json::Value>,
-        /// The field `bytes_value` (number 16).
-        #[serde(default, rename = "bytesValue")]
-        pub bytes_value: Option<serde_json::Value>,
-        /// The field `message_value` (number 17).
-        #[serde(default, rename = "messageValue")]
-        pub message_value: Option<serde_json::Value>,
-    }
-}
-
-/// The contract of `third_party/s2a_proto/s2a/proto/v2/s2a.proto`.
-pub mod s2a_proto_v2 {
     /// The message `AuthenticationMechanism`.
     #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
     pub struct AuthenticationMechanism {
@@ -488,7 +353,148 @@ pub mod s2a_proto_v2 {
     }
 }
 
-/// The contract of `third_party/jetski/extension_server_pb/extension_server.proto`.
+/// The contract of the package `exa.reactive_component_pb`.
+pub mod exa_reactive_component_pb {
+    /// The message `StreamReactiveUpdatesRequest`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct StreamReactiveUpdatesRequest {
+        /// The field `protocol_version` (number 1).
+        #[serde(default, rename = "protocolVersion")]
+        pub protocol_version: Option<i32>,
+        /// The field `id` (number 2).
+        #[serde(default, rename = "id")]
+        pub id: Option<serde_json::Value>,
+        /// The field `subscriber_id` (number 3).
+        #[serde(default, rename = "subscriberId")]
+        pub subscriber_id: Option<serde_json::Value>,
+    }
+    /// The message `StreamReactiveUpdatesResponse`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct StreamReactiveUpdatesResponse {
+        /// The field `version` (number 1).
+        #[serde(default, rename = "version")]
+        pub version: Option<u32>,
+        /// The field `diff` (number 2).
+        #[serde(default, rename = "diff")]
+        pub diff: Option<serde_json::Value>,
+    }
+    /// The message `MessageDiff`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct MessageDiff {
+        /// The field `field_diffs` (number 1).
+        #[serde(default, rename = "fieldDiffs")]
+        pub field_diffs: Vec<serde_json::Value>,
+    }
+    /// The message `FieldDiff`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct FieldDiff {
+        /// The field `field_number` (number 1).
+        #[serde(default, rename = "fieldNumber")]
+        pub field_number: Option<i32>,
+        /// The field `update_singular` (number 2).
+        #[serde(default, rename = "updateSingular")]
+        pub update_singular: Option<serde_json::Value>,
+        /// The field `update_repeated` (number 3).
+        #[serde(default, rename = "updateRepeated")]
+        pub update_repeated: Option<serde_json::Value>,
+        /// The field `update_map` (number 4).
+        #[serde(default, rename = "updateMap")]
+        pub update_map: Option<serde_json::Value>,
+        /// The field `clear` (number 5).
+        #[serde(default, rename = "clear")]
+        pub clear: Option<String>,
+    }
+    /// The message `RepeatedDiff`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct RepeatedDiff {
+        /// The field `new_length` (number 1).
+        #[serde(default, rename = "newLength")]
+        pub new_length: Option<i32>,
+        /// The field `update_values` (number 2).
+        #[serde(default, rename = "updateValues")]
+        pub update_values: Vec<serde_json::Value>,
+        /// The field `update_indices` (number 3).
+        #[serde(default, rename = "updateIndices")]
+        pub update_indices: Vec<i32>,
+    }
+    /// The message `MapDiff`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct MapDiff {
+        /// The field `map_key_diffs` (number 1).
+        #[serde(default, rename = "mapKeyDiffs")]
+        pub map_key_diffs: Vec<serde_json::Value>,
+    }
+    /// The message `MapKeyDiff`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct MapKeyDiff {
+        /// The field `map_key` (number 1).
+        #[serde(default, rename = "mapKey")]
+        pub map_key: Option<serde_json::Value>,
+        /// The field `update_singular` (number 2).
+        #[serde(default, rename = "updateSingular")]
+        pub update_singular: Option<serde_json::Value>,
+        /// The field `clear` (number 3).
+        #[serde(default, rename = "clear")]
+        pub clear: Option<String>,
+    }
+    /// The message `SingularValue`.
+    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+    pub struct SingularValue {
+        /// The field `double_value` (number 1).
+        #[serde(default, rename = "doubleValue")]
+        pub double_value: Option<i32>,
+        /// The field `float_value` (number 2).
+        #[serde(default, rename = "floatValue")]
+        pub float_value: Option<i64>,
+        /// The field `int32_value` (number 3).
+        #[serde(default, rename = "int32Value")]
+        pub int32_value: Option<f32>,
+        /// The field `int64_value` (number 4).
+        #[serde(default, rename = "int64Value")]
+        pub int64_value: Option<u64>,
+        /// The field `uint32_value` (number 5).
+        #[serde(default, rename = "uint32Value")]
+        pub uint32_value: Option<i32>,
+        /// The field `uint64_value` (number 6).
+        #[serde(default, rename = "uint64Value")]
+        pub uint64_value: Option<u32>,
+        /// The field `sint32_value` (number 7).
+        #[serde(default, rename = "sint32Value")]
+        pub sint32_value: Option<serde_json::Value>,
+        /// The field `sint64_value` (number 8).
+        #[serde(default, rename = "sint64Value")]
+        pub sint64_value: Option<serde_json::Value>,
+        /// The field `fixed32_value` (number 9).
+        #[serde(default, rename = "fixed32Value")]
+        pub fixed32_value: Option<serde_json::Value>,
+        /// The field `fixed64_value` (number 10).
+        #[serde(default, rename = "fixed64Value")]
+        pub fixed64_value: Option<f64>,
+        /// The field `sfixed32_value` (number 11).
+        #[serde(default, rename = "sfixed32Value")]
+        pub sfixed32_value: Option<serde_json::Value>,
+        /// The field `sfixed64_value` (number 12).
+        #[serde(default, rename = "sfixed64Value")]
+        pub sfixed64_value: Option<serde_json::Value>,
+        /// The field `bool_value` (number 13).
+        #[serde(default, rename = "boolValue")]
+        pub bool_value: Option<String>,
+        /// The field `enum_value` (number 14).
+        #[serde(default, rename = "enumValue")]
+        pub enum_value: Option<i32>,
+        /// The field `string_value` (number 15).
+        #[serde(default, rename = "stringValue")]
+        pub string_value: Option<serde_json::Value>,
+        /// The field `bytes_value` (number 16).
+        #[serde(default, rename = "bytesValue")]
+        pub bytes_value: Option<serde_json::Value>,
+        /// The field `message_value` (number 17).
+        #[serde(default, rename = "messageValue")]
+        pub message_value: Option<serde_json::Value>,
+    }
+}
+
+/// The contract of the package `exa.extension_server_pb`.
 pub mod exa_extension_server_pb {
     /// The message `IsAgentManagerEnabledRequest`.
     #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -1415,20 +1421,6 @@ pub mod exa_extension_server_pb {
     /// The message `HeartbeatResponse`.
     #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
     pub struct HeartbeatResponse {
-    }
-}
-
-/// The contract of `third_party/jetski/cortex_pb/cortex.proto`.
-pub mod exa_cortex_pb {
-    /// The message `NotebookBlob`.
-    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-    pub struct NotebookBlob {
-        /// The field `mime_type` (number 1).
-        #[serde(default, rename = "mimeType")]
-        pub mime_type: Option<serde_json::Value>,
-        /// The field `data` (number 2).
-        #[serde(default, rename = "data")]
-        pub data: Option<serde_json::Value>,
     }
 }
 
