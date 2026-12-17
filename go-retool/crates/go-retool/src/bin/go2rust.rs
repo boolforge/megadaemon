@@ -837,6 +837,26 @@ fn contract(data: &[u8], binary: &str, out_dir: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The name of a field in Rust: the keywords of the language are escaped
+/// (the fields of the protobuf can be called "type" or "static").
+fn rust_field(name: &str) -> String {
+    const KEYWORDS: &[&str] = &[
+        "as", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
+        "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod",
+        "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct",
+        "super", "trait", "true", "type", "unsafe", "use", "where", "while",
+        "async", "await", "box", "do", "final", "macro", "override", "priv",
+        "typeof", "unsized", "virtual", "yield", "try", "union", "abstract",
+        "become", "override", "priv", "typeof", "unsized", "virtual",
+    ];
+    let clean = name.replace('.', "_").replace('-', "_");
+    if KEYWORDS.contains(&clean.as_str()) {
+        format!("r#{clean}")
+    } else {
+        clean
+    }
+}
+
 /// The Rust of the FULL contract: one module per package, one struct per
 /// message, and the fields with the name and the type of the original.
 fn contract_rust(files: &[descriptor::FileDescriptor]) -> String {
@@ -882,7 +902,7 @@ fn contract_rust(files: &[descriptor::FileDescriptor]) -> String {
                 };
                 s.push_str(&format!(
                     "        pub {}: {kind},\n",
-                    field.name.replace('.', "_")
+                    rust_field(&field.name)
                 ));
             }
             s.push_str("    }\n");
@@ -997,9 +1017,10 @@ fn contract_subset(
     }
     while let Some(name) = queue.pop() {
         let bare = name.trim_start_matches('.');
+        let last = bare.rsplit('.').next().unwrap_or(bare);
         let Some((file, rust_name)) = index
             .get(&format!(".{bare}"))
-            .or_else(|| index.get(bare))
+            .or_else(|| index.get(last))
         else {
             continue;
         };
@@ -1087,7 +1108,7 @@ fn contract_subset(
                 };
                 s.push_str(&format!(
                     "        pub {}: {kind},\n",
-                    field.name.replace('.', "_")
+                    rust_field(&field.name)
                 ));
             }
             s.push_str("    }\n");

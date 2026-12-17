@@ -7,7 +7,7 @@
 //! literals that it builds are in the ledger, and the test of each one checks
 //! the answer of the original, verbatim.
 
-use std::path::{Path as FsPath, PathBuf};
+use std::path::PathBuf;
 
 /// The paths of the original (the `fs` package of the app).
 ///
@@ -189,9 +189,113 @@ pub mod path {
     }
 }
 
+/// The metadata of the app (the `metadata_provider` package).
+///
+/// MEASURED (the machine code of the original): the provider of the metadata
+/// takes a READ lock of its map (`metadata_provider.GetMetadata`,
+/// `metadata_provider/metadata_provider.go:122`) and returns the map.
+pub mod metadata {
+    use std::collections::HashMap;
+    use std::sync::RwLock;
+
+    /// The provider of the metadata of the app.
+    #[derive(Debug, Default)]
+    pub struct MetadataProvider {
+        entries: RwLock<HashMap<String, serde_json::Value>>,
+    }
+
+    impl MetadataProvider {
+        /// A provider with no metadata.
+        pub fn new() -> Self {
+            Self::default()
+        }
+
+        /// The metadata of the app (`metadata_provider.GetMetadata`): a
+        /// COPY of the map, taken under the read lock.
+        pub fn get(&self) -> HashMap<String, serde_json::Value> {
+            match self.entries.read() {
+                Ok(entries) => entries.clone(),
+                Err(poisoned) => poisoned.into_inner().clone(),
+            }
+        }
+
+        /// One entry of the metadata.
+        pub fn get_one(&self, key: &str) -> Option<serde_json::Value> {
+            self.get().get(key).cloned()
+        }
+
+        /// Sets one entry of the metadata (the write lock).
+        pub fn set(&self, key: &str, value: serde_json::Value) {
+            match self.entries.write() {
+                Ok(mut entries) => {
+                    entries.insert(key.to_string(), value);
+                }
+                Err(poisoned) => {
+                    poisoned.into_inner().insert(key.to_string(), value);
+                }
+            }
+        }
+    }
+}
+
+/// The language server of the original (the `language_server` package).
+pub mod language_server {
+    /// The error of the original when the auth client is not available
+    /// (`language_server.authClientUnavailableError`,
+    /// `third_party/jetski/language_server/language_server.go:228`).
+    ///
+    /// MEASURED: the message of the original, verbatim, with its verb (`%s`)
+    /// replaced by the mode of the session.
+    pub fn auth_client_unavailable(mode: &str) -> String {
+        format!(
+            "auth client is not initialized for {mode}: interactive auth is only supported in antigravity-hub mode and is unavailable in cli, standalone, or stubby-auth modes"
+        )
+    }
+}
+
+/// The engine of the original: the state that its RPCs serve.
+///
+/// The bodies of the RPCs that the evidence allows to write are here; the
+/// others keep the body of the generated trait (the one that names the
+/// function of the original that does them).
+pub mod engine {
+    use super::language_server::auth_client_unavailable;
+    use super::metadata::MetadataProvider;
+
+    /// The state of the engine of the original.
+    #[derive(Debug, Default)]
+    pub struct Engine {
+        /// The metadata of the app.
+        pub metadata: MetadataProvider,
+        /// Whether the auth client is available (`(*Server).cliSessionAuthResult`).
+        pub auth_client_available: bool,
+        /// The mode of the session ("antigravity-hub", "cli", "standalone" or
+        /// "stubby-auth"): it is the argument of the error of the auth client.
+        pub mode: String,
+    }
+
+    impl Engine {
+        /// An engine with no metadata and no auth client.
+        pub fn new() -> Self {
+            Self {
+                metadata: MetadataProvider::new(),
+                auth_client_available: false,
+                mode: String::new(),
+            }
+        }
+
+        /// The error of the original when the auth client is not available.
+        pub fn auth_error(&self) -> String {
+            auth_client_unavailable(&self.mode)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::engine::Engine;
     use super::fs;
+    use super::metadata::MetadataProvider;
     use super::path::Path;
 
     #[test]
@@ -230,7 +334,33 @@ mod tests {
     fn the_path_of_the_original_joins_its_elements() {
         let path = Path::from_uri("file:///home/user").unwrap();
         let joined = path.join(&["projects", "one"]);
-        assert_eq!(joined.local, std::path::PathBuf::from("/home/user/projects/one"));
+        assert_eq!(
+            joined.local,
+            std::path::PathBuf::from("/home/user/projects/one")
+        );
         assert_eq!(joined.uri, "file:///home/user/projects/one");
+    }
+
+    #[test]
+    fn the_metadata_of_the_app_is_a_map_under_a_read_lock() {
+        let provider = MetadataProvider::new();
+        provider.set("nuxes", serde_json::json!(["one"]));
+        assert_eq!(
+            provider.get_one("nuxes"),
+            Some(serde_json::json!(["one"]))
+        );
+        assert_eq!(provider.get_one("missing"), None);
+    }
+
+    #[test]
+    fn the_error_of_the_auth_client_is_the_message_of_the_original() {
+        let engine = Engine {
+            mode: "cli".to_string(),
+            ..Engine::new()
+        };
+        assert_eq!(
+            engine.auth_error(),
+            "auth client is not initialized for cli: interactive auth is only supported in antigravity-hub mode and is unavailable in cli, standalone, or stubby-auth modes"
+        );
     }
 }
