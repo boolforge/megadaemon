@@ -97,13 +97,36 @@ pub const STUB_MARKER: &str = "not ported yet";
 /// seconds" is not asked again before that time.
 struct Gate {
     next: Mutex<HashMap<String, Instant>>,
+    /// The providers whose quota is GONE for the day (the free tier of AI
+    /// Studio is 500 requests per day per model: the 429 says so and asks
+    /// for a wait of hours).
+    exhausted: Mutex<std::collections::HashSet<String>>,
 }
 
 impl Gate {
     fn new() -> Gate {
         Gate {
             next: Mutex::new(HashMap::new()),
+            exhausted: Mutex::new(std::collections::HashSet::new()),
         }
+    }
+
+    /// Whether the quota of the provider is gone (it answered that it needs
+    /// a wait of hours: the free tier of AI Studio spends its 500 requests
+    /// per day).
+    fn is_exhausted(&self, provider: &str) -> bool {
+        self.exhausted
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(provider)
+    }
+
+    /// Marks the provider as exhausted.
+    fn exhaust(&self, provider: &str) {
+        self.exhausted
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(provider.to_string());
     }
 
     /// Waits until the provider may be asked again.
@@ -122,6 +145,21 @@ impl Gate {
             }
             let left = until.saturating_duration_since(now);
             std::thread::sleep(left.min(Duration::from_secs(5)));
+        }
+    }
+
+    /// The pace of the provider: the next request is at least that many
+    /// seconds after the last one (the quota of the free tier of that
+    /// provider).
+    fn pace(&self, provider: &str, pace: u64) {
+        if pace == 0 {
+            return;
+        }
+        let at = Instant::now() + Duration::from_secs(pace);
+        let mut map = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        let entry = map.entry(provider.to_string()).or_insert(at);
+        if *entry < at {
+            *entry = at;
         }
     }
 
@@ -241,7 +279,24 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                     }
                 }
                 let row = &rows[index];
-                let provider = selected[index % selected.len()];
+                // THE PROVIDER: the round-robin starts at the index of the
+                // task and skips the providers whose quota is gone.
+                let provider = match (0..selected.len())
+                    .map(|offset| selected[(index + offset) % selected.len()])
+                    .find(|provider| !gate.is_exhausted(provider.name))
+                {
+                    Some(provider) => provider,
+                    None => {
+                        // Every provider is spent: the task waits for the
+                        // next run (the plan is resumable).
+                        let outcome = one(row, selected[0], &bodies, options, &gate, &counters, kind);
+                        results
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push((index, outcome));
+                        continue;
+                    }
+                };
                 let outcome = one(row, provider, &bodies, options, &gate, &counters, kind);
                 results
                     .lock()
@@ -284,13 +339,12 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
             "name": provider.name,
             "model": options.model.as_deref().unwrap_or(provider.model),
             "key_env": provider.env.unwrap_or("none"),
-            "signup": if llm::without_signup(provider.name) {
-                "none (the token of the CI is automatic)"
-            } else if provider.signup {
+            "signup": if provider.signup {
                 "a free key of the owner"
             } else {
                 "none (no key at all)"
             },
+            "pace_secs": provider.pace_secs,
             "tasks": mine.len(),
             "ok": ok,
             "errors": errors,
@@ -414,6 +468,10 @@ fn one(
     let mut attempt = 0usize;
     let answered = loop {
         attempt += 1;
+        // THE QUOTA OF EACH PROVIDER: the requests of a provider are paced
+        // with its own quota (one provider does not eat the quota of the
+        // others).
+        gate.pace(provider.name, provider.pace_secs);
         gate.wait(provider.name);
         match llm::call_model(
             provider,
@@ -463,6 +521,11 @@ fn one(
                 let wait = failure
                     .retry_after
                     .unwrap_or_else(|| backoff(attempt));
+                // The quota of the DAY is gone: the provider is not asked
+                // again (the tasks of the other providers go on).
+                if wait > 3600 {
+                    gate.exhaust(provider.name);
+                }
                 gate.block(provider.name, wait + 1);
             }
         }
