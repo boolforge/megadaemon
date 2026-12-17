@@ -40,6 +40,8 @@ pub struct Options {
     pub examples: usize,
     /// The number of retries of a task whose call failed.
     pub retries: usize,
+    /// The queue of the work (the order of the functions of the core).
+    pub queue: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -54,8 +56,20 @@ impl Default for Options {
             budget_secs: None,
             examples: 3,
             retries: 5,
+            queue: None,
         }
     }
+}
+
+/// The kind of the plan: the RPCs of the surface of the original or the
+/// functions of the CORE of the app (the bundle of the core has another
+/// shape and another prompt).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// The RPCs of the surface (the trait of every service).
+    Rpc,
+    /// The functions of the core of the app (free functions).
+    Core,
 }
 
 /// The counters of the run: the retries, the quotas and the bodies that
@@ -177,7 +191,27 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
         return Err("no provider can answer: no key is in the environment".to_string());
     }
     let total = options.limit.unwrap_or(rows.len()).min(rows.len());
-    let bodies = out_dir.join("llm_bodies");
+    // THE KIND: the RPCs of the surface or the functions of the core (the
+    // bundle of the core has another shape and another prompt).
+    let kind = if rows
+        .first()
+        .and_then(|row| row.get("service"))
+        .is_some()
+    {
+        Kind::Rpc
+    } else {
+        Kind::Core
+    };
+    // THE ORDER: the queue of the work is the order of the functions (the
+    // ones that the handlers need first and the ones with more callers).
+    let order: Vec<usize> = match &options.queue {
+        Some(queue) => queue_order(queue, &rows),
+        None => (0..rows.len()).collect(),
+    };
+    let bodies = out_dir.join(match kind {
+        Kind::Rpc => "llm_bodies",
+        Kind::Core => "core_bodies",
+    });
     std::fs::create_dir_all(&bodies).map_err(|e| {
         format!(
             "the directory {} could not be created: {e}",
@@ -188,7 +222,8 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
     let gate = Gate::new();
     let counters = Counters::default();
     let results: Mutex<Vec<(usize, Value)>> = Mutex::new(Vec::new());
-    let queue: Mutex<VecDeque<usize>> = Mutex::new((0..total).collect());
+    let queue: Mutex<VecDeque<usize>> =
+        Mutex::new(order.iter().copied().take(total).collect());
     let budget = options.budget_secs.map(Duration::from_secs);
     std::thread::scope(|scope| {
         for _ in 0..options.workers.max(1) {
@@ -207,7 +242,7 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                 }
                 let row = &rows[index];
                 let provider = selected[index % selected.len()];
-                let outcome = one(row, provider, &bodies, options, &gate, &counters);
+                let outcome = one(row, provider, &bodies, options, &gate, &counters, kind);
                 results
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -317,15 +352,34 @@ fn one(
     options: &Options,
     gate: &Gate,
     counters: &Counters,
+    kind: Kind,
 ) -> Value {
     let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-    let service = text("service");
-    let method = text("method");
-    let fn_name = text("fn_name");
-    let signature = text("signature");
-    let stub = text("stub_message");
+    // THE RPC of the surface or the function of the core.
+    let (service, method, fn_name, signature, stub): (String, String, String, String, String) = match kind {
+        Kind::Rpc => (
+            text("service").to_string(),
+            text("method").to_string(),
+            text("fn_name").to_string(),
+            text("signature").to_string(),
+            text("stub_message").to_string(),
+        ),
+        Kind::Core => {
+            let name = llm::core_name(&text("name"));
+            (
+                text("package").to_string(),
+                text("name").to_string(),
+                name,
+                String::new(),
+                String::new(),
+            )
+        }
+    };
     let rpc = format!("{service}/{method}");
-    let name = format!("{service}_{method}");
+    let name = match kind {
+        Kind::Rpc => format!("{service}_{method}"),
+        Kind::Core => fn_name.clone(),
+    };
     let path = bodies.join(format!("{name}.rs"));
     let mut record = json!({
         "rpc": rpc,
@@ -415,7 +469,10 @@ fn one(
     };
     match answered {
         Ok((answer, body)) => {
-            let text = llm::body_file(&fn_name, &signature, &body);
+            let text = match kind {
+                Kind::Rpc => llm::body_file(&fn_name, &signature, &body),
+                Kind::Core => body.clone(),
+            };
             let written = std::fs::write(&target, &text);
             record["status"] = json!("ok");
             record["bytes"] = json!(text.len());
@@ -428,7 +485,7 @@ fn one(
                     // bare text is not Rust: it is replaced by the exact
                     // statement that the port already has.
                     if check != "ok" {
-                        if let Some(fixed) = llm::repair(&body, stub) {
+                        if let Some(fixed) = llm::repair(&body, &stub) {
                             let text = llm::body_file(&fn_name, &signature, &fixed);
                             if std::fs::write(&target, text.as_bytes()).is_ok() {
                                 check = check_rustfmt(&target);
@@ -519,6 +576,43 @@ pub fn format_rust(path: &Path) -> Option<String> {
         out.push('\n');
     }
     Some(out)
+}
+
+/// The order of the work: the queue of the port (the TSV with the function
+/// of Go in its second column).
+fn queue_order(queue: &Path, rows: &[Value]) -> Vec<usize> {
+    let mut by_name: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for (index, row) in rows.iter().enumerate() {
+        if let Some(name) = row.get("name").and_then(|v| v.as_str()) {
+            by_name.entry(name.to_string()).or_insert(index);
+        }
+    }
+    let Ok(text) = std::fs::read_to_string(queue) else {
+        return (0..rows.len()).collect();
+    };
+    let mut order: Vec<usize> = Vec::new();
+    for (number, line) in text.lines().enumerate() {
+        if number == 0 {
+            continue;
+        }
+        let mut fields = line.split('\t');
+        fields.next();
+        let Some(name) = fields.next() else {
+            continue;
+        };
+        if let Some(index) = by_name.get(name) {
+            if !order.contains(index) {
+                order.push(*index);
+            }
+        }
+    }
+    // The rows that the queue does not name come last.
+    for index in 0..rows.len() {
+        if !order.contains(&index) {
+            order.push(index);
+        }
+    }
+    order
 }
 
 /// The examples of the prompt: the RPCs that the main agent has to audit.

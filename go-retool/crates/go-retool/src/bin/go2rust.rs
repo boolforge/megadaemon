@@ -1094,6 +1094,8 @@ fn usage() {
     println!("                       [--workers N] [--force] [--limit N] [--provider <name>]");
     println!("                       [--model <name>] [--timeout N] [--budget-seconds N]");
     println!("                       [--retries N] (the tries of a task whose call failed)");
+    println!("                       [--core] (the plan over the CORE of the app)");
+    println!("                       [--queue <file>] (the order of the work of the core)");
     println!("                       [--providers <a,b>] (an alias of --provider)");
     println!("       go2rust --llm-wire --bodies-dir <dir> [--out-rust <file>]");
     println!("                       [--out-overrides <file>] [--contract <file>] [--spec <file>]");
@@ -1143,10 +1145,23 @@ fn llm_spec(data: &[u8], binary: &str, rizin: &str, out: &Path) -> Result<(), St
 /// The PLAN of the parasite: the bodies of the pending RPCs, written by the
 /// free external LLMs.
 fn llm_plan(args: &[String]) -> Result<(), String> {
-    let spec = PathBuf::from(
-        flag(args, "--spec")
-            .unwrap_or_else(|| "artifacts/re/evidence/llm_spec.json".to_string()),
-    );
+    // THE CORE: the plan over the functions of the core of the app (the
+    // bundle of the core has another shape and the queue says the order).
+    let core = has_flag(args, "--core");
+    let spec = PathBuf::from(flag(args, "--spec").unwrap_or_else(|| {
+        if core {
+            "artifacts/re/evidence/core_spec.json".to_string()
+        } else {
+            "artifacts/re/evidence/llm_spec.json".to_string()
+        }
+    }));
+    let queue = flag(args, "--queue").map(PathBuf::from).or_else(|| {
+        if core {
+            Some(PathBuf::from("artifacts/re/graph/core_queue.tsv"))
+        } else {
+            None
+        }
+    });
     let out_dir = PathBuf::from(
         flag(args, "--out-dir").unwrap_or_else(|| "artifacts/re/port".to_string()),
     );
@@ -1160,6 +1175,7 @@ fn llm_plan(args: &[String]) -> Result<(), String> {
         budget_secs: flag_usize(args, "--budget-seconds").map(|v| v as u64),
         examples: flag_usize(args, "--examples").unwrap_or(3),
         retries: flag_usize(args, "--retries").unwrap_or(5),
+        queue,
     };
     let report = plan::run(&spec, &out_dir, &options)?;
     // THE REPORT: what every provider answered (never overwritten).

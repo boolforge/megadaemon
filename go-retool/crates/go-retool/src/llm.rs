@@ -873,6 +873,194 @@ pub fn user_prompt(row: &Value) -> String {
     out
 }
 
+/// The name of a function of the CORE in Rust: the Go symbol becomes the
+/// name of a free function.
+///
+/// MEASURED: `google3/third_party/jetski/language_server/language_server.
+/// (*Server).GetUpdateStatus` becomes `server_get_update_status`: the
+/// owner of the receiver goes first (the receiver is the first argument of
+/// the Rust function) and the method of Go becomes snake_case.
+pub fn core_name(symbol: &str) -> String {
+    let last = symbol.rsplit('/').next().unwrap_or(symbol);
+    // THE RECEIVER: (*Type).Method or Type.Method.
+    let (receiver, method) = match last.find("(*") {
+        Some(at) => {
+            let open = at + 2;
+            let close = last[open..]
+                .find(')')
+                .map(|i| open + i)
+                .unwrap_or(last.len());
+            let receiver = last[open..close].to_string();
+            let method = last[close + 1..]
+                .trim_start_matches('.')
+                .split('.')
+                .next()
+                .unwrap_or("")
+                .to_string();
+            (receiver, method)
+        }
+        None => match last.rsplit_once('.') {
+            Some((owner, method)) => (
+                owner.rsplit('.').next().unwrap_or(owner).to_string(),
+                method.to_string(),
+            ),
+            None => (last.to_string(), String::new()),
+        },
+    };
+    let mut out = crate::protodesc::snake(&receiver);
+    if !method.is_empty() {
+        out.push('_');
+        out.push_str(&crate::protodesc::snake(&method));
+    }
+    out
+}
+
+/// The system prompt of the CORE: the rules of the translation, in ONE place
+/// so that every model follows the same ones.
+pub fn core_system_prompt() -> String {
+    let mut out = String::new();
+    out.push_str("You are the PARASITE of a reverse-engineering port.\n\n");
+    out.push_str(
+        "You port ONE Go function of the ORIGINAL Antigravity engine (AArch64) to\n\
+         Rust, with EXACTLY the same behavior: the same answers, the same errors,\n\
+         the same literals and the same order.\n\n",
+    );
+    out.push_str("THE RULES OF THE TRANSLATION (they are the same for every\n\
+                 function, they never change):\n");
+    out.push_str(
+        "1. The Go function becomes a FREE FUNCTION of Rust (it is not a method\n\
+         of a trait): its name is given to you and you do NOT write it.\n\
+         2. The OWNER of the receiver is the first argument: the receiver of Go\n\
+         (a pointer to a struct) becomes &mut <Owner> (the pointer of Go is a\n\
+         &mut in Rust) and the other arguments follow in the same order.\n\
+         3. The Go interface becomes a Rust TRAIT: a value of an interface type\n\
+         becomes a &dyn <Trait> (or a &mut dyn <Trait> when Go takes the pointer).\n\
+         4. The Go pointer becomes &mut T, the Go slice becomes &[T] (or &mut [T]\n\
+         when Go takes the pointer), the Go string becomes &str and the Go map\n\
+         becomes a Rust map (HashMap<String, T> when the key is a string).\n\
+         5. The Go error becomes Result<_, PortError> and it is the LAST return\n\
+         value: PortError is the error of the port and it carries the message\n\
+         verbatim.\n\
+         6. The Go multiple return values become a tuple: (T1, T2, Result<_, PortError>)\n\
+         when the function returns more than one value.\n\
+         7. The strings that the original builds are literals with their exact\n\
+         bytes: copy them VERBATIM, and build the errors with\n\
+         Err(PortError { message: \"...\".to_string() }).\n\
+         8. You can ONLY use the types of the contract that are given to you, the\n\
+         literals of the original and PortError. You CANNOT call any other\n\
+         function: if the original calls a Go function that the contract does not\n\
+         have, do NOT invent it.\n\
+         9. The method is SYNCHRONOUS: never write async and never write .await.\n\
+         10. When you cannot recover the behavior of the function with the contract\n\
+         alone, answer with the error that the original answers (with the words\n\
+         of its literals). NEVER write a placeholder.\n\n",
+    );
+    out.push_str("You receive:\n");
+    out.push_str(
+        "- the AArch64 disassembly of the function (every instruction, with its\n\
+         address and its exact bytes);\n\
+         - the Go functions that it calls (the callees) and the ones that call it\n\
+         (the callers);\n\
+         - the string literals that it builds, with their exact bytes and their\n\
+         length;\n\
+         - the types of the contract that it touches and their fields.\n\n",
+    );
+    out.push_str(
+        "RULES OF THE ANSWER: reply with the WHOLE free function of Rust (the\n\
+         signature with the arguments of the rules above and the body), NO markdown\n\
+         fence, NO explanation, NO comment about your answer.\n",
+    );
+    out
+}
+
+/// The user prompt of one function of the CORE: the whole spec of its
+/// machine code.
+pub fn core_user_prompt(row: &Value) -> String {
+    let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+    let number = |key: &str| row.get(key).and_then(|v| v.as_u64()).unwrap_or(0);
+    let list = |key: &str| {
+        row.get(key)
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .map(|v| v.as_str().unwrap_or_default().to_string())
+                    .collect::<Vec<String>>()
+            })
+            .unwrap_or_default()
+    };
+    let mut out = String::new();
+    out.push_str("=== THE FUNCTION OF GO ===\n");
+    out.push_str(&format!("name: {}\n", text("name")));
+    out.push_str(&format!("package: {}\n", text("package")));
+    out.push_str(&format!("file: {}:{}\n", text("file"), number("line")));
+    out.push_str(&format!("bytes: {}\n", number("size")));
+    out.push_str(&format!("instructions: {}\n", number("instructions")));
+    out.push_str(&format!("the name of the Rust function: {}\n", core_name(&text("name"))));
+    out.push_str("\n=== THE CALLEES (the Go functions that it calls) ===\n");
+    let callees = list("callees");
+    if callees.is_empty() {
+        out.push_str("(none)\n");
+    } else {
+        for callee in &callees {
+            out.push_str(&format!("  - {callee}\n"));
+        }
+    }
+    out.push_str("\n=== THE CALLERS (the Go functions that call it) ===\n");
+    let callers = list("callers");
+    if callers.is_empty() {
+        out.push_str("(none)\n");
+    } else {
+        for caller in &callers {
+            out.push_str(&format!("  - {caller}\n"));
+        }
+    }
+    out.push_str("\n=== THE LITERALS (the exact bytes of the original) ===\n");
+    let literals = row
+        .get("literals")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if literals.is_empty() {
+        out.push_str("(none)\n");
+    } else {
+        for literal in &literals {
+            out.push_str(&format!(
+                "  - {:?} (len {}, bytes {})\n",
+                literal.get("text").and_then(|v| v.as_str()).unwrap_or_default(),
+                literal.get("length").and_then(|v| v.as_u64()).unwrap_or(0),
+                literal.get("bytes").and_then(|v| v.as_str()).unwrap_or_default(),
+            ));
+        }
+    }
+    out.push_str("\n=== THE TYPES OF THE CONTRACT THAT IT TOUCHES ===\n");
+    let types = row
+        .get("types")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if types.is_empty() {
+        out.push_str("(none)\n");
+    } else {
+        for type_row in &types {
+            out.push_str(&format!(
+                "  - {}\n",
+                type_row.as_str().unwrap_or(&type_row.to_string())
+            ));
+        }
+    }
+    out.push_str("\n=== THE DISASSEMBLY (AArch64 of the original) ===\n");
+    out.push_str(text("disassembly"));
+    out
+}
+
+/// The prompt of one function of the CORE.
+pub fn core_prompt_of(row: &Value) -> Prompt {
+    Prompt {
+        system: core_system_prompt(),
+        user: core_user_prompt(row),
+    }
+}
+
 /// The prompt of one RPC: the system prompt and the user prompt.
 pub fn prompt_of(row: &Value) -> Prompt {
     Prompt {
