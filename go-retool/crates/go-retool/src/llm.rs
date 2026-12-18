@@ -547,10 +547,14 @@ fn request_of(
                 // vault is not on the Classic API).
                 (format!("{}/{}", provider.base, encode(&flat)), None, vec![])
             } else {
+                // MEASURED (2026-12-18): the POST of the anonymous tier
+                // answers HTTP 400 ("Invalid model or alias:
+                // openai/gpt-6-luna:classic") when the body carries a SYSTEM
+                // message and HTTP 200 when it carries only the user one.
+                // So the system prompt travels inside the user turn.
                 let body = json!({
                     "messages": [
-                        { "role": "system", "content": system },
-                        { "role": "user", "content": user },
+                        { "role": "user", "content": format!("{system}\n\n{user}") },
                     ],
                 })
                 .to_string();
