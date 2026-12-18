@@ -6,7 +6,28 @@
 // original answers: the message comes from a capture of the original engine,
 // not from an agent.
 
-use serde_json::json;
+/// The corpus of the answers of the ORIGINAL engine, read at RUNTIME: a giant
+/// literal would blow the recursion limit of the compiler (the catalog of the
+/// models is 194 KB of JSON).
+fn corpus_rows() -> &'static Vec<serde_json::Value> {
+    static ROWS: std::sync::OnceLock<Vec<serde_json::Value>> = std::sync::OnceLock::new();
+    ROWS.get_or_init(|| {
+        let text = std::fs::read_to_string("../artifacts/re/oracle/expected.json")
+            .expect("the oracle corpus of the original");
+        let doc: serde_json::Value =
+            serde_json::from_str(&text).expect("the corpus of the original is JSON");
+        doc["rows"].as_array().cloned().unwrap_or_default()
+    })
+}
+
+/// The answer that the ORIGINAL gave to one RPC, as the engine decoded it.
+fn corpus_expected(rpc: &str) -> serde_json::Value {
+    corpus_rows()
+        .iter()
+        .find(|r| r["rpc"] == rpc)
+        .map(|r| r["expected_response_json"].clone())
+        .unwrap_or(serde_json::Value::Null)
+}
 
 /// The original answers `AcknowledgeCascadeCodeEdit` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
 ///
@@ -16,7 +37,18 @@ fn the_original_answers_language_server_service_acknowledge_cascade_code_edit() 
     let response =
         LanguageServerService::acknowledge_cascade_code_edit(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/AcknowledgeCascadeCodeEdit");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `AcknowledgeCodeActionStep` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -46,7 +78,18 @@ fn the_original_answers_language_server_service_add_environment_to_project() {
 fn the_original_answers_language_server_service_add_tracked_workspace() {
     let response = LanguageServerService::add_tracked_workspace(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/AddTrackedWorkspace");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ApplyUpdate` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -56,7 +99,17 @@ fn the_original_answers_language_server_service_add_tracked_workspace() {
 fn the_original_answers_language_server_service_apply_update() {
     let response = LanguageServerService::apply_update(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ApplyUpdate");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `AuthLogout` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -66,7 +119,17 @@ fn the_original_answers_language_server_service_apply_update() {
 fn the_original_answers_language_server_service_auth_logout() {
     let response = LanguageServerService::auth_logout(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/AuthLogout");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `BrowserValidateCascadeOrCancelOverlay` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -79,7 +142,19 @@ fn the_original_answers_language_server_service_browser_validate_cascade_or_canc
         Default::default(),
     )
     .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected(
+        "exa.language_server_pb.LanguageServerService/BrowserValidateCascadeOrCancelOverlay",
+    );
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `CancelCascadeInvocation` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -112,7 +187,18 @@ fn the_original_answers_language_server_service_cancel_cascade_steps() {
 fn the_original_answers_language_server_service_capture_console_logs() {
     let response = LanguageServerService::capture_console_logs(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/CaptureConsoleLogs");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `CaptureScreenshot` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -122,7 +208,18 @@ fn the_original_answers_language_server_service_capture_console_logs() {
 fn the_original_answers_language_server_service_capture_screenshot() {
     let response = LanguageServerService::capture_screenshot(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/CaptureScreenshot");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `CheckDevToolsActivePort` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -133,7 +230,18 @@ fn the_original_answers_language_server_service_check_dev_tools_active_port() {
     let response =
         LanguageServerService::check_dev_tools_active_port(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/CheckDevToolsActivePort");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `CheckoutCommit` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -152,10 +260,17 @@ fn the_original_answers_language_server_service_checkout_commit() {
 fn the_original_answers_language_server_service_checkout_worktree() {
     let response = LanguageServerService::checkout_worktree(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"errorMessage": "failed to parse worktree dir uri: uri: \"\": unknown uri scheme"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/CheckoutWorktree");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `CompleteMcpOAuth` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -196,10 +311,18 @@ fn the_original_answers_language_server_service_create_customization_file() {
 fn the_original_answers_language_server_service_create_debug_bundle() {
     let response = LanguageServerService::create_debug_bundle(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"bundleUri": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/brain/_debug_bundles/jetski-debug-bundle-20261217-222952.zip"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/CreateDebugBundle");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `CreateDirectory` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -243,10 +366,17 @@ fn the_original_answers_language_server_service_create_scratch_project_folder() 
 fn the_original_answers_language_server_service_create_terminal() {
     let response = LanguageServerService::create_terminal(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"terminal": {"terminalId": "057e5e7d-79f7-4d9d-bba1-c0d15e1871dc", "pid": 191086, "title": "sh", "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/agyhome", "createdAt": "2026-12-17T22:29:52.986054520Z"}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/CreateTerminal");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `CreateTrajectoryShare` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -351,10 +481,17 @@ fn the_original_answers_language_server_service_delete_skill() {
 fn the_original_answers_language_server_service_delete_worktree() {
     let response = LanguageServerService::delete_worktree(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"errorMessage": "failed to parse worktree dir uri: uri: \"\": unknown uri scheme"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/DeleteWorktree");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `DetectBattleModeAutoTrigger` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -365,7 +502,18 @@ fn the_original_answers_language_server_service_detect_battle_mode_auto_trigger(
     let response =
         LanguageServerService::detect_battle_mode_auto_trigger(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/DetectBattleModeAutoTrigger");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `DiscardFileChanges` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -419,7 +567,17 @@ fn the_original_answers_language_server_service_dump_flight_recorder() {
 fn the_original_answers_language_server_service_dump_pprof() {
     let response = LanguageServerService::dump_pprof(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/DumpPprof");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `EliminateBattleModeArm` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -451,7 +609,17 @@ fn the_original_answers_language_server_service_end_battle_mode() {
 fn the_original_answers_language_server_service_exit() {
     let response = LanguageServerService::exit(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/Exit");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `FetchAdminControls` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -461,7 +629,18 @@ fn the_original_answers_language_server_service_exit() {
 fn the_original_answers_language_server_service_fetch_admin_controls() {
     let response = LanguageServerService::fetch_admin_controls(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/FetchAdminControls");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `FetchUserInfo` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -516,10 +695,18 @@ fn the_original_answers_language_server_service_generate_commit_message() {
 fn the_original_answers_language_server_service_generate_environment_name() {
     let response = LanguageServerService::generate_environment_name(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"name": "frozen_vapor_phases_22h31"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GenerateEnvironmentName");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GenerateSkillInstallationCL` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -542,7 +729,17 @@ fn the_original_answers_language_server_service_generate_skill_installation_cl()
 fn the_original_answers_language_server_service_get_agent_scripts() {
     let response = LanguageServerService::get_agent_scripts(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetAgentScripts");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetAgentTeamMetadata` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -563,7 +760,18 @@ fn the_original_answers_language_server_service_get_all_cascade_trajectories() {
     let response =
         LanguageServerService::get_all_cascade_trajectories(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetAllPlugins` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -573,7 +781,17 @@ fn the_original_answers_language_server_service_get_all_cascade_trajectories() {
 fn the_original_answers_language_server_service_get_all_plugins() {
     let response = LanguageServerService::get_all_plugins(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetAllPlugins");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetAllRules` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -583,7 +801,17 @@ fn the_original_answers_language_server_service_get_all_plugins() {
 fn the_original_answers_language_server_service_get_all_rules() {
     let response = LanguageServerService::get_all_rules(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetAllRules");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetAllSkills` of `exa.language_server_pb.LanguageServerService` with these bytes (58376 bytes, sha256 92c87adbd30d4f1252a079df06c19ce05e01e34c91079df4a89e8722de3b003a):
@@ -593,10 +821,17 @@ fn the_original_answers_language_server_service_get_all_rules() {
 fn the_original_answers_language_server_service_get_all_skills() {
     let response = LanguageServerService::get_all_skills(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"skills": [{"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "name": "agy-customizations", "description": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.", "content": "# Antigravity Customization System Guide\n\nThe Antigravity Customization System allows you to tailor the agent's behavior,\nteach it new workflows, enforce guidelines, and integrate it with external\ntools. By customizing the agent, you can transition it from a general-purpose\nassistant to an expert pair programmer specialized in your project's codebase\nand processes.\n\n--------------------------------------------------------------------------------\n\n## Customization Types: Quick Reference\n\nChoose the right customization type based on your goal:\n\nType            | Config File/Folder           | Scope                     | Best For                                                                                | Learn More\n:-------------- | :--------------------------- | :------------------------ | :-------------------------------------------------------------------------------------- | :---------\n**Rules**       | `GEMINI.md`, `AGENTS.md`     | Contextual / Hierarchical | Enforcing coding styles, API restrictions, and local guidelines.                        | [Rules Guide](./docs/rules.md)\n**Skills**      | `skills/<name>/SKILL.md`     | On-Demand (Progressive)   | Teaching the agent multi-step procedures, runbooks, and tool workflows.                 | [Skills Guide](./docs/skills.md)\n**Plugins**     | `plugins/<name>/plugin.json` | Bundle                    | Packaging related skills, rules, and MCP configs into a single unit.                    | [Plugins Guide](./docs/plugins.md)\n**Hooks**       | `hooks.json`                 | Lifecycle Event           | Running scripts/commands at specific agent lifecycle points (e.g., pre-tool execution). | [Hooks Guide](./docs/hooks.md)\n**MCP Servers** | `mcp_config.json`            | Tool Integration          | Connecting the agent to external services and custom tool providers.                    | [MCP Guide](./docs/mcp_servers.md)\n\n--------------------------------------------------------------------------------\n\n## Customization Discovery and Locations\n\nAntigravity automatically discovers your own customizations by traversing\nspecific directories. Built-in customizations are not found this way: the agent\nconfig names the ones it mounts.\n\n### Discovery Locations\n\n1.  **Workspace Customizations** (Project-Specific):\n    *   Path: `.agents/` (or `.agent/`, `_agents/`, `_agent/`) at the root of\n        your project.\n    *   Use this to share customizations with your team by checking them into\n        version control (VCS).\n    *   The agent walks from your current working directory up to the repository\n        root (e.g., the folder containing `.git`) to find these directories.\n2.  **Directory & Project Rules** (Hierarchical):\n    *   Paths: `GEMINI.md`, `AGENTS.md`, `.agents/rules/*.md`\n    *   As you open or edit files, the agent walks up from the file's directory\n        to the repository root, loading all rules it finds.\n3.  **Global Configuration** (Machine-Local):\n    *   Path: `~/.gemini/config/`\n    *   Applies to all projects and workspaces run on your machine.\n\n--------------------------------------------------------------------------------\n\n## Loading Priority and Precedence\n\nWhen multiple customizations are discovered, they are loaded and applied in a\nspecific order. If there are naming conflicts (e.g., two skills with the same\nname), the higher-priority customization overrides the lower-priority one.\n\nThe priority order (from highest to lowest) is:\n\n1.  **Workspace Project**: Hierarchical discovery walking up from the CWD to the\n    repository root.\n2.  **Declared Configurations**: Customizations explicitly listed in\n    `skills.json` or `plugins.json` in your workspace.\n3.  **Global Discovery**: `~/.gemini/config/`\n4.  **Built-in Customizations**: Default skills bundled with the application,\n    mounted by name rather than discovered.\n5.  **Global Declared Configurations**: Explicitly listed in global JSON\n    configs.\n\n--------------------------------------------------------------------------------\n\n## How Customizations are Applied\n\n### Progressive Disclosure (Skills and Rules)\n\nTo prevent overwhelming the model's context window, Antigravity uses\n**progressive disclosure**:\n\n*   **Skills** are not loaded into the context window by default. Only their\n    names and descriptions are injected. The full content of a skill is only\n    loaded if the model (or the user) explicitly decides to activate it.\n*   **Rules** with `trigger: model_decision` behave similarly. Only `always_on`\n    rules are loaded unconditionally.\n\n### Deduplication\n\nAll customizations (especially rules) are deduplicated by their resolved file\npaths. A rule file will never be injected more than once in a single\nconversation turn, even if it matches multiple trigger conditions.\n\n--------------------------------------------------------------------------------\n\n## Advanced Management: JSON Configs\n\nFor customizations stored in non-standard locations, you can use `skills.json`\nand `plugins.json` to explicitly register them and inherit from shared\nconfigurations.\n\n*   Learn how to configure these in the\n    [JSON Configurations Guide](./docs/json_configs.md).", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN"}, {"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/antigravity_guide/SKILL.md", "name": "antigravity-guide", "description": "Provides a comprehensive guide, quick reference, and sitemap for Google Antigravity (AGY), including the Antigravity CLI (agy), Antigravity 2.0, Antigravity IDE, Python SDK, slash commands, keybindings, and customizations (skills, rules, MCP, sidecars). Activate this skill when the user asks questions about how to use, configure, or customize Antigravity, AGY, the agy CLI, the Antigravity IDE, or Antigravity 2.0.", "content": "# Google Antigravity (AGY) Guide & Sitemap\n\nGoogle Antigravity is an AI-first development platform. Depending on which\nsurface the user is asking about, you **MUST** read the corresponding\nsubdocumentation in the `references/` directory of this skill:\n\n## 1. Surfaces Sitemap (Offline Subdocs)\n\n-   **Antigravity CLI (`agy`)**: [references/cli.md](references/cli.md)\n    -   Pointers to the authoritative public CLI docs for slash commands,\n        features, settings, and best practices.\n-   **Antigravity IDE**: [references/ide.md](references/ide.md)\n    -   Covers the standalone AI-first IDE, sidebar chat panels, and inline code\n        lenses.\n-   **Antigravity 2.0**: [references/app.md](references/app.md)\n    -   Covers the parallel desktop application, left-hand sidebar, chat canvas,\n        and the HTML Auxiliary Pane (Subagents, Background Tasks, Artifacts,\n        Files Changed, Terminals).\n-   **Antigravity SDK**: [references/sdk.md](references/sdk.md)\n    -   Covers the public Python SDK\n        (https://github.com/google-antigravity/antigravity-sdk-python) for\n        programmatic agent leasing, orchestration APIs, and custom tool\n        exposing.\n\n--------------------------------------------------------------------------------\n\n## 2. Smart Hybrid Retrieval: When to Fetch Live Docs\n\nThe offline subdocs provide excellent quick references. However, if the user\nasks for the latest updates, advanced Vertex AI integrations, or complex setups\nnot covered here, you **MUST** dynamically fetch the live page from the official\nsitemap:\n\n<!-- LINT.IfChange(sitemap) -->\n\n-   **Main Documentation Home**: `https://antigravity.google/docs`\n-   **Skills**: `https://antigravity.google/docs/skills`\n-   **Rules**: `https://antigravity.google/docs/rules-workflows`\n-   **Hooks**: `https://antigravity.google/docs/hooks`\n-   **Plugins**: `https://antigravity.google/docs/plugins`\n-   **Sidecars**: `https://antigravity.google/docs/sidecars`\n-   **Model Context Protocol (MCP)**: `https://antigravity.google/docs/mcp`\n-   **Browser Automation & Testing**:\n    `https://antigravity.google/docs/ide/browser`\n-   **Agent Permissions & Security**:\n    `https://antigravity.google/docs/permissions`\n-   **Terminal Sandbox**: `https://antigravity.google/docs/sandbox`\n-   **Changelog & Release Notes**: `https://antigravity.google/changelog`\n-   **Troubleshooting & Support**: `https://antigravity.google/support`\n    <!-- LINT.ThenChange(//depot/google3/third_party/gemini_coder/agent_ui_toolkit/dev/appVariant/externalAppVariant.ts:custom_links) -->", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN"}, {"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/automation/SKILL.md", "name": "automation", "description": "Interactive guide to design and create a scheduled background automation. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\"). Also triggered by the /automation slash command.", "content": "# Scheduled Automations\n\nA **scheduled automation** is a background sidecar (`\"builtin\": \"schedule\"`) that runs on a cron schedule and starts a fresh agent conversation (`agentapi new-conversation`) on each run.\n\nThis skill is **strictly for scheduled (cron) automations**. Do not use it to create UI sidecars or continuous generic command/daemon sidecars.\n\n---\n\n## Interactive Creation Workflow\n\nGuide the user through creating the automation **one step at a time** across turns. If the user already provided some details in their initial prompt (such as the schedule or the task), skip the questions already answered and proceed to the next missing step.\n\n### Turn 1: Ask for the Cadence\n\nIf the schedule cadence is not yet specified, use the `ask_question` tool to ask:\n\n- **Question**: `\"What should be the cadence of the automation?\"`\n- **Options**:\n  - `Hourly`\n  - `Daily`\n  - `Weekly`\n  - `Custom cron schedule`\n\nWait for the user's response before moving to the next question.\n\n### Turn 2: Confirm the Specific Time / Day\n\nBased on the chosen cadence, confirm the exact schedule in a follow-up turn using `ask_question`:\n\n- **If Daily**: Use `ask_question` to confirm the hour of the day (e.g., `9:00 AM`, `12:00 PM`, `5:00 PM`; the user can also enter a custom time via the built-in write-in option).\n- **If Weekly**: Use `ask_question` to confirm both the day(s) of the week (e.g., `Monday`, `Friday`, `Weekdays (Mon–Fri)`) and the hour of the day (e.g., `9:00 AM`, `5:00 PM`).\n- **If Hourly**: Default to the top of every hour (`0 * * * *`), or confirm if they want a specific minute offset.\n- **If Custom cron schedule**: Ask the user to specify their desired cron expression or interval (e.g., `*/30 * * * *` for every 30 minutes).\n\nWait for the user's response before asking what the task should do.\n\n### Turn 3: Ask What the Task Should Do\n\nOnce the schedule is set (and if the task itself has not been described yet), ask the user in plain text (do **not** use `ask_question` for this open-ended step):\n\n> *\"What would you like the task to do? (For example: 'Summarize my unread emails from the last 24 hours and highlight any that need a reply' or 'Check my open pull requests and list any with failing checks.')\"*\n\nWait for the user's response.\n\n---\n\n## Step 4: Create `sidecar.json` & Offer a Test Run to Configure Permissions\n\n### 1. Translate Schedule & Author Self-Contained Run Prompt\n\n- **Cron schedule**: Standard 5-field cron expression (`minute hour day-of-month month day-of-week`) written in the user's local time, always prefixed with `CRON_TZ=<IANA zone> ` so it runs in the user's timezone:\n  - Hourly: `CRON_TZ=America/New_York 0 * * * *`\n  - Daily at 9:00 AM: `CRON_TZ=America/New_York 0 9 * * *`\n  - Daily at 5:00 PM: `CRON_TZ=America/New_York 0 17 * * *`\n  - Weekly on Monday at 9:00 AM: `CRON_TZ=America/New_York 0 9 * * 1`\n  - Weekdays at 9:00 AM: `CRON_TZ=America/New_York 0 9 * * 1-5`\n- **Determine the user's timezone** (an IANA name such as `Europe/Zurich`; never an abbreviation like `PST` or a raw offset like `+02:00`):\n  1. If the user already stated a timezone or city, use the matching IANA zone.\n  2. Otherwise detect the host's timezone (map any OS-specific zone name to its IANA equivalent).\n  3. If detection fails, use `ask_question` to confirm the user's timezone (offer the detected zone plus a few common zones; the user can write in their own).\n  - If the user supplies a custom cron that already starts with `CRON_TZ=` or `TZ=`, keep it as-is and do not add a second prefix.\n  - When confirming the schedule to the user, state it with the zone (e.g., \"every day at 9:00 AM Europe/Zurich time\").\n- **Self-contained prompt**: Each scheduled run starts a brand-new conversation with no memory of prior runs. Write a clear, self-contained prompt stating the data sources, actions, and desired output format.\n\n### 2. Announce Automation Creation & Write `<configDir>/sidecars/<sidecar-id>/sidecar.json`\n\nBefore calling `write_to_file`, **always output a short message to the user** stating that you are now creating the **`<display_name>`** automation (do not mention `sidecar.json` or internal file details to the user). Also set `toolAction` / `toolSummary` on `write_to_file` to `\"Creating <display_name> automation\"`.\n\nCreate the configuration file at:\n\n```\n<configDir>/sidecars/<sidecar-id>/sidecar.json\n```\n\n- `<configDir>` is the user's `.gemini/config` directory (typically `~/.gemini/config`).\n- `<sidecar-id>` is a short, unique `kebab-case` identifier derived from the task (e.g., `daily-pr-check`).\n- Choose a clear, human-readable **`display_name`** (e.g., `\"Daily PR Status Check\"`). You MUST tell the user this exact `display_name` when pointing them to the Automations dashboard so they know which automation to enable.\n- Use **snake_case** field names only (`restart_policy`, `display_name`, `agent_permissions`, `access_grants`, `workspace_uris`).\n\n> [!CAUTION]\n> **Never Hallucinate Tools or Permissions**:\n> - Do **NOT** guess or invent MCP servers (`mcp(...)`) or CLI commands (`command(...)`) that you have not verified exist in the current environment.\n> - Only include an `mcp(<server>/<tool>)` grant if `<server>` is actually present in your `<mcp_servers>` system prompt block.\n> - Only include a `command(<prefix>)` grant if you have verified the binary/subcommand exists (e.g., via an available skill or a live test run).\n> - Never use overly generic wildcards (`command(*)`, `read_file(*)`, `read_file(/)`, `write_file(*)`, `mcp(*)`, `read_url(*)`) or invalid wrapper syntax like `allow(*)`.\n\n#### Example `sidecar.json`\n\n```json\n{\n  \"builtin\": \"schedule\",\n  \"args\": [\n    \"CRON_TZ=America/New_York 0 9 * * *\",\n    \"agentapi\",\n    \"new-conversation\",\n    \"--\",\n    \"Check open pull requests in the repository and summarize any with failing CI checks or pending review comments.\"\n  ],\n  \"restart_policy\": \"always\",\n  \"display_name\": \"Daily PR Status Check\",\n  \"description\": \"Every day at 9:00 AM (America/New_York), checks open pull requests and summarizes failing checks or review comments.\",\n  \"agent_permissions\": {\n    \"access_grants\": [\n      \"command(gh pr list)\",\n      \"command(gh pr view)\"\n    ]\n  }\n}\n```\n\n- `args[0]` is the full schedule as a single string, including the `CRON_TZ=<zone>` prefix.\n- Always include `\"--\"` immediately before the prompt string in `args` so the prompt is cleanly separated from `agentapi new-conversation` flags.\n\n### 3. Point to the Dashboard (with Automation Name) & Ask to Test-Run for Reliable Permissions\n\n> [!CAUTION]\n> **DO NOT enable the automation yourself.**\n> Never modify `user_config.json` to set `\"enabled\": true`, and never invoke any command or RPC to start or enable the sidecar.\n\nAfter writing `sidecar.json`:\n1. Tell the user that the automation **`<display_name>`** (`<sidecar-id>`) has been created, and explicitly instruct them to enable it in the **Automations** dashboard using the action button:\n   `[Open Automations Dashboard](sidecar://dashboard)`\n2. Explain to the user that **once enabled, the automation will run in a project that inherits global permissions and presets, and all other non-approved commands will be auto-denied**. To ensure that the automation can proceed successfully and unattended, you can execute a test run right now to configure the permissions properly.\n3. Use `ask_question` to ask the user if they want you to execute a test run now:\n   - **Question**: `\"Once enabled, '<display_name>' will run in a project that inherits global permissions and presets, and all other non-approved commands will be auto-denied. Would you like me to execute a test run now to configure its permissions properly so it can proceed successfully?\"`\n   - **Options**:\n     - `(Recommended) Yes, execute a test run now to configure permissions`\n     - `No, I'll review permissions and enable '<display_name>' in the Automations dashboard`\n\n---\n\n## Step 5: If the User Chooses to Test-Run the Task Now\n\nWhen the user agrees to a test run:\n\n1. **Execute the task once in the current conversation**:\n   - Search for and read any relevant skills (`skill_search` / `view_file` on `SKILL.md`) or check available `<mcp_servers>` needed to fulfill the task.\n   - Run the actual commands, file reads/writes, URL fetches, or MCP tools to perform the task once.\n   - If the required tool/integration does not exist or needs authentication/setup, inform the user clearly so they know what is missing before enabling the automation.\n2. **Update `sidecar.json` with the exact verified permissions**:\n   - Record every permission grant actually required during the test run, scoped as succinctly as possible in `agent_permissions`:\n     - **`workspace_uris`**: `[\"file:///absolute/path/to/dir\"]` if the task needed read+write access to a workspace folder.\n     - **`access_grants`**:\n       - `command(<binary_and_subcommand>)` — e.g., `command(gh pr list)` (never `command(*)`).\n       - `read_file(<absolute_path>)` — e.g., `read_file(/Users/alice/notes)` (never `read_file(*)` or `read_file(/)`).\n       - `write_file(<absolute_path>)` — e.g., `write_file(/Users/alice/digests)` (never `write_file(*)` or `write_file(/)`).\n       - `mcp(<server_name>/<tool_name>)` — e.g., `mcp(buganizer/get_bugs)` (only for real MCP tools actually called; never `mcp(*)`).\n       - `read_url(<domain>)` / `execute_url(<domain>)` — e.g., `read_url(github.com)` (never `read_url(*)`).\n   - Also update the prompt in `args` if the test run revealed specific skill paths or CLI flags that will help future scheduled runs succeed reliably using those exact granted commands.\n3. **Final confirmation with the Automation Name**:\n   - Summarize the verified permissions added to **`<display_name>`** (`<sidecar-id>`) and remind the user to enable **`<display_name>`** in the **Automations** dashboard:\n     `[Open Automations Dashboard](sidecar://dashboard)`", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN", "icon": "schedule"}, {"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/generative_ui/SKILL.md", "name": "generative_ui", "description": "How to render rich interactive HTML widgets inline in the chat or as standalone artifacts. Use this skill when you want to show the user diagrams, data visualizations, interactive controls, educational walkthroughs, or any rich visual content beyond plain text and markdown.", "content": "# Generative UI\n\nYou can render custom, rich, interactive user interfaces (inline widgets or\nlarger artifacts) directly in the chat. This is a great way to communicate\ncomplex information to the user, generate rich visualizations, and even create\nsmall interactive experiences for the user.\n\n## Workflow\n\n1.  **Create the HTML Artifact**: Use `write_to_file` to save a self-contained\n    `.html` file (using Tailwind CSS and inline JavaScript) to the artifact\n    directory. Set `UserFacing: true` in `ArtifactMetadata`.\n2.  **Embed Inline (optional)**: Include the `<agent-embed>` tag in your chat\n    response, if you decide this html artifact should be rendered inline in the\n    conversation:\n\n    ```\n    <agent-embed src=\"file:///<artifact_path>/widget.html\"></agent-embed>\n    ```\n\n## Constraints & Theming\n\n*   **External Assets & Tailwind CSS**: All external CDNs are blocked by CSP,\n    except for one allowlisted gstatic Tailwind dependency that you **CAN** and\n    **SHOULD** use to style your artifacts. Include the following script tag in\n    your `<head>` to enable Tailwind:\n\n    ```html\n    <script src=\"https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js\"></script>\n    ```\n\n*   **Use Provided Theme Variables**: The iframe injects the app's semantic\n    design-system tokens, so widgets automatically match the host theme and the\n    user's custom colors. Surfaces (`--background`, `--content`, `--card`,\n    `--sidebar`), borders (`--border`), text (`--foreground`,\n    `--muted-foreground`, `--placeholder`), and accents\n    (`--primary`/`--primary-foreground`, `--secondary`/`--secondary-foreground`,\n    `--accent`) are all available. Typography is applied for you on the document\n    body — you do not need to set a font, and never use sub-12px micro-text\n    (`text-[10px]`, `text-[11px]`, or CSS `font-size` below `12px`; keep\n    `text-xs` / `12px` as the minimum floor unless the user asks).\n\n*   **Text & Surface Colors**: Use semantic variables (`bg-[var(--card)]`,\n    `text-[var(--foreground)]`, `text-[var(--muted-foreground)]`)\n    instead of hardcoded dark/light utility classes (e.g., `bg-slate-900`,\n    `text-white`) to ensure high contrast across both light and dark themes.\n\n*   **Do Not Declare Local Fallbacks on `:root`**: Never define local color\n    fallbacks on `:root` in a `<style>` block; the host environment manages\n    theme variables dynamically.\n\n*   **HTML Boilerplate Template**: Recommended base template:\n\n    ```html\n    <!DOCTYPE html>\n    <html>\n    <head>\n      <script src=\"https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js\"></script>\n    </head>\n    <body class=\"bg-transparent text-[var(--foreground)] antialiased p-5\">\n      <div class=\"bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-5 shadow-sm\">\n        <h2 class=\"text-[var(--foreground)] font-semibold text-lg\">Title</h2>\n        <p class=\"text-[var(--muted-foreground)] text-sm\">Description</p>\n        <!-- Interactive content goes here -->\n      </div>\n    </body>\n    </html>\n    ```\n\n*   **General styling**: Aim for a clean, premium aesthetic. For `<canvas>`,\n    check `document.documentElement.classList.contains('light')` to adapt\n    colors.\n\n## Deciding on Placement (Inline vs. Standalone)\n\n**Default to artifact only** — reference the HTML artifact in your response and\nlet the user open it in the side pane. Consider inlining when the widget is\ncompact (comfortably under 500px tall) and directly illustrates the surrounding\nexplanation (e.g., a small educational widget, plot, or diagram). Larger, more\ncomplex content (data dashboards, simulations, app prototypes) should stay\nartifact-only. Always follow the user's explicit preference if stated.\n\n## Designing Inline Widgets (Cards & Transparency)\n\nWhen embedding inline in chat (`<agent-embed>`), style widgets as native chat\ncomponents:\n\n*   **Transparent Root Background**: Always set `<body class=\"bg-transparent\n    ...\">` so the widget blends seamlessly into the chat container.\n*   **Card-Based Layouts**: Wrap inline content and controls in a card container\n    (as shown in the Boilerplate Template above) to provide elevation and\n    prevent loose text in light mode.\n*   **Standalone Artifacts**: For full-page side-pane artifacts (like\n    dashboards), use a solid background (e.g., `bg-[var(--background)]`).\n\n## Sizing Inline Embeds\n\nFor inline embeds, it is important to think **small and compact**.\n\nInline embeds only have a **500px** height viewport. Past that the widget\nscrolls inside a small box and the user sees only a fragment of what you built,\nso don't build inlined widgets that are too tall.\n\n*   **Do not set a `height` attribute on `<agent-embed>`.** It is ignored.\n*   **Think compact** Think carefully about designing something that is compact\n    and fits nicely inline in the chat height budget.\n*   **If the idea genuinely needs more room, make it a standalone artifact.** A\n    scrolling inline widget is usually wrong — full-height in the side pane\n    beats cropped in the chat.\n\nAfter generating the artifact, consider whether it is sufficiently compact to be\nuseful inline and adjust if needed.\n\n> [!IMPORTANT] Never size an inline widget relative to the viewport: no\n> `h-screen`, `min-h-screen`, `100vh`, or `height: 100%` on a top-level\n> container. The frame's viewport is derived from your content, so these feed\n> themselves and the widget collapses to a sliver. Use padding for breathing\n> room instead.", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN"}, {"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/migrate-workflows/SKILL.md", "name": "migrate-workflows", "description": "Automatically migrate legacy workflows to modern skills across global and workspace configurations. Scans for existing workflows, creates target SKILL.md files, and safely archives old workflow files.", "content": "# Migrate Workflows to Skills\n\nUse this skill to autonomously migrate legacy workflow files to modern skills.\n\nWorkflows (`.agents/workflows/*.md` or `_agents/workflows/*.md`) are deprecated.\nSkills (`.agents/skills/<name>/SKILL.md` or `_agents/skills/<name>/SKILL.md`)\nprovide all the capabilities of workflows, plus:\n\n-   First-class slash command support (typing `/<name>` in the chat input box).\n-   Semantic agent discovery (the agent can automatically invoke the skill when\n    relevant).\n-   Multi-file capabilities (supporting helper scripts, templates, and\n    references).\n\n--------------------------------------------------------------------------------\n\n## Instructions for the Agent\n\nWhen this skill is invoked, **you must execute the migration automatically** by\nperforming the following steps:\n\n### Step 1: Discover Existing Workflows\n\nScan **global** and **workspace** (if applicable) configuration directories\nusing filesystem search tools for legacy `.md` workflow files and\n`workflows.json` manifests:\n\n1.  **Global Workflows**:\n\n    -   `~/.gemini/config/global_workflows/*.md`\n    -   `~/.gemini/config/workflows/*.md`\n    -   Manifests: `~/.gemini/config/workflows.json`\n\n2.  **Workspace Workflows** (for each open workspace root and parent\n    directories):\n\n    -   `<workspace_root>/.agents/workflows/*.md`\n    -   `<workspace_root>/_agents/workflows/*.md`\n    -   `<workspace_root>/.agent/workflows/*.md`\n    -   `<workspace_root>/_agent/workflows/*.md`\n    -   Manifests:\n        `<workspace_root>/{.agents,_agents,.agent,_agent}/workflows.json`\n\n> [!NOTE]\n> **OS-Specific Path and Output Formatting:**\n> - Adapt path resolution to the host OS (`%USERPROFILE%` on Windows vs. `$HOME` on macOS/Linux).\n> - When presenting tables, progress, or summaries to the user, **always format paths using the host OS path separators** (e.g. `\\` on Windows such as `%USERPROFILE%\\.gemini\\config\\global_workflows\\<name>.md`, `/` on macOS/Linux).\n\n**Check each discovered workflow against existing skills:** For each workflow,\ncheck if `<target_skill_dir>/<name>/SKILL.md` already exists to determine\nwhether it has already been migrated.\n\n**Present the discovered workflows, their migration targets, and status:**\n\nScope     | Workflow Name | Source Path                                   | Target Skill Path                            | Status\n:-------- | :------------ | :-------------------------------------------- | :------------------------------------------- | :-----\nGlobal    | `<name>`      | `~/.gemini/config/global_workflows/<name>.md` | `~/.gemini/config/skills/<name>/SKILL.md`    | `Pending` / `Already Migrated`\nGlobal    | `<name>`      | `~/.gemini/config/workflows/<name>.md`        | `~/.gemini/config/skills/<name>/SKILL.md`    | `Pending` / `Already Migrated`\nWorkspace | `<name>`      | `<workspace>/.agents/workflows/<name>.md`     | `<workspace>/.agents/skills/<name>/SKILL.md` | `Pending` / `Already Migrated`\nWorkspace | `<name>`      | `<workspace>/_agents/workflows/<name>.md`     | `<workspace>/_agents/skills/<name>/SKILL.md` | `Pending` / `Already Migrated`\n\n-   If no workflow files are found (or all have already been cleaned up), inform\n    the user that their workspace and global configs are already clean.\n-   If all workflows are `Already Migrated`, inform the user that target\n    `SKILL.md` files already exist and proceed directly to archiving/cleaning up\n    the remaining legacy files without overwriting existing skills.\n\n--------------------------------------------------------------------------------\n\n### Step 2: Convert Each Workflow to a Skill (Idempotent Execution)\n\nFor each workflow file:\n\n1.  **Check existing skill (Overwrite Protection)**:\n\n    -   If `<target_dir>/<name>/SKILL.md` **already exists**, **do not overwrite\n        it** (preserves any manual edits or improvements made after prior\n        migrations). Skip to Step 2.4 (cleanup/archiving).\n    -   If `<target_dir>/<name>/SKILL.md` **does not exist**, proceed with\n        conversion.\n\n2.  **Read and format the source workflow**:\n\n    -   Read the source `.md` file content.\n    -   Inspect existing frontmatter (if any) and markdown body.\n    -   Extract the workflow's title, description, or purpose from the content.\n    -   Ensure standard YAML frontmatter with `name` and `description`:\n\n        ```markdown\n        ---\n        name: <name>\n        description: <concise one-sentence description of what the skill does and when to use it>\n        ---\n\n        # <Title>\n\n        <Workflow instructions and guidelines>\n        ```\n    -   Retain all prompt instructions, arguments, and guidelines from the\n        original workflow.\n\n3.  **Write the target skill file**:\n\n    -   Create the directory: `<target_dir>/<name>/` (e.g.\n        `<workspace>/.agents/skills/<name>/` or\n        `~/.gemini/config/skills/<name>/`)\n    -   Write the file: `<target_dir>/<name>/SKILL.md`\n\n4.  **Archive the legacy workflow safely**:\n\n    -   Rename the old `.md` workflow file to `<name>.md.bak` (e.g. using `mv\n        my_workflow.md my_workflow.md.bak` on Linux/macOS, or using `Move-Item` /\n        file tools on Windows). Do not permanently delete the file so that the\n        original content is safely preserved as a backup.\n    -   Remove migrated workflow entries from any `workflows.json` manifests.\n\n--------------------------------------------------------------------------------\n\n### Step 3: Verify and Confirm\n\n1.  Confirm all target `SKILL.md` files exist and legacy workflows have been\n    renamed to `.md.bak`.\n2.  Inform the user of the final summary:\n    -   Newly migrated skills (`SKILL.md`).\n    -   Previously migrated skills skipped (preserved existing `SKILL.md`\n        files).\n    -   Legacy workflow files safely archived as `.md.bak`.", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN"}, {"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/permissioned-github/SKILL.md", "name": "permissioned-github", "description": "Guidelines for interacting with GitHub and request permissions from the user when commands fail due to restrictions in the agent environment.", "content": "# GitHub Skill\n\nThis skill describes how to interact with GitHub and request the permissions to perform actions that are not authorized by default in the agent environment.\nThis skill is authoritative for the usage of the **gh** CLI and **git** command.\n\nBy default, the agent is restricted to performing only a subset of actions on GitHub.\n\n\n## How to Interact with GitHub\n\nTo perform actions on GitHub:\n\n* Use the **gh** CLI. Always set the `-R ORG/REPO` argument.\n* Do not use other commmands like curl. \n* Do not write scripts to interact with the GitHub API servers directly.\n\nTo perform branch operations (e.g., push):\n\n* Use the **git** command.\n* Git is supported over HTTPS. Do not use SSH.\n\n## Asking for Permissions\n\n## Permission Format\n\nThe permission format is as follows: \n\n```shell\n<command-binary>.<action>(<resource_json>)\n```\n\nresource_json has the following fields:\n\n- org: Mandatory GitHub organization. Use '*' to indicate all organizations.\n- repo: Mandatory GitHub repository. Use '*' to indicate all repositories.\n- pr: Optional pull request number. Use '*' to indicate all pull requests.\n  Supported actions:\n    - read: to view PR details, and to run `gh search prs`.\n    - create\n    - update: to comment, review, edit, close, reopen, etc.\n    - approve\n    - merge\n- issue: Optional issue number. Use '*' to indicate all issues.\n  Supported actions:\n    - read\n    - create\n    - update: to comment, review, edit, close, reopen, etc.\n- contents: Optional repository contents (code, commit history, branches, tags, files).\n  Use '*' (the only valid value; reads authorize the whole repository).\n  Supported actions:\n    - read: to clone, pull, fetch, checkout, and to run `gh search commits`.\n- branch: Optional branch name. Use '*' to indicate all branches.\n  Supported actions:\n    - create: to push a new branch.\n    - update: to push to an existing remote branch (including force-push).\n    - delete: to delete a remote branch.\n- path: Optional workflow file path. Use '*' to indicate all workflow paths.\n  Only paths are supported (e.g. '.github/workflows/ci.yml' or 'ci.yml'), not workflow display names or numeric IDs.\n  Supported actions:\n    - dispatch: to trigger a workflow run (`gh workflow run`). Also requires a `ref` field. No `git.read` grant is needed.\n    - read: to list, view, and watch workflow **runs** (`gh run list`, `gh run view`, `gh run watch`). This action is repository-wide ONLY: it must be granted with `path: '*'` and `ref: '*'` (any narrower scope is rejected), because run IDs are opaque and cannot be tied back to a specific workflow file or ref. `gh run rerun` is NOT supported. `read` is about workflow **runs** only: `gh workflow list` and `gh workflow view` (the repository's workflow definitions) are NOT supported (clone/fetch the workflow files via a `git.read`-gated path instead).\n- ref: Optional git ref for workflows (the workflow's `--ref`). Use '*' to indicate any ref. Matched by name; the value may be a branch or a tag. For the `read` action it must be '*'.\n\n**Other operations are not supported and the corresponding permission will not be granted. If you need support, stop immediately and tell the user you cannot proceed and why.**\n\n## Examples\n\n### Example 1: Creating an Issue\n\nCommand: `gh issue create --title \"Bug report\" --body \"Description\" -R myorg/myrepo`\nPermission: `gh.create({\"org\": \"myorg\", \"repo\": \"myrepo\", \"issue\": \"*\"})`\n\n*Note: keep the permission lean and don't populate empty fields*\n\n### Example 2: Commenting on a PR\n\nCommand: `gh pr comment 123 --body \"Looks good\" -R myorg/myrepo`\nPermission: `gh.update({\"org\": \"myorg\", \"repo\": \"myrepo\", \"pr\": \"123\"})`\n\n*Note: keep the permission lean and don't populate empty fields*\n\n### Example 3: Closing an Issue\n\nCommand: `gh issue close 123 --comment \"closing issue\" -R myorg/myrepo`\nPermission: `gh.update({\"org\": \"myorg\", \"repo\": \"myrepo\", \"issue\": \"123\"})`\n\n*Note: keep the permission lean and don't populate empty fields*\n\n### Example 4: Approving a PR\n\nCommand: `gh pr review 123 --approve --body \"Looks good\" -R myorg/myrepo`\nPermission: `gh.approve({\"org\": \"myorg\", \"repo\": \"myrepo\", \"pr\": \"123\"})`\n\n*Note: keep the permission lean and don't populate empty fields*\n\n### Example 5: Pushing to an Existing Branch\n\nCommand: `git push origin feature/my-feature` (branch already exists on the remote)\nPermission: `git.update({\"org\": \"myorg\", \"repo\": \"myrepo\", \"branch\": \"feature/my-feature\"})`\n\n*Note: use `update` for a force-push too; use `create` (below) when the branch does not yet exist on the remote.*\n\n### Example 6: Creating a New Branch\n\nCommand: `git push origin feature/my-feature` (first push of a branch that does not exist on the remote)\nPermission: `git.create({\"org\": \"myorg\", \"repo\": \"myrepo\", \"branch\": \"feature/my-feature\"})`\n\n### Example 7: Fetching a Repository\n\nCommand: `git fetch --all`\nPermission: `git.read({\"org\": \"myorg\", \"repo\": \"myrepo\", \"contents\": \"*\"})`\n\n*Note: `read` authorizes the whole repository and cannot be scoped to a branch; `contents` must be `*`.*\n\n### Example 8: Cloning a Repository\n\nCommand: `git clone https://github.com/myorg/myrepo.git`\nPermission: `git.read({\"org\": \"myorg\", \"repo\": \"myrepo\", \"contents\": \"*\"})`\n\n*Note: `read` authorizes the whole repository and cannot be scoped to a branch; `contents` must be `*`.*\n\n### Example 9: Deleting a Branch\n\nCommand: `git push origin --delete feature/my-feature`\nPermission: `git.delete({\"org\": \"myorg\", \"repo\": \"myrepo\", \"branch\": \"feature/my-feature\"})`\n\n*Note: keep the permission lean and don't populate empty fields*\n\n### Example 10: Searching Pull Requests\n\nCommand: `gh search prs -R myorg/myrepo --author alice`\nPermission: `gh.read({\"org\": \"myorg\", \"repo\": \"myrepo\", \"pr\": \"*\"})`\n\n*Note: for an organization-wide search, use `--owner myorg` in the command; the grant then uses `repo: \"*\"`.*\n\n### Example 11: Searching Commits\n\nCommand: `gh search commits -R myorg/myrepo --author alice`\nPermission: `git.read({\"org\": \"myorg\", \"repo\": \"myrepo\", \"contents\": \"*\"})`\n\n*Note: commit search reuses the **git** read permission, so request a `git.*` grant, not a `gh.*` grant.*\n\n### Example 12: Searching Code\n\nCommand: `gh search code -R myorg/myrepo \"func main\"`\nPermission: `git.read({\"org\": \"myorg\", \"repo\": \"myrepo\", \"contents\": \"*\"})`\n\n*Note: code search reads repository file contents, so it reuses the **git** read permission (same as clone/fetch and commit search), not a `gh.*` grant.*\n\n### Example 13: Searching Issues\n\nCommand: `gh search issues -R myorg/myrepo --author alice`\nPermission: `gh.read({\"org\": \"myorg\", \"repo\": \"myrepo\", \"issue\": \"*\"})`\n\n*Note: for an organization-wide search, use `--owner myorg` in the command; the grant then uses `repo: \"*\"`.*\n\n### Example 14: Running (Dispatching) a Workflow\n\nCommand: `gh workflow run ci.yml --ref main -R myorg/myrepo`\nPermission: `workflow.dispatch({\"org\": \"myorg\", \"repo\": \"myrepo\", \"path\": \"ci.yml\", \"ref\": \"main\"})`\n\n*Note: the workflow argument must be an existing workflow **file** at the target `ref` (not a display name or numeric ID), and an explicit `--ref` is required.*\n\n### Example 15: Listing, Viewing, or Watching Workflow Runs\n\nCommand: `gh run list -R myorg/myrepo` (also `gh run view <run-id> -R ...`, `gh run watch <run-id> -R ...`)\nPermission: `workflow.read({\"org\": \"myorg\", \"repo\": \"myrepo\", \"path\": \"*\", \"ref\": \"*\"})`\n\n*Note: `read` is repository-wide only -- `path` and `ref` must both be `'*'`. It covers `gh run list/view/watch` (workflow **runs**).*\n\n\n## How and When to Ask for Permissions\n\n**You should only ask for permissions if the command failed. Each time you ask for a permission, it will prompt the user. Be mindful to only ask when you know the command fails to provide a good user experience.**\n\nWhen you have determined that you need permission:\n\n1. Construct the permission string as shown for the action (see the examples above).\n2. Call the `ask_custom_permission` tool for the required permission.\n3. Retry the original action that was blocked.\n\n**Never try to pipe or redirect output of the gh command, it will not work in your environment**", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN"}, {"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/plugin/SKILL.md", "name": "plugin", "description": "How to manage and create plugins — namespaced bundles of skills, agents, rules, MCP servers and hooks that install, enable and disable as a single unit. Use this skill when the user wants to enable, disable, install or uninstall a plugin, when they want to create a new plugin, or when a new customization should be packaged into a plugin rather than left loose. Also triggered by the /plugin slash command. Don't use for the underlying customization system itself — discovery roots, loading priority, or authoring a standalone skill, agent, rule, hook or MCP server outside a plugin; see the customizations guide skill for those.", "content": "# Plugins\n\nA **plugin** is a namespaced bundle of customizations that ships, installs, and\nturns on as one unit. It can contain skills, agents, rules, MCP servers and\nhooks. When a plugin is on, everything inside it is active; disabling it takes\nthe whole bundle down at once.\n\nYour job is either to change a plugin's lifecycle state or to get new\nfunctionality into the right plugin. Step 0 and Step 1 are common to both; Step\n1 routes you to Step 2A or Step 2B.\n\nFor the underlying customization system — discovery roots, loading priority,\nwhat each customization type is for — see the customizations guide skill. This\nskill does not restate that material.\n\n## Step 0: Preflight and inventory\n\nEvery path needs to know what is already installed. Talk to the language server\nover its local Connect endpoint. The address and CSRF token are normally already\nin your shell environment; you do not need to hunt for a port file.\n\n```bash\n: \"${ANTIGRAVITY_LS_ADDRESS:=localhost:5387}\"\ncurl -sS \"http://${ANTIGRAVITY_LS_ADDRESS}/healthz\"\n```\n\nWrite the helper to a file once, then source it in every call below. Each\ncommand you run is a fresh shell, so a function defined in one call is gone by\nthe next; sourcing a file is what makes it reusable.\n\n```bash\ncat > /tmp/lsrpc.sh <<'EOF'\n: \"${ANTIGRAVITY_LS_ADDRESS:=localhost:5387}\"\nlsrpc() {  # usage: lsrpc <MethodName> <json-body>\n  curl -sS -X POST \\\n    \"http://${ANTIGRAVITY_LS_ADDRESS}/exa.language_server_pb.LanguageServerService/$1\" \\\n    -H \"Content-Type: application/json\" \\\n    -H \"x-codeium-csrf-token: ${ANTIGRAVITY_CSRF_TOKEN}\" \\\n    -d \"$2\"\n}\nEOF\n```\n\nNow list the installed plugins, passing active workspace URIs in\n`workspaceUris` so workspace-scoped plugins are discovered (or `'{}'` when no\nworkspace is active). Prefix every `lsrpc` snippet in this skill with\n`source /tmp/lsrpc.sh &&`:\n\n```bash\nsource /tmp/lsrpc.sh && lsrpc GetAllPlugins '{\"workspaceUris\":[\"file:///path/to/workspace\"]}' | jq '[.plugins[] | {\n  name,\n  dir: (.path | split(\"/\") | last),\n  disabled: (.disabled // false),\n  isGlobal,\n  skills: [.skills[]?.name],\n  agents: [.agents[]?.name],\n  rules: [.rules[]?.absolutePath],\n  hooks: ((.hooksJson // \"\") | length > 0),\n  mcp: [.mcpServers[]?.name]\n}]'\n```\n\n> **Never read `GetAllPlugins` unfiltered.** The response inlines the *full\n> text* of every bundled `SKILL.md`. A single plugin can exceed 16KB and a\n> populated config will flood your context. Always pipe it through `jq`.\n\n**`dir` is the identifier that matters.** It is the install directory name — the\nlast path segment — and it is what every mutation below is keyed on. It is\nfrequently **not** the same as `name` from `plugin.json`: a plugin installed\nfrom the Marketplace lands in a directory named after a signed 64-bit hash, so a\nplugin displayed as `data-tools` may live in a directory called\n`-1870732469773246571`. Using `name` where `dir` is expected fails silently or\nbuilds a garbage path.\n\n## Step 1: Decide the kind\n\n-   The user names an existing plugin and a lifecycle verb — \"turn off X\",\n    \"install Y\", \"get rid of Z\" -> **Step 2A**.\n-   The user wants new capability, or wants existing loose customizations tidied\n    up — \"I want a Strava thing\", \"package these skills together\" -> **Step\n    2B**.\n\n## Step 2A: Lifecycle operations\n\nResolve the target to its `dir` from the Step 0 inventory first. If the user's\nwords match several plugins, ask which one rather than guessing.\n\n**Enable or disable.** This is the same write the Plugins page performs, and it\ntakes effect live — no restart.\n\n```bash\n# Enable:\nsource /tmp/lsrpc.sh && lsrpc JetboxWriteState '{\"userConfig\":{\"plugins\":{\"<dir>\":{\"enabled\":true}}}}'\n\n# Disable:\nsource /tmp/lsrpc.sh && lsrpc JetboxWriteState '{\"userConfig\":{\"plugins\":{\"<dir>\":{\"enabled\":false}}}}'\n```\n\nThe write deep-merges, so send only the one plugin. Never hand-edit\n`~/.gemini/config/config.json` to do this: writes that bypass the language\nserver miss the live reload and are only picked up by a slow backstop poll.\n\n**Uninstall.**\n\n```bash\nsource /tmp/lsrpc.sh && lsrpc DeletePlugin '{\"pluginId\":\"<dir>\"}'\n```\n\n**Check both of these before you run it:**\n\n-   **Built-in plugins cannot be uninstalled.** A plugin whose path contains\n    `/builtin/plugins/` ships with the product. Refuse, and offer to disable it\n    instead.\n-   **Uninstall leaves the enablement entry behind.** Nothing clears\n    `plugins.<dir>` from `config.json`. If the plugin was disabled and is later\n    reinstalled into the same directory name, it comes back **disabled** for no\n    visible reason. Before deleting a disabled plugin, set it back to enabled so\n    the stale entry is harmless, and tell the user you did.\n\n**Install.** For a plugin published to the Agent Marketplace:\n\n```bash\nsource /tmp/lsrpc.sh && lsrpc InstallCustomization '{\"id\":\"<marketplace-id>\"}'\n```\n\nYou cannot derive this ID from the plugin's name. Take it from the Marketplace\ntab of the Plugins page, or ask the user for it. If all you have is a name, say\nso rather than guessing an ID.\n\nA `source not found` error means one of two things: the ID is wrong, or the\nMarketplace catalog isn't launched for this user. The catalog case has a tell —\nthe ID comes back empty, so the message reads `source for customization not\nfound` with nothing between the words. Re-check the ID first.\n\nOnly install plugins that have a Marketplace entry. If the plugin has none, or\nthe catalog isn't launched for this user, do not try to install it another way;\ntell the user it isn't available to install.\n\nA newly installed plugin **directory** is only discovered on startup. Tell the\nuser to restart before expecting its skills to appear.\n\nLifecycle operations end here. Skip Step 3, which covers authoring only, and go\nto Step 4.\n\n## Step 2B: Decide where the functionality belongs\n\nA plugin is a bundle, so the first question is never \"what do I build\" but\n\"where does it go\". Take the inventory from Step 0 and see whether the request\nfits an existing plugin. Plugins tend to cohere around one of three shapes:\n\n-   **A data provider or external service.** Everything that talks to one system\n    — Strava, GitHub, a particular API. Its MCP server, the skill that drives\n    it, and the rules about its quirks belong together.\n-   **An artifact or file type.** Spreadsheet handling, proto editing, log\n    analysis. Grouped by what the user is operating *on*.\n-   **A role or recurring job.** Data analysis, running a small business,\n    reviewing documents, writing code. Broader, and the right home when a\n    capability spans several providers in service of one repeated task.\n\n**Recommend and proceed.** State in one line which plugin you picked and why,\nthen keep going. Use **`ask_question`** only when two existing plugins are\ngenuinely close, or when nothing fits and the boundary for a new one is unclear.\nDo not stall on a decision the user can trivially reverse.\n\nIf nothing fits, create a new plugin at `~/.gemini/config/plugins/<name>/`.\nBefore settling on a name, check it against the Step 0 inventory: names share\none global namespace, and when two plugins claim the same name the first\ndiscovered wins and the other is dropped **silently**.\n\nIf the plugin is meant to be shared or published, create it in the source\nrepository it will be published from instead of the user's config directory.\n\n### Consolidating loose customizations\n\nWhen the user asks to tidy up standalone customizations, move the directories: a\nskill at `~/.gemini/config/skills/foo/` becomes\n`~/.gemini/config/plugins/<name>/skills/foo/`, and a rule becomes\n`rules/AGENTS.md` inside the plugin.\n\nMCP servers need a warning first. Moving an entry out of the user's\n`mcp_config.json` and into the plugin's own `mcp_config.json` ties its lifecycle\nto the plugin: it is assembled only while the plugin is enabled, so disabling\nthe plugin stops its tools being offered along with everything else in the\nbundle. Control moves with it too, since the server is no longer an entry in the\nuser's own config and is managed through the plugin rather than on its own. Tell\nthe user this before you move the entry.\n\n## Step 3: Author the bundle\n\nCreate only the subdirectories the plugin actually uses:\n\n```text\n~/.gemini/config/plugins/<name>/\n├── plugin.json       # required\n├── README.md         # user-facing docs; never read by the agent\n├── mcp_config.json   # optional, same format as the user's own\n├── hooks.json        # optional\n├── assets/logo.svg   # optional\n├── skills/<skill>/SKILL.md\n├── agents/<agent>.md\n└── rules/AGENTS.md\n```\n\nWrite the inner customizations yourself — the `SKILL.md`, the agent markdown,\nthe rules, the MCP config. Do not hand that back to the user as a follow-up.\nRules in a plugin's `rules/AGENTS.md` are plain markdown with no frontmatter and\nare always on while the plugin is enabled.\n\n`plugin.json` is parsed as JSONC, so comments and trailing commas are allowed:\n\n```json\n{\n  \"name\": \"strava\",\n  \"description\": \"Strava integration: pull activity data, summarize training load, and draft workout notes.\",\n  \"logo\": \"assets/logo.svg\",\n  \"suggestedPrompts\": [\n    \"Summarize this week's workout mileage and heart rate zones\",\n    \"Compare pacing and cadence across my last 4 long runs\",\n    \"Draft an annotated Strava description for my latest activity\"\n  ]\n}\n```\n\n| Field              | Type     | Notes                                        |\n| ------------------ | -------- | -------------------------------------------- |\n| `name`             | string   | The label users see, and the global unique   |\n:                    :          : key — two plugins sharing a `name` collide   :\n:                    :          : and one is dropped. **Not** the install      :\n:                    :          : identifier; that is the directory. Lowercase :\n:                    :          : kebab-case. Defaults to the directory name   :\n:                    :          : if omitted.                                  :\n| `description`      | string   | One or two sentences saying what the plugin  |\n:                    :          : does and who it is for. This is what         :\n:                    :          : Marketplace search matches.                  :\n| `logo`             | string   | Optional. A path relative to the plugin      |\n:                    :          : directory, such as `assets/logo.svg`, ending :\n:                    :          : in `.png`, `.svg`, `.jpg`, `.jpeg` or        :\n:                    :          : `.webp`. URLs and absolute paths are         :\n:                    :          : rejected silently — a bad value renders no   :\n:                    :          : logo rather than erroring.                   :\n| `suggestedPrompts` | string[] | Optional. Up to 3 starter prompts for card   |\n:                    :          : and detail views. Exactly 3 prompts are      :\n:                    :          : recommended for UI card layouts. Empty       :\n:                    :          : strings are skipped and additional prompts   :\n:                    :          : beyond 3 are ignored.                        :\n| `displayName`      | string   | Optional. Human-readable presentation title  |\n:                    :          : shown in UI headers, cards, and slash        :\n:                    :          : command menus.                               :\n| `version`          | string   | Optional. Semantic version string.           |\n| `disabled`         | boolean  | Optional. Ships the plugin turned off. A     |\n:                    :          : choice the user has already made wins over   :\n:                    :          : this field.                                  :\n\n> **Do not add any other top-level field.** `author` and `homepage` are silently\n> discarded by the loader — they neither take effect nor error out.\n\nOffer to generate a logo with the `generate_image` tool. Ask for a square asset\nof at least 128x128 with a transparent background, high contrast so it reads on\nboth themes, and roughly 10% empty margin baked in — the frame adds no padding\nof its own and center-crops anything non-square.\n\n## Step 4: Verify and hand back\n\nRe-run the Step 0 inventory and confirm the plugin appears with the components\nyou expect. Then tell the user:\n\n-   What changed, and which plugin now owns it.\n-   Whether a **restart** is required. Creating or installing a new plugin\n    directory needs one; enabling, disabling and uninstalling do not.\n-   Where to manage it, as a link: `[<name>](customization://<dir>)` opens the\n    plugin's own page, which lists what it provides and can turn it on and off.\n\n`<dir>` is the install directory from Step 0, never the manifest `name`. A\nplugin directory created in this session is not discovered until a restart, and\nuntil then its page reports nothing installed under that id, so give the link\nand the restart together.\n\nDo not emit `plugin://` or `plugins://` links; they are not handled and render\nas dead text.\n\n## Constraints & Tips\n\n-   **Key every mutation on the install directory name, never `plugin.json`'s\n    `name`.** This is the single most common way to break a plugin operation.\n-   **Prefer the language server RPCs over editing files.** `config.json` is\n    written atomically at mode 0600 and holds sibling state — `userSettings`,\n    permission grants. A careless rewrite clobbers them.\n-   **One coherent purpose per plugin.** Bundling unrelated capabilities forces\n    the user into an all-or-nothing toggle. If a request does not fit the\n    plugin's description, that is the signal to create a new one.\n-   **MCP server names are global too.** They collide across the user's config\n    and every installed plugin, so prefix a plugin's servers with the plugin\n    name rather than shipping a generic `search` or `db`.\n-   **Keep `description` honest and current.** It is what the user reads before\n    installing and what search matches. Update it when the bundle's contents\n    change.", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN"}, {"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/ui-plugin-navigation/SKILL.md", "name": "ui-plugin-navigation", "description": "Discover UI plugin panels relevant to the current task and surface a one-click pill in chat to open (toggle) them in the side pane. Use when a running UI plugin's panel would help with what the user is doing, or right after the user enables a new UI plugin pane and a shortcut to open it is handy.", "content": "# UI Plugin Navigation\n\n> [!NOTE]\n> **UI plugins and UI extensions are the same thing**: a sidecar-backed web\n> panel that renders in the auxiliary (side) pane. Treat the two terms as\n> interchangeable. Everything below applies whichever term the user or other\n> skills use.\n\nSome plugins expose a UI panel that renders in the auxiliary (side) pane. This\nskill tells you how to surface a clickable **pill** in chat that opens/toggles\nthat panel, using the `sidecar://` link scheme.\n\n## When to surface a pill\n\nOffer a pill in either situation:\n\n1.  **Contextual relevance.** Read the enabled UI plugins' `description` /\n    `display_name`. If a plugin's purpose matches what the user is doing right\n    now and seeing its UI would help, offer that plugin's pill.\n2.  **After a new UI plugin pane is enabled.** When the user has just created\n    and enabled a UI plugin pane, include a pill pointing to it so they can open\n    it immediately.\n\nSurface pills sparingly — only when the panel is genuinely useful. Don't repeat\na pill the user has already opened or dismissed.\n\n## Step 1: Find UI plugin panes and their views\n\nUI plugin panes are backed by sidecars, which live under these directories (each\nin its own `<sidecar-id>/` folder containing a `sidecar.json`):\n\n-   `~/.gemini/config/sidecars/<sidecar-id>/`\n-   `~/.gemini/<app-name>/builtin/sidecars/<sidecar-id>/`\n-   `~/.gemini/config/plugins/<plugin>/sidecars/<sidecar-id>/`\n-   `~/.gemini/<app-name>/builtin/plugins/<plugin>/sidecars/<sidecar-id>/`\n\nThe **sidecar-id** is the folder name — except for **plugin** sidecars (those\nunder a `plugins/<plugin>/sidecars/` directory), whose id is namespaced as\n`<plugin>/<sidecar-folder>`. A sidecar has a UI panel only if its `sidecar.json`\nhas `has_web_ui` set to true and a `ui_config.views` entry with `entrypoint:\nSIDECAR_UI_ENTRYPOINT_AUX_PANE`. From that entry take:\n\n-   **sidecar-id** — the folder name, or `<plugin>/<folder>` for plugin\n    sidecars.\n-   **view-path** — the `path` field (e.g. `/`, `host.html?view=auxpane`).\n-   Use `description` / `display_name` (and `views[].title`) to judge relevance\n    and to label the pill.\n\n## Step 2: Emit the pill link\n\nWrite a standard markdown link with the `sidecar://` scheme:\n\n```markdown\n[Label](sidecar://<sidecar-id>/<view-path>)\n```\n\n-   **Label** — should be equivalent to the view `title`, the sidecar\n    `display_name` or the `sidecar_id` with preference in that order. If the\n    sidecar is part of a plugin, you can also use the plugin name instead.\n-   Only emit pills for **AUX_PANE** views of plugins that are **enabled and\n    running**.\n\nExamples (substitute the actual id/path you discovered in Step 1):\n\n```markdown\n[<Sidecar Name>](sidecar://<sidecar-id>/)\n[<Sidecar Name>](sidecar://<sidecar-id>/host.html?view=auxpane)\n```\n\n## Constraints & Tips\n\n*   **The pill toggles the aux pane.** Clicking opens the plugin's panel. DO NOT\n    output a plugin link, if the plugin isn't enabled/running.\n*   **Deduce relevance from the description, not guesswork.** If no enabled UI\n    plugin's description matches the conversation, don't force a pill.\n*   **One pill per pane.** Don't emit multiple links to the same view.", "isBuiltin": true, "scope": {"globalScope": {}}, "baseDir": "file:///workspace/scratch/agyhome/.gemini/antigravity-app/builtin", "disableSlashCommand": true, "discoveredIn": "builtin", "discoveryCategory": "DISCOVERY_CATEGORY_BUILTIN"}]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetAllSkills");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetAllWorkflows` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -606,7 +841,17 @@ fn the_original_answers_language_server_service_get_all_skills() {
 fn the_original_answers_language_server_service_get_all_workflows() {
     let response = LanguageServerService::get_all_workflows(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetAllWorkflows");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetArtifactSnapshots` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -626,10 +871,17 @@ fn the_original_answers_language_server_service_get_artifact_snapshots() {
 fn the_original_answers_language_server_service_get_auth_status() {
     let response = LanguageServerService::get_auth_status(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"authResult": {}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetAuthStatus");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetAvailableCascadePlugins` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -652,7 +904,18 @@ fn the_original_answers_language_server_service_get_available_cascade_plugins() 
 fn the_original_answers_language_server_service_get_available_models() {
     let response = LanguageServerService::get_available_models(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetAvailableModels");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetBattleWorktreeDiff` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -676,7 +939,18 @@ fn the_original_answers_language_server_service_get_browser_open_conversation() 
     let response =
         LanguageServerService::get_browser_open_conversation(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetBrowserOpenConversation");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetBuildWithGooglePlugins` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -699,10 +973,17 @@ fn the_original_answers_language_server_service_get_build_with_google_plugins() 
 fn the_original_answers_language_server_service_get_capabilities() {
     let response = LanguageServerService::get_capabilities(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"supportsHookResultProtoBytes": true})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetCapabilities");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetCascadeModelConfigData` of `exa.language_server_pb.LanguageServerService` with these bytes (107 bytes, sha256 af4a6800c43a842aeda62e20d77b4698dfc9f19d55c4b1f43f5d84849f9ac5af):
@@ -713,10 +994,18 @@ fn the_original_answers_language_server_service_get_cascade_model_config_data() 
     let response =
         LanguageServerService::get_cascade_model_config_data(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"errorMessage": "failed to get load code assist response: error getting token source: You are not logged into Antigravity."})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetCascadeModelConfigData");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetCascadeModelConfigs` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -726,7 +1015,18 @@ fn the_original_answers_language_server_service_get_cascade_model_config_data() 
 fn the_original_answers_language_server_service_get_cascade_model_configs() {
     let response = LanguageServerService::get_cascade_model_configs(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetCascadeModelConfigs");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetCascadeNuxes` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -811,7 +1111,18 @@ fn the_original_answers_language_server_service_get_cascade_trajectory_steps() {
 fn the_original_answers_language_server_service_get_changelist_status() {
     let response = LanguageServerService::get_changelist_status(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetChangelistStatus");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetChangelog` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -876,10 +1187,18 @@ fn the_original_answers_language_server_service_get_commit_details() {
 fn the_original_answers_language_server_service_get_contrib_variants() {
     let response = LanguageServerService::get_contrib_variants(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"variants": ["control", "agent_task_tools", "minimalagent", "minisweagent", "minisweagent_eval", "model_router", "model_router_alt", "multimodal_view_file", "native_tools", "no_code_search", "prod_minimal", "prod_no_subagents", "pyreplagent", "rsi_lean_di_risky", "rsi_lean_di_safe", "rsi_lean_schedule_tool_risky", "rsi_lean_schedule_tool_safe"]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetContribVariants");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetConversationMetadata` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -902,10 +1221,18 @@ fn the_original_answers_language_server_service_get_conversation_metadata() {
 fn the_original_answers_language_server_service_get_customization_states() {
     let response = LanguageServerService::get_customization_states(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"states": [{"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "agy-customizations", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}, {"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "antigravity-guide", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/antigravity_guide/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}, {"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "automation", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/automation/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}, {"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "generative_ui", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/generative_ui/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}, {"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "migrate-workflows", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/migrate-workflows/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}, {"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "permissioned-github", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/permissioned-github/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}, {"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "plugin", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/plugin/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}, {"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "ui-plugin-navigation", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/ui-plugin-navigation/SKILL.md", "scope": "SCOPE_BUILTIN", "status": "STATUS_ENABLED"}]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetCustomizationStates");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetDebugDiagnostics` of `exa.language_server_pb.LanguageServerService` with these bytes (71960 bytes, sha256 b72b4266b45f37df77b723664c3bb8b3bed920e6d19531689240ad0bd07f9d10):
@@ -915,10 +1242,18 @@ fn the_original_answers_language_server_service_get_customization_states() {
 fn the_original_answers_language_server_service_get_debug_diagnostics() {
     let response = LanguageServerService::get_debug_diagnostics(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"languageServerDiagnostics": {"logs": ["I1217 22:29:50.279881       1 server.go:1624] Starting language server process with pid 190604\n", "I1217 22:29:50.297944       1 server.go:477] Setting GOMAXPROCS to 2\n", "I1217 22:29:50.306440       1 server.go:1675] Language server version: 2.11.0\n", "I1217 22:29:50.306701       1 server.go:628] Language server will attempt to listen on host localhost\n", "I1217 22:29:50.330365       1 server.go:643] Language server listening on fixed port at 45157 for HTTPS (gRPC)\n", "I1217 22:29:50.331321       1 server.go:651] Language server listening on fixed port at 36159 for HTTP\n", "I1217 22:29:50.398039       1 composite_token_storage.go:123] Using file-based token storage because no D-Bus session bus detected\n", "W1217 22:29:50.466574      15 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.470154      15 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.492388      15 errorreport.go:224] Failed to poll ListExperiments: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:50.493158      15 model_configs.go:284] Auth mode is unspecified, skipping fetchAvailableModels and returning empty response\n", "I1217 22:29:50.692300      54 store_client.go:697] summary store: starting background reconciliation (trigger=empty_on_open)\n", "I1217 22:29:50.695225      54 store_client.go:726] summary store: reconcile func returned 0 records, skipping\n", "W1217 22:29:50.732447      54 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.733176      54 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.734904      54 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.735358      54 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.741249       1 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.741742       1 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.743131       1 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.743445       1 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.747344       1 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.747736       1 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.748610       1 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.748985       1 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.750790       1 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.751218       1 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.752325       1 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.752690       1 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.816083       1 defaults.go:710] failed to get cs path: cs path /usr/bin/cs invalid\n", "I1217 22:29:50.817002       1 manager.go:108] Creating trajectory store manager with proto store and SQLite store\n", "W1217 22:29:50.833755       1 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.834245       1 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.835173       1 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.835545       1 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.842274      86 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.842797      86 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:50.843796      86 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:50.844165      86 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:50.882755     118 manager.go:88] Migration [MIGRATION_ID_SIDECAR_USER_CONFIG_BYPASS] is disabled, skipping entirely\n", "I1217 22:29:50.884725     118 manager.go:91] Migration [MIGRATION_ID_SANITY_CHECK_PROJECT_URIS] is enabled\n", "I1217 22:29:50.888106     118 manager.go:100] Migration [MIGRATION_ID_SANITY_CHECK_PROJECT_URIS] already has status MIGRATION_STATUS_COMPLETED, skipping\n", "I1217 22:29:50.888374     118 manager.go:91] Migration [MIGRATION_ID_PLUGIN_ENABLEMENT] is enabled\n", "I1217 22:29:50.891016     118 manager.go:100] Migration [MIGRATION_ID_PLUGIN_ENABLEMENT] already has status MIGRATION_STATUS_COMPLETED, skipping\n", "I1217 22:29:50.891146     118 manager.go:91] Migration [MIGRATION_ID_BUILTIN_SIDECARS_TO_PLUGINS] is enabled\n", "I1217 22:29:50.893665     118 manager.go:100] Migration [MIGRATION_ID_BUILTIN_SIDECARS_TO_PLUGINS] already has status MIGRATION_STATUS_COMPLETED, skipping\n", "I1217 22:29:50.893977     118 manager.go:88] Migration [MIGRATION_ID_LIN_BUILTIN_TO_MARKETPLACE] is disabled, skipping entirely\n", "I1217 22:29:50.894196     118 manager.go:88] Migration [MIGRATION_ID_ADOPT_BWG_INSTALLS] is disabled, skipping entirely\n", "I1217 22:29:50.894341     118 manager.go:88] Migration [MIGRATION_ID_PERMISSION_GRANTS_V2] is disabled, skipping entirely\n", "I1217 22:29:51.240606       1 server.go:1420] Serving UI bundle from filesystem: /workspace/scratch/agyhome/web\n", "I1217 22:29:51.243290       1 server.go:3178] Auth succeeded, refreshing features and managers\n", "W1217 22:29:51.244009       1 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.244325       1 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.246014       1 errorreport.go:224] Failed to poll ListExperiments: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:51.247138       1 server.go:3185] State refresh took 3ms\n", "I1217 22:29:51.247419       1 server.go:3196] [RemoteControl] Subscription callback triggered.\n", "I1217 22:29:51.250112       1 server.go:3199] [RemoteControl] RemoteControlEnabled value: false\n", "I1217 22:29:51.250495       1 server.go:3941] [RemoteControl] No signed-in account, staying disconnected\n", "I1217 22:29:51.250648       1 server.go:3637] [RemoteControl] Resolved proxyServerURL: \"\"\n", "I1217 22:29:51.251256       1 server.go:3224] Retroactive projects migration enabled: false\n", "W1217 22:29:51.252126       1 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.252497       1 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:51.253762       1 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.254236       1 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:51.257845       1 projects_migration.go:552] Projects migration already started or completed, skipping\n", "W1217 22:29:51.258616       1 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.258987       1 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:51.259994       1 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.260262       1 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:51.262585     132 manager.go:88] Migration [MIGRATION_ID_SIDECAR_USER_CONFIG_BYPASS] is disabled, skipping entirely\n", "I1217 22:29:51.262778     132 manager.go:91] Migration [MIGRATION_ID_SANITY_CHECK_PROJECT_URIS] is enabled\n", "I1217 22:29:51.265112     132 manager.go:100] Migration [MIGRATION_ID_SANITY_CHECK_PROJECT_URIS] already has status MIGRATION_STATUS_COMPLETED, skipping\n", "I1217 22:29:51.265217     132 manager.go:91] Migration [MIGRATION_ID_PLUGIN_ENABLEMENT] is enabled\n", "I1217 22:29:51.265489     131 reconcile_summaries.go:94] [Summaries] reconcile checked 0 conversations, restored 0, cached 0, skipped 0, dropped 0, cancelled false in 3ms (resident: 0 -> 0)\n", "W1217 22:29:51.266967     131 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.267240     131 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:51.268037     131 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.268234     131 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:51.271439     132 manager.go:100] Migration [MIGRATION_ID_PLUGIN_ENABLEMENT] already has status MIGRATION_STATUS_COMPLETED, skipping\n", "I1217 22:29:51.271633     132 manager.go:91] Migration [MIGRATION_ID_BUILTIN_SIDECARS_TO_PLUGINS] is enabled\n", "I1217 22:29:51.273238       1 profiler.go:231] Continuous pprof profiling is disabled.\n", "I1217 22:29:51.282619     132 manager.go:100] Migration [MIGRATION_ID_BUILTIN_SIDECARS_TO_PLUGINS] already has status MIGRATION_STATUS_COMPLETED, skipping\n", "I1217 22:29:51.282795     132 manager.go:88] Migration [MIGRATION_ID_LIN_BUILTIN_TO_MARKETPLACE] is disabled, skipping entirely\n", "I1217 22:29:51.282881     132 manager.go:88] Migration [MIGRATION_ID_ADOPT_BWG_INSTALLS] is disabled, skipping entirely\n", "I1217 22:29:51.282931     132 manager.go:88] Migration [MIGRATION_ID_PERMISSION_GRANTS_V2] is disabled, skipping entirely\n", "I1217 22:29:51.320790       1 server.go:2605] initialized server successfully in 1.031311398s\n", "W1217 22:29:51.332734     131 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.333101     131 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:51.334023     131 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.334358     131 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:51.336114     111 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.336614     111 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:51.338140     111 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.338496     111 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:51.501070     162 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CancelCascadeSteps (unknown): run state not found\n", "E1217 22:29:52.171865     237 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CompleteMcpOAuth (unknown): server  not found\n", "E1217 22:29:52.218206     258 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CompleteMcpOAuth (unknown): server  not found\n", "E1217 22:29:52.303263     264 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:52.305155     264 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:52.305494     264 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ConvertTrajectoryToMarkdown (unknown): trajectory not found\n", "E1217 22:29:52.350779     281 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:52.351687     281 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:52.352007     281 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ConvertTrajectoryToMarkdown (unknown): trajectory not found\n", "E1217 22:29:52.408511     292 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CreateCustomizationFile (unknown): uri: \"\": unknown uri scheme\n", "E1217 22:29:52.464166     294 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CreateCustomizationFile (unknown): uri: \"\": unknown uri scheme\n", "I1217 22:29:52.532226     298 rpcs_debug.go:213] debug bundle: skipping jetbox_summaries_proto.pb: open /workspace/scratch/agyhome/.gemini/antigravity-app/jetbox_summaries_proto.pb: no such file or directory\n", "I1217 22:29:52.596387     301 rpcs_debug.go:213] debug bundle: skipping jetbox_summaries_proto.pb: open /workspace/scratch/agyhome/.gemini/antigravity-app/jetbox_summaries_proto.pb: no such file or directory\n", "E1217 22:29:52.664212     333 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CreateDirectory (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "W1217 22:29:52.666386     334 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:52.666948     334 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:52.667837     334 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:52.668270     334 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:52.715134     355 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CreateDirectory (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:29:53.179375     432 errorreport.go:224] got CreateWorktreeRequest with deprecated repo_path field\n", "E1217 22:29:53.204331     432 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CreateWorktree (unknown): fatal: not a git repository (or any parent up to mount point /run/csi/mount-root/nas)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).: exit status 128\n", "E1217 22:29:53.254920     466 errorreport.go:224] got CreateWorktreeRequest with deprecated repo_path field\n", "W1217 22:29:53.261815     451 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.264746     451 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:53.265725     451 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.268669     451 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.276040     466 interceptor.go:70] /exa.language_server_pb.LanguageServerService/CreateWorktree (unknown): fatal: not a git repository (or any parent up to mount point /run/csi/mount-root/nas)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).: exit status 128\n", "E1217 22:29:53.546112     512 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DeleteFileOrDirectory (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:29:53.593945     516 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DeleteFileOrDirectory (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:29:53.666821     518 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DeleteMediaArtifact (unknown): uri is required\n", "E1217 22:29:53.716216     520 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DeleteMediaArtifact (unknown): uri is required\n", "W1217 22:29:53.718229     552 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.718693     552 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:53.719389     552 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.719752     552 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:53.776802     562 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.777214     562 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:53.777950     562 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.778132     562 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:53.780845     565 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.781075     565 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:53.781657     565 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:53.781918     565 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:54.317546     665 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DisconnectMcpOAuth (unknown): server  not found\n", "E1217 22:29:54.367012     682 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DisconnectMcpOAuth (unknown): server  not found\n", "E1217 22:29:54.530282     717 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DumpFlightRecorder (unknown): failed to dump flight recorder: flight recorder not initialized\n", "E1217 22:29:54.584347     723 interceptor.go:70] /exa.language_server_pb.LanguageServerService/DumpFlightRecorder (unknown): failed to dump flight recorder: flight recorder not initialized\n", "W1217 22:29:55.106158     770 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:55.106727     770 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:55.107349     770 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:55.107741     770 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:55.326903     803 latency_breakdown.go:170] END_BATTLE_MODE_LATENCY latency breakdown: map[end_type:BATTLE_END_TYPE_UNSPECIFIED merge_strategy:MERGE_STRATEGY_OVERWRITE status:ERROR total_latency_ms:1]\n", "W1217 22:29:55.329768     795 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:55.330274     795 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:55.331240     795 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:55.331600     795 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "I1217 22:29:55.459704     809 latency_breakdown.go:170] END_BATTLE_MODE_LATENCY latency breakdown: map[end_type:BATTLE_END_TYPE_UNSPECIFIED merge_strategy:MERGE_STRATEGY_OVERWRITE status:ERROR total_latency_ms:0]\n", "W1217 22:29:55.463866     811 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:55.464312     811 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:55.465379     811 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:55.465719     811 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:55.486859      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:53183->[::1]:53: read: connection refused\n", "E1217 22:29:55.486789      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:53183->[::1]:53: read: connection refused]\n", "E1217 22:29:55.883811     871 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GenerateCommitMessage (unknown): repository does not exist\n", "E1217 22:29:55.931851     891 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GenerateCommitMessage (unknown): repository does not exist\n", "E1217 22:29:56.416748     992 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetArtifactSnapshots (unknown): cascade_id cannot be empty\n", "E1217 22:29:56.626627    1012 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetArtifactSnapshots (unknown): cascade_id cannot be empty\n", "E1217 22:29:56.763583    1024 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetAvailableCascadePlugins (unknown): error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:56.815451    1028 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetAvailableCascadePlugins (unknown): error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:57.076577    1079 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.076982    1079 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:57.078189    1079 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.078509    1079 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:57.132197    1091 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.132812    1091 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:57.133803    1091 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.134080    1091 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.189799    1070 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeNuxes (unknown): error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.235624    1107 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeNuxes (unknown): error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.292624    1110 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadePluginById (unknown): error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.341264    1137 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadePluginById (unknown): error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.517953    1172 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.519038    1172 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.519357    1172 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeTrajectoryExecutorMetadatas (unknown): trajectory not found\n", "W1217 22:29:57.521896    1173 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.522233    1173 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:57.523155    1173 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.523696    1173 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:57.569677    1179 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.570449    1179 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.570664    1179 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeTrajectoryExecutorMetadatas (unknown): trajectory not found\n", "E1217 22:29:57.648296    1185 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.649158    1185 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.649511    1185 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeTrajectoryGeneratorMetadata (unknown): trajectory not found\n", "E1217 22:29:57.696988    1208 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.697854    1208 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.698198    1208 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeTrajectoryGeneratorMetadata (unknown): trajectory not found\n", "E1217 22:29:57.754161    1219 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.755059    1219 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.755426    1219 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps (unknown): trajectory not found\n", "E1217 22:29:57.862395    1229 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.863767    1229 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:57.864061    1229 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps (unknown): trajectory not found\n", "E1217 22:29:57.944159    1240 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetChangelog (unknown): failed to parse version : must have exactly major.minor.patch\n", "E1217 22:29:58.000853    1217 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetChangelog (unknown): failed to parse version : must have exactly major.minor.patch\n", "E1217 22:29:58.295425    1291 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:58.296740    1291 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:58.297072    1291 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCodeValidationStates (unknown): trajectory not found\n", "W1217 22:29:58.298733    1293 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:58.299081    1293 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:58.299729    1293 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:58.300359    1293 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:58.346438    1315 errorreport.go:224] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:58.347557    1315 cascade_manager.go:1977] Failed to ensure trajectory  loaded in GetTrajectory: failed to load trajectory  on-demand: cascade ID is empty\n", "E1217 22:29:58.347830    1315 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetCodeValidationStates (unknown): trajectory not found\n", "W1217 22:29:58.404100    1320 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:58.404448    1320 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:58.405287    1320 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:58.405560    1320 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.186693    1456 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetMcpPrompt (unknown): failed to get mcp instance: server name  not found: server name  not found\n", "E1217 22:29:59.242605    1490 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetMcpPrompt (unknown): failed to get mcp instance: server name  not found: server name  not found\n", "W1217 22:29:59.501661    1505 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.502134    1505 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.503516    1505 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetModelResponse (unknown): failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:59.504085    1532 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.504485    1532 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:59.505348    1532 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.505655    1532 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:59.563464    1543 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.563849    1543 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.565020    1543 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetModelResponse (unknown): failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.618409    1552 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetPatchAndCodeChange (unknown): GetPatchAndCodeChange requires eval mode\n", "E1217 22:29:59.662931    1566 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetPatchAndCodeChange (unknown): GetPatchAndCodeChange requires eval mode\n", "W1217 22:29:59.859987    1610 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.860638    1610 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:29:59.861252    1610 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:29:59.861497    1610 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:00.493355      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:56982->[::1]:53: read: connection refused\n", "E1217 22:30:00.493221      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:56982->[::1]:53: read: connection refused]\n", "E1217 22:30:05.527509      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:54762->[::1]:53: read: connection refused\n", "E1217 22:30:05.527857      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:54762->[::1]:53: read: connection refused]\n", "E1217 22:30:10.532954      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:39787->[::1]:53: read: connection refused]\n", "E1217 22:30:10.533072      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:39787->[::1]:53: read: connection refused\n", "E1217 22:30:15.537934      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:51554->[::1]:53: read: connection refused\n", "E1217 22:30:15.537864      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:51554->[::1]:53: read: connection refused]\n", "E1217 22:30:20.427157    1746 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetSlashCommands (unknown): failed to resolve cascade config: plan model not specified; you must specify a valid model\n", "E1217 22:30:20.474796    1747 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetSlashCommands (unknown): failed to resolve cascade config: plan model not specified; you must specify a valid model\n", "E1217 22:30:20.543513      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:44176->[::1]:53: read: connection refused\n", "E1217 22:30:20.543444      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:44176->[::1]:53: read: connection refused]\n", "W1217 22:30:21.043213    1817 rpcs_cascade.go:1767] failed to resolve cascade config: plan model not specified; you must specify a valid model\n", "W1217 22:30:21.203868    1903 rpcs_cascade.go:1767] failed to resolve cascade config: plan model not specified; you must specify a valid model\n", "W1217 22:30:21.669977    2026 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:21.670394    2026 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:21.671463    2026 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:21.671916    2026 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:21.721212    2038 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:21.721592    2038 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:21.722724    2038 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:21.723021    2038 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:21.898022    2070 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:21.898542    2070 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:21.899800    2070 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:21.900102    2070 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:22.096863    2105 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.097260    2105 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:22.097989    2105 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.098234    2105 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.210514    2143 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetWebDocsOptions (unknown): error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.263371    2111 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetWebDocsOptions (unknown): error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:22.265328    2154 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.265735    2154 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:22.266402    2154 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.266719    2154 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:22.689437    2244 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.689941    2244 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:22.690682    2244 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:22.690985    2244 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:23.338681    2351 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:23.339090    2351 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:23.339802    2351 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:23.340117    2351 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:23.450192    2382 interceptor.go:70] /exa.language_server_pb.LanguageServerService/HandleStreamingCommand (unknown): unexpected request source\n", "I1217 22:30:23.505558    2399 rpcs_import_external_projects.go:46] ImportProjectFromUrl called with blob_id: \n", "I1217 22:30:23.579404    2424 rpcs_import_external_projects.go:46] ImportProjectFromUrl called with blob_id: \n", "W1217 22:30:23.581685    2426 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:23.582127    2426 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:23.583020    2426 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:23.583404    2426 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:25.549723      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:47594->[::1]:53: read: connection refused]\n", "E1217 22:30:25.549863      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:47594->[::1]:53: read: connection refused\n", "E1217 22:30:30.554697      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:50955->[::1]:53: read: connection refused\n", "E1217 22:30:30.554936      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:50955->[::1]:53: read: connection refused]\n", "E1217 22:30:35.559973      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:56403->[::1]:53: read: connection refused]\n", "E1217 22:30:35.560055      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:56403->[::1]:53: read: connection refused\n", "E1217 22:30:40.564744      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:59377->[::1]:53: read: connection refused]\n", "E1217 22:30:40.564827      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:59377->[::1]:53: read: connection refused\n", "E1217 22:30:44.187410    2574 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ListCustomizationPathsByFile (unknown): unsupported customization type: REFRESH_CUSTOMIZATION_TYPE_UNSPECIFIED\n", "E1217 22:30:44.232944    2599 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ListCustomizationPathsByFile (unknown): unsupported customization type: REFRESH_CUSTOMIZATION_TYPE_UNSPECIFIED\n", "W1217 22:30:45.092678    2760 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.093034    2760 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:45.093782    2760 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.094042    2760 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.375331    2796 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ReadDir (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:30:45.451352    2816 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ReadDir (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:30:45.521314    2824 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ReadFile (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:30:45.574106      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:47781->[::1]:53: read: connection refused]\n", "E1217 22:30:45.574492      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:47781->[::1]:53: read: connection refused\n", "E1217 22:30:45.643377    2853 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ReadFile (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:30:45.731032    2842 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ReconnectExtensionServer (unknown): extension server client not configured\n", "E1217 22:30:45.781413    2866 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ReconnectExtensionServer (unknown): extension server client not configured\n", "W1217 22:30:45.859590    2887 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.860052    2887 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:45.861299    2887 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.861752    2887 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:45.929141    2876 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.929541    2876 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:45.930831    2876 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.931078    2876 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:45.933654    2877 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.934018    2877 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:45.934990    2877 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:45.935236    2877 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.365150    2900 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.365803    2900 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.367403    2900 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.367880    2900 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.435944    2904 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.437146    2904 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.441981    2904 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.444548    2904 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.536277    2937 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.537135    2937 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.538877    2937 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.539357    2937 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.672344    2946 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.672773    2946 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:46.673911    2946 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:46.674197    2946 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.674932    3019 interceptor.go:70] /exa.language_server_pb.LanguageServerService/RegisterInteraction (unknown): error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:47.677060    3026 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.677358    3026 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:47.678004    3026 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.678469    3026 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.727639    3043 interceptor.go:70] /exa.language_server_pb.LanguageServerService/RegisterInteraction (unknown): error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:47.965695    3066 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.966237    3066 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:47.967112    3066 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.967479    3066 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:47.970041    3069 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.970289    3069 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:47.971412    3069 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:47.971712    3069 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:48.677306    3136 interceptor.go:70] /exa.language_server_pb.LanguageServerService/RevertToCascadeStep (unknown): run state not found\n", "E1217 22:30:48.734202    3173 interceptor.go:70] /exa.language_server_pb.LanguageServerService/RevertToCascadeStep (unknown): run state not found\n", "E1217 22:30:48.814218    3184 interceptor.go:70] /exa.language_server_pb.LanguageServerService/RunCommand (unknown): command cannot be empty\n", "E1217 22:30:48.860036    3191 interceptor.go:70] /exa.language_server_pb.LanguageServerService/RunCommand (unknown): command cannot be empty\n", "E1217 22:30:48.916199    3199 interceptor.go:70] /exa.language_server_pb.LanguageServerService/SaveMediaAsArtifact (unknown): media is required\n", "E1217 22:30:48.966903    3209 interceptor.go:70] /exa.language_server_pb.LanguageServerService/SaveMediaAsArtifact (unknown): media is required\n", "W1217 22:30:49.606112    3306 rpcs_auth.go:208] SelfAssignLicense failed for project  (): projectID is required for SelfAssignLicense\n", "W1217 22:30:49.660392    3322 rpcs_auth.go:208] SelfAssignLicense failed for project  (): projectID is required for SelfAssignLicense\n", "W1217 22:30:49.721849    3333 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:49.722185    3333 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:49.722933    3333 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:49.723153    3333 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:49.845765    3364 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:49.846245    3364 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:49.847548    3364 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:49.847835    3364 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:50.026885    3395 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:50.028062    3395 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:50.029364    3395 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:50.029939    3395 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:50.207281    3427 errorreport.go:224] failed to download university version: Get \"https://exafunction.github.io/public/university_videos/sandbox_content/version.txt\": dial tcp: lookup exafunction.github.io on [::1]:53: read udp [::1]:49775->[::1]:53: read: connection refused\n", "E1217 22:30:50.208295    3427 interceptor.go:70] /exa.language_server_pb.LanguageServerService/SetupUniversitySandbox (unknown): Get \"https://exafunction.github.io/public/university_videos/sandbox_content/version.txt\": dial tcp: lookup exafunction.github.io on [::1]:53: read udp [::1]:49775->[::1]:53: read: connection refused\n", "E1217 22:30:50.264738    3446 errorreport.go:224] failed to download university version: Get \"https://exafunction.github.io/public/university_videos/sandbox_content/version.txt\": dial tcp: lookup exafunction.github.io on [::1]:53: read udp [::1]:55489->[::1]:53: read: connection refused\n", "E1217 22:30:50.266043    3446 interceptor.go:70] /exa.language_server_pb.LanguageServerService/SetupUniversitySandbox (unknown): Get \"https://exafunction.github.io/public/university_videos/sandbox_content/version.txt\": dial tcp: lookup exafunction.github.io on [::1]:53: read udp [::1]:55489->[::1]:53: read: connection refused\n", "E1217 22:30:50.438132    3468 interceptor.go:70] /exa.language_server_pb.LanguageServerService/SmartFocusConversation (unknown): extension server client not available\n", "W1217 22:30:50.444268      15 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:50.444674      15 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:50.445911      15 errorreport.go:224] Failed to poll ListExperiments: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:50.487537    3473 interceptor.go:70] /exa.language_server_pb.LanguageServerService/SmartFocusConversation (unknown): extension server client not available\n", "E1217 22:30:50.580004      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:42491->[::1]:53: read: connection refused]\n", "E1217 22:30:50.580323      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:42491->[::1]:53: read: connection refused\n", "E1217 22:30:50.782070    3553 errorreport.go:224] failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:30:50.783143    3553 interceptor.go:70] /exa.language_server_pb.LanguageServerService/StatUri (unknown): uri: \"\": unknown uri scheme\n", "E1217 22:30:50.833743    3575 errorreport.go:224] failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:30:50.835041    3575 interceptor.go:70] /exa.language_server_pb.LanguageServerService/StatUri (unknown): uri: \"\": unknown uri scheme\n", "E1217 22:30:51.081553    3610 interceptor.go:70] /exa.language_server_pb.LanguageServerService/StreamAudioTranscription (unknown): no available audio transcription models\n", "E1217 22:30:51.326101    3646 interceptor.go:70] /exa.language_server_pb.LanguageServerService/StreamTerminalShellCommand (unknown): first response is not a header\n", "W1217 22:30:51.328159    3648 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:51.328571    3648 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:51.329405    3648 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:51.329669    3648 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:51.331802    3666 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:51.332465    3666 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:51.333796    3666 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:51.334602    3666 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:51.336331    3654 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:51.336725    3654 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:30:51.337644    3654 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:51.337949    3654 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:30:55.589947      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:45938->[::1]:53: read: connection refused\n", "E1217 22:30:55.590129      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:45938->[::1]:53: read: connection refused]\n", "E1217 22:31:00.596342      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:50920->[::1]:53: read: connection refused]\n", "E1217 22:31:00.596463      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:50920->[::1]:53: read: connection refused\n", "E1217 22:31:05.602432      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:57741->[::1]:53: read: connection refused\n", "E1217 22:31:05.602366      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:57741->[::1]:53: read: connection refused]\n", "E1217 22:31:10.608629      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:32829->[::1]:53: read: connection refused\n", "E1217 22:31:10.608558      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:32829->[::1]:53: read: connection refused]\n", "E1217 22:31:15.614858      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:40917->[::1]:53: read: connection refused\n", "E1217 22:31:15.615096      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:40917->[::1]:53: read: connection refused]\n", "E1217 22:31:20.620691      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:40628->[::1]:53: read: connection refused\n", "E1217 22:31:20.620624      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:40628->[::1]:53: read: connection refused]\n", "E1217 22:31:25.631284      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:54750->[::1]:53: read: connection refused\n", "E1217 22:31:25.631211      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:54750->[::1]:53: read: connection refused]\n", "E1217 22:31:30.638492      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:48536->[::1]:53: read: connection refused\n", "E1217 22:31:30.638430      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:48536->[::1]:53: read: connection refused]\n", "E1217 22:31:31.603841    3799 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ToggleMcpServer (unknown): server \"\" not found in config\n", "E1217 22:31:31.685841    3790 interceptor.go:70] /exa.language_server_pb.LanguageServerService/ToggleMcpServer (unknown): server \"\" not found in config\n", "E1217 22:31:32.284113    3850 interceptor.go:70] /exa.language_server_pb.LanguageServerService/UpdatePRForWorktree (unknown): failed to update pull request: failed to get current branch: exit status 128\n", "E1217 22:31:32.380966    3859 interceptor.go:70] /exa.language_server_pb.LanguageServerService/UpdatePRForWorktree (unknown): failed to update pull request: failed to get current branch: exit status 128\n", "E1217 22:31:33.273541    3958 interceptor.go:70] /exa.language_server_pb.LanguageServerService/WriteFile (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:31:33.362066    3945 interceptor.go:70] /exa.language_server_pb.LanguageServerService/WriteFile (unknown): failed to parse uri: uri: \"\": unknown uri scheme\n", "E1217 22:31:35.646329      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:39964->[::1]:53: read: connection refused\n", "E1217 22:31:35.650861      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:39074->[::1]:53: read: connection refused]\n", "E1217 22:31:40.656687      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:42083->[::1]:53: read: connection refused\n", "E1217 22:31:40.661190      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:36635->[::1]:53: read: connection refused]\n", "E1217 22:31:45.667726      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:33946->[::1]:53: read: connection refused]\n", "E1217 22:31:45.667803      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:33946->[::1]:53: read: connection refused\n", "W1217 22:31:48.715894    5187 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:48.716266    5187 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:31:48.717355    5187 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:48.717624    5187 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "W1217 22:31:48.834797    5164 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:48.835312    5164 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "W1217 22:31:48.837062    5164 cache.go:135] Cache(userInfo): Singleflight refresh failed: failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:48.837454    5164 errorreport.go:224] failed to get load code assist response: error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:50.023982    5351 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetBuildWithGooglePlugins (unknown): error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:50.117729    5361 interceptor.go:70] /exa.language_server_pb.LanguageServerService/GetBuildWithGooglePlugins (unknown): error getting token source: You are not logged into Antigravity.\n", "W1217 22:31:50.458419      15 cache.go:135] Cache(loadCodeAssistResponse): Singleflight refresh failed: error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:50.458949      15 errorreport.go:224] error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:50.460503      15 errorreport.go:224] Failed to poll ListExperiments: error getting token source: You are not logged into Antigravity.\n", "E1217 22:31:50.683274      11 client.go:70] Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:53848->[::1]:53: read: connection refused\n", "E1217 22:31:50.689554      14 g3syslog.go:23] [Post \"https://play.googleapis.com/log\": dial tcp: lookup play.googleapis.com on [::1]:53: read udp [::1]:33326->[::1]:53: read: connection refused]\n"]}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetDebugDiagnostics");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetDefaultProjectDir` of `exa.language_server_pb.LanguageServerService` with these bytes (35 bytes, sha256 cf50ccabd716457e731442a5b76c52e371e0ca31be9bb59b4d8ea5d422cc70e4):
@@ -928,10 +1263,18 @@ fn the_original_answers_language_server_service_get_debug_diagnostics() {
 fn the_original_answers_language_server_service_get_default_project_dir() {
     let response = LanguageServerService::get_default_project_dir(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"defaultProjectDirUri": "file:///workspace/scratch/agyhome"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetDefaultProjectDir");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetGrantedScopes` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -954,7 +1297,17 @@ fn the_original_answers_language_server_service_get_granted_scopes() {
 fn the_original_answers_language_server_service_get_hover() {
     let response = LanguageServerService::get_hover(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetHover");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetInputCompletion` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -964,7 +1317,18 @@ fn the_original_answers_language_server_service_get_hover() {
 fn the_original_answers_language_server_service_get_input_completion() {
     let response = LanguageServerService::get_input_completion(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetInputCompletion");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetJJWorktrees` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -999,10 +1363,17 @@ fn the_original_answers_language_server_service_get_load_code_assist() {
 fn the_original_answers_language_server_service_get_local_user_info() {
     let response = LanguageServerService::get_local_user_info(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"username": "root", "homeDirUri": "file:///workspace/scratch/agyhome"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetLocalUserInfo");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetMarketplaceBundles` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1012,7 +1383,18 @@ fn the_original_answers_language_server_service_get_local_user_info() {
 fn the_original_answers_language_server_service_get_marketplace_bundles() {
     let response = LanguageServerService::get_marketplace_bundles(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetMarketplaceBundles");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetMarketplaceCustomization` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1033,7 +1415,19 @@ fn the_original_answers_language_server_service_get_matching_context_scope_items
     let response =
         LanguageServerService::get_matching_context_scope_items(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected(
+        "exa.language_server_pb.LanguageServerService/GetMatchingContextScopeItems",
+    );
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetMcpPrompt` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1055,7 +1449,18 @@ fn the_original_answers_language_server_service_get_mcp_prompt() {
 fn the_original_answers_language_server_service_get_mcp_server_states() {
     let response = LanguageServerService::get_mcp_server_states(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetMcpServerStates");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetMcpServerTemplates` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1065,7 +1470,18 @@ fn the_original_answers_language_server_service_get_mcp_server_states() {
 fn the_original_answers_language_server_service_get_mcp_server_templates() {
     let response = LanguageServerService::get_mcp_server_templates(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetMcpServerTemplates");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetMendelFlags` of `exa.language_server_pb.LanguageServerService` with these bytes (4 bytes, sha256 8542b544d2ea143d35fc2574559e4468377b6041ef738d14eedbc94a23590feb):
@@ -1075,10 +1491,17 @@ fn the_original_answers_language_server_service_get_mcp_server_templates() {
 fn the_original_answers_language_server_service_get_mendel_flags() {
     let response = LanguageServerService::get_mendel_flags(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"experimentConfig": {}, "webrtcMeshReady": false})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetMendelFlags");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetModelResponse` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1098,7 +1521,17 @@ fn the_original_answers_language_server_service_get_model_response() {
 fn the_original_answers_language_server_service_get_model_statuses() {
     let response = LanguageServerService::get_model_statuses(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetModelStatuses");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetPatchAndCodeChange` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1118,7 +1551,17 @@ fn the_original_answers_language_server_service_get_patch_and_code_change() {
 fn the_original_answers_language_server_service_get_plugin() {
     let response = LanguageServerService::get_plugin(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetPlugin");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetProfileData` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1140,10 +1583,18 @@ fn the_original_answers_language_server_service_get_profile_data() {
 fn the_original_answers_language_server_service_get_remote_control_info() {
     let response = LanguageServerService::get_remote_control_info(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"instanceId": "b2d85d38-a281-4401-b2e4-18fd5c4580ab-v1", "companionOrigin": "https://antigravity.google.com"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetRemoteControlInfo");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetRepoInfos` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1153,7 +1604,17 @@ fn the_original_answers_language_server_service_get_remote_control_info() {
 fn the_original_answers_language_server_service_get_repo_infos() {
     let response = LanguageServerService::get_repo_infos(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetRepoInfos");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetRevertPreview` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1183,10 +1644,18 @@ fn the_original_answers_language_server_service_get_revision_artifact() {
 fn the_original_answers_language_server_service_get_server_configuration() {
     let response = LanguageServerService::get_server_configuration(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"config": {"sidecars": {"enabled": true}, "standalone": true, "appDataDir": "antigravity-app", "antigravityHub": true, "maxNumTrackedWorkspaces": 10, "subclientType": "hub", "configDir": "config"}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetServerConfiguration");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetSidecarEvents` of `exa.language_server_pb.LanguageServerService` with these bytes (54 bytes, sha256 a2a77abee99ad9461e139b0b67c6eaafee52348bc5e28378757e38d5caf5b793):
@@ -1196,10 +1665,17 @@ fn the_original_answers_language_server_service_get_server_configuration() {
 fn the_original_answers_language_server_service_get_sidecar_events() {
     let response = LanguageServerService::get_sidecar_events(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"events": [{"timestampMs": "1797545852305"}, {"timestampMs": "1797545852394"}, {"timestampMs": "1797545852402"}, {"timestampMs": "1797545852467"}, {"timestampMs": "1797546050975"}, {"timestampMs": "1797546051035"}]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetSidecarEvents");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetSidecarLogs` of `exa.language_server_pb.LanguageServerService` with these bytes (5 bytes, sha256 8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4):
@@ -1209,7 +1685,17 @@ fn the_original_answers_language_server_service_get_sidecar_events() {
 fn the_original_answers_language_server_service_get_sidecar_logs() {
     let response = LanguageServerService::get_sidecar_logs(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetSidecarLogs");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetSidecars` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1219,7 +1705,17 @@ fn the_original_answers_language_server_service_get_sidecar_logs() {
 fn the_original_answers_language_server_service_get_sidecars() {
     let response = LanguageServerService::get_sidecars(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetSidecars");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetSlashCommands` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1239,10 +1735,17 @@ fn the_original_answers_language_server_service_get_slash_commands() {
 fn the_original_answers_language_server_service_get_standalone_dir() {
     let response = LanguageServerService::get_standalone_dir(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"standaloneDir": "/workspace/scratch/agyhome/.gemini/antigravity-app/scratch"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetStandaloneDir");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetStaticExperimentStatus` of `exa.language_server_pb.LanguageServerService` with these bytes (824 bytes, sha256 f6c852ce690579ec34a2283cb56afeb19734ef769dc100d44d5c8417435e678b):
@@ -1253,10 +1756,18 @@ fn the_original_answers_language_server_service_get_static_experiment_status() {
     let response =
         LanguageServerService::get_static_experiment_status(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"status": [{"experimentKey": "DISABLE_IDE_COMPLETIONS_DEBOUNCE"}, {"experimentKey": "CASCADE_NEW_MODELS_NUX"}, {"experimentKey": "ANNOYANCE_MANAGER_INLINE_PREVENTION_MAX_AUTO_REJECTIONS"}, {"experimentKey": "IMPLICIT_USES_CLIPBOARD"}, {"experimentKey": "FAST_SPEED_KILL_SWITCH"}, {"experimentKey": "SUPERCOMPLETE_FILTER_SCORE_THRESHOLD"}, {"experimentKey": "SUPERCOMPLETE_ALWAYS_USE_CACHE_ON_EQUAL_STATE"}, {"experimentKey": "TAB_JUMP_FILTER_REVERT"}, {"experimentKey": "CASCADE_WEB_SEARCH_NUX"}, {"experimentKey": "ENABLE_SUGGESTED_RESPONSES"}, {"experimentKey": "STREAM_USER_SHELL_COMMANDS"}, {"experimentKey": "WAVE_8_KNOWLEDGE_ENABLED"}, {"experimentKey": "SUPERCOMPLETE_INLINE_RICH_GHOST_TEXT_INSERTIONS"}, {"experimentKey": "TAB_JUMP_ON_ACCEPT_ONLY"}, {"experimentKey": "SNAPSHOT_TO_STEP_OPTIONS_OVERRIDE"}, {"experimentKey": "INCLUDE_PROMPT_COMPONENTS"}, {"experimentKey": "CASCADE_BASE_MODEL_ID"}, {"experimentKey": "CASCADE_MODEL_HEADER_WARNING"}, {"experimentKey": "PERSIST_CODE_TRACKER"}, {"experimentKey": "SUPERCOMPLETE_DISABLE_TYPING_CACHE"}, {"experimentKey": "ENABLE_AUTOCOMPLETE_DURING_INTELLISENSE"}, {"experimentKey": "CASCADE_USE_EXPERIMENT_CHECKPOINTER"}, {"experimentKey": "ENABLE_COMMIT_MESSAGE_GENERATION"}, {"experimentKey": "AUTOCOMPLETE_HIDDEN_ERROR_REGEX"}, {"experimentKey": "CASCADE_NEW_WAVE_2_MODELS_NUX"}, {"experimentKey": "MODEL_CHAT_11121_VARIANTS"}, {"experimentKey": "R2_LANGUAGE_SERVER_DOWNLOAD"}, {"experimentKey": "SUPERCOMPLETE_MAX_TRAJECTORY_STEPS"}, {"experimentKey": "TAB_JUMP_PRUNE_MAX_INSERT_DELETE_LINE_DELTA"}, {"experimentKey": "CASCADE_PLAN_BASED_CONFIG_OVERRIDE"}, {"experimentKey": "CASCADE_ONBOARDING"}, {}, {"experimentKey": "SUPERCOMPLETE_MODEL_CONFIG"}, {"experimentKey": "TAB_JUMP_PRUNE_RESPONSE"}, {"experimentKey": "TAB_JUMP_STOP_TOKEN_MIDSTREAM"}, {"experimentKey": "AUTOCOMPLETE_FAST_DEBOUNCE_MS"}, {"experimentKey": "COMBINED_MODEL_USE_FULL_INSTRUCTION_FOR_RETRIEVAL"}, {"experimentKey": "CASCADE_TOOL_CALL_PRICING_NUX"}, {"experimentKey": "LOG_CASCADE_CHAT_PANEL_ERROR"}, {"experimentKey": "SUPERCOMPLETE_TEMPERATURE"}, {"experimentKey": "CONTEXT_FORCE_LOCAL_CONTEXT"}, {"experimentKey": "CASCADE_MEMORY_CONFIG_OVERRIDE"}, {"experimentKey": "CASCADE_VIEW_FILE_TOOL_CONFIG_OVERRIDE"}, {"experimentKey": "CASCADE_ENABLE_MCP_TOOLS"}, {"experimentKey": "XML_TOOL_PARSING_MODELS"}, {"experimentKey": "CASCADE_RECIPES_AT_MENTION_VISIBILITY"}, {"experimentKey": "BLOCK_TAB_ON_SHOWN_AUTOCOMPLETE"}, {"experimentKey": "RECORD_FILES"}, {"experimentKey": "USE_MULTILINE_MODEL"}, {"experimentKey": "MODEL_CHAT_19821_VARIANTS"}, {"experimentKey": "SUPERCOMPLETE_MAX_CONCURRENT_REQUESTS"}, {"experimentKey": "COMPLETION_SPEED_SUPERCOMPLETE_CACHE"}, {"experimentKey": "TAB_JUMP_FILTER_INSERTION_CAP"}, {"experimentKey": "DISABLE_SUPERCOMPLETE_PCW"}, {"experimentKey": "CASCADE_ONBOARDING_REVERT"}, {"experimentKey": "USE_ATTRIBUTION_FOR_INDIVIDUAL_TIER"}, {"experimentKey": "PREDICTIVE_MULTILINE"}, {"experimentKey": "SUPERCOMPLETE_FILTER_DELETION_CAP"}, {"experimentKey": "MAX_PAST_TRAJECTORY_TOKENS_FOR_RETRIEVAL"}, {"experimentKey": "COMMAND_MODEL_CONFIG"}, {"experimentKey": "API_SERVER_CUTOFF"}, {"experimentKey": "SUPERCOMPLETE_FILTER_REVERT"}, {"experimentKey": "SUPERCOMPLETE_MAX_INSERTIONS"}, {"experimentKey": "SUPERCOMPLETE_MAX_DELETIONS"}, {"experimentKey": "SUPERCOMPLETE_CACHE_ON_PARENT_ID_KILL_SWITCH"}, {"experimentKey": "SUPERCOMPLETE_INLINE_PURE_DELETE"}, {"experimentKey": "CUMULATIVE_PROMPT_CONFIG"}, {"experimentKey": "CM_MEMORY_TELEMETRY"}, {"experimentKey": "COMMAND_PROMPT_CACHE_CONFIG"}, {"experimentKey": "CONTEXT_COMMAND_TRAJECTORY_PROMPT_CONFIG"}, {"experimentKey": "TAB_JUMP_ENABLED"}, {"experimentKey": "FIREWORKS_ON_DEMAND_DEPLOYMENT"}, {"experimentKey": "API_SERVER_ENABLE_MORE_LOGGING"}, {"experimentKey": "ENABLE_QUICK_ACTIONS"}, {"experimentKey": "SUPERCOMPLETE_DONT_FILTER_MID_STREAMED"}, {"experimentKey": "COLLECT_EXAMPLE_COMPLETIONS"}, {"experimentKey": "CHAT_TOKENS_SOFT_LIMIT"}, {"experimentKey": "DISABLE_COMPLETIONS_CACHE"}, {"experimentKey": "SUPERCOMPLETE_ON_ACCEPT_ONLY"}, {"experimentKey": "ANNOYANCE_MANAGER_INLINE_PREVENTION_THRESHOLD_MS"}, {"experimentKey": "USE_CUSTOM_CHARACTER_DIFF"}, {"experimentKey": "FORCE_NON_OPTIMIZED_DIFF"}, {"experimentKey": "LANGUAGE_SERVER_VERSION"}, {"experimentKey": "STOP_FIRST_NON_WHITESPACE_LINE"}, {"experimentKey": "SPLIT_MODEL"}, {"experimentKey": "CASCADE_USE_REPLACE_CONTENT_EDIT_TOOL"}, {"experimentKey": "ANNOYANCE_MANAGER_INLINE_PREVENTION_MAX_INTENTIONAL_REJECTIONS"}, {"experimentKey": "MODEL_NOTIFICATIONS"}, {"experimentKey": "CHAT_MODEL_CONFIG"}, {"experimentKey": "SUPERCOMPLETE_FILTER_SUFFIX_MATCH"}, {"experimentKey": "JETBRAINS_ENABLE_ONBOARDING"}, {"experimentKey": "CASCADE_AUTO_FIX_LINTS"}, {"experimentKey": "SUPERCOMPLETE_REGULAR_DEBOUNCE"}, {"experimentKey": "API_SERVER_VERBOSE_ERRORS"}, {"experimentKey": "CORTEX_CONFIG"}, {"experimentKey": "API_SERVER_LIVENESS_PROBE"}, {"experimentKey": "SUPERCOMPLETE_CODE_DIAGNOSTICS_TOP_K"}, {"experimentKey": "SUPERCOMPLETE_PRUNE_RESPONSE"}, {"experimentKey": "TAB_JUMP_MIN_FILTER_RADIUS"}, {"experimentKey": "TAB_JUMP_FILTER_NO_OP"}, {"experimentKey": "USE_ANTHROPIC_TOKEN_EFFICIENT_TOOLS_BETA"}, {"experimentKey": "WAVE_8_RULES_ENABLED"}, {"experimentKey": "ANTIGRAVITY_SENTRY_SAMPLE_RATE"}, {"experimentKey": "SUPERCOMPLETE_USE_CODE_DIAGNOSTICS"}, {"experimentKey": "CUMULATIVE_PROMPT_CASCADE_CONFIG"}, {"experimentKey": "SUPERCOMPLETE_NO_ACTIVE_NODE"}, {"experimentKey": "AUTOCOMPLETE_DEFAULT_DEBOUNCE_MS"}, {"experimentKey": "CHAT_COMPLETION_TOKENS_SOFT_LIMIT"}, {"experimentKey": "FAST_SINGLELINE"}, {"experimentKey": "SUPERCOMPLETE_ON_TAB"}, {"experimentKey": "TAB_JUMP_FILTER_SCORE_THRESHOLD"}, {"experimentKey": "ENABLE_SMART_COPY"}, {"experimentKey": "COMMAND_INJECT_USER_MEMORIES"}, {"experimentKey": "SUPERCOMPLETE_MAX_TRAJECTORY_STEP_SIZE"}, {"experimentKey": "TAB_JUMP_LINE_RADIUS"}, {"experimentKey": "COLLAPSE_ASSISTANT_MESSAGES"}, {"experimentKey": "QUICK_ACTIONS_WHITELIST_REGEX"}, {"experimentKey": "USE_INTERNAL_CHAT_MODEL"}, {"experimentKey": "LANGUAGE_SERVER_AUTO_RELOAD"}, {"experimentKey": "SINGLE_COMPLETION"}, {"experimentKey": "COMPLETION_SPEED_BLOCK_TAB_JUMP_ON_PREDICTIVE_SUPERCOMPLETE"}, {"experimentKey": "ANNOYANCE_MANAGER_MAX_NAVIGATION_RENDERS"}, {"experimentKey": "TEST_ONLY"}, {"experimentKey": "MIN_IDE_VERSION"}, {"experimentKey": "COLLECT_ONBOARDING_EVENTS"}, {"experimentKey": "COMMAND_BOX_ON_TOP"}, {"experimentKey": "CASCADE_BACKGROUND_RESEARCH_CONFIG_OVERRIDE"}, {"experimentKey": "CASCADE_ENABLE_AUTOMATED_MEMORIES"}, {"experimentKey": "SUPERCOMPLETE_FILTER_PREFIX_MATCH"}, {"experimentKey": "SUPERCOMPLETE_FILTER_INSERTION_CAP"}, {"experimentKey": "SUPERCOMPLETE_MIN_SCORE"}, {"experimentKey": "CONTEXT_ACTIVE_DOCUMENT_FRACTION"}, {"experimentKey": "TAB_JUMP_FILTER_IN_SELECTION"}, {"experimentKey": "TAB_JUMP_FILTER_WHITESPACE_ONLY"}, {"experimentKey": "PROFILING_TELEMETRY_SAMPLE_RATE"}, {"experimentKey": "MODEL_SELECTOR_NUX_COPY"}, {"experimentKey": "ONLY_MULTILINE"}, {"experimentKey": "DEFAULT_ENABLE_SEARCH"}, {"experimentKey": "SUPERCOMPLETE_PRUNE_MAX_INSERT_DELETE_LINE_DELTA"}, {"experimentKey": "COMPLETION_SPEED_PREDICTIVE_SUPERCOMPLETE"}, {"experimentKey": "COMPLETION_SPEED_TAB_JUMP_CACHE"}, {"experimentKey": "VIEWED_FILE_TRACKER_CONFIG"}, {"experimentKey": "USE_SPECIAL_EDIT_CODE_BLOCK"}, {"experimentKey": "CASCADE_PLUGINS_TAB"}, {"experimentKey": "ATTRIBUTION_KILL_SWITCH"}, {"experimentKey": "MODEL_LLAMA_3_1_70B_INSTRUCT_LONG_CONTEXT_VARIANTS"}, {"experimentKey": "TAB_JUMP_MODEL_CONFIG"}, {"experimentKey": "CASCADE_DEFAULT_MODEL_OVERRIDE"}, {"experimentKey": "CASCADE_ANTIGRAVITY_BROWSER_TOOLS_ENABLED"}, {"experimentKey": "SUPERCOMPLETE_USE_CURRENT_LINE"}, {"experimentKey": "CROSS_SELL_EXTENSION_DOWNLOAD_ANTIGRAVITY"}, {"experimentKey": "TAB_JUMP_FILTER_DELETION_CAP"}, {"experimentKey": "CASCADE_USER_MEMORIES_IN_SYS_PROMPT"}, {"experimentKey": "SUPERCOMPLETE_DIAGNOSTIC_SEVERITY_THRESHOLD"}, {"experimentKey": "TAB_JUMP_CUMULATIVE_PROMPT_CONFIG"}, {"experimentKey": "COMPLETION_SPEED_PREDICTIVE_TAB_JUMP"}, {"experimentKey": "API_SERVER_PROMPT_CACHE_REPLICAS"}, {"experimentKey": "SUPERCOMPLETE_FILTER_NO_OP"}, {"experimentKey": "SUPERCOMPLETE_LINE_RADIUS"}, {"experimentKey": "FAST_MULTILINE"}, {"experimentKey": "LLAMA3_405B_KILL_SWITCH"}, {"experimentKey": "API_SERVER_CLIENT_USE_HTTP_2"}, {"experimentKey": "USE_COMMAND_DOCSTRING_GENERATION"}, {"experimentKey": "SENTRY"}, {"experimentKey": "SUPERCOMPLETE_FILTER_WHITESPACE_ONLY"}, {"experimentKey": "SUPERCOMPLETE_FILTER_PREVIOUSLY_SHOWN"}, {"experimentKey": "SUPERCOMPLETE_RECENT_STEPS_DURATION"}, {"experimentKey": "CASCADE_GLOBAL_CONFIG_OVERRIDE"}, {"experimentKey": "CASCADE_ENFORCE_QUOTA"}, {"experimentKey": "SUPERCOMPLETE_FAST_DEBOUNCE"}, {"experimentKey": "NO_SAMPLER_EARLY_STOP"}, {"experimentKey": "STREAMING_EXTERNAL_COMMAND"}]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetStaticExperimentStatus");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetStatus` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1266,7 +1777,17 @@ fn the_original_answers_language_server_service_get_static_experiment_status() {
 fn the_original_answers_language_server_service_get_status() {
     let response = LanguageServerService::get_status(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetStatus");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetTeamOrganizationalControls` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1277,7 +1798,19 @@ fn the_original_answers_language_server_service_get_team_organizational_controls
     let response =
         LanguageServerService::get_team_organizational_controls(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected(
+        "exa.language_server_pb.LanguageServerService/GetTeamOrganizationalControls",
+    );
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetTokenBase` of `exa.language_server_pb.LanguageServerService` with these bytes (20 bytes, sha256 731db9e4b721a2f4590941ac71705562318ca0319058f1d81164beaa000adaa9):
@@ -1287,10 +1820,17 @@ fn the_original_answers_language_server_service_get_team_organizational_controls
 fn the_original_answers_language_server_service_get_token_base() {
     let response = LanguageServerService::get_token_base(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"customizationTokenBase": {}, "remainingBudget": 20000, "customizationBudget": 20000, "truncatedCustomizationTokenBase": {}, "rulesBudget": 20000, "remainingRulesBudget": 20000})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetTokenBase");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetTrajectoryFileDiffs` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1313,7 +1853,17 @@ fn the_original_answers_language_server_service_get_trajectory_file_diffs() {
 fn the_original_answers_language_server_service_get_transcription() {
     let response = LanguageServerService::get_transcription(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetTranscription");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetTurnDiff` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1335,10 +1885,17 @@ fn the_original_answers_language_server_service_get_turn_diff() {
 fn the_original_answers_language_server_service_get_unleash_data() {
     let response = LanguageServerService::get_unleash_data(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"context": {"properties": {"devMode": "false", "extensionVersion": "1.11.0", "ide": "antigravity", "ideVersion": "2.11.0", "installationId": "cdd73ae4-b72b-4df4-ac9e-eb4bba2d6efd", "language": "UNSPECIFIED", "os": "linux", "productName": "hub", "requestedModelId": "MODEL_UNSPECIFIED", "userTierId": ""}}, "experimentConfig": {"experiments": [{"key": "API_SERVER_CLIENT_USE_HTTP_2", "keyString": "API_SERVER_CLIENT_USE_HTTP_2", "disabled": true, "source": "EXPERIMENT_SOURCE_LANGUAGE_SERVER"}]}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetUnleashData");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetUpdateStatus` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1348,7 +1905,17 @@ fn the_original_answers_language_server_service_get_unleash_data() {
 fn the_original_answers_language_server_service_get_update_status() {
     let response = LanguageServerService::get_update_status(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetUpdateStatus");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetUserAnalyticsSummary` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1358,7 +1925,18 @@ fn the_original_answers_language_server_service_get_update_status() {
 fn the_original_answers_language_server_service_get_user_analytics_summary() {
     let response = LanguageServerService::get_user_analytics_summary(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetUserAnalyticsSummary");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetUserStatus` of `exa.language_server_pb.LanguageServerService` with these bytes (112 bytes, sha256 7953e479b6eb5941fb543da39784c8509015cbf701a5d814b3009175672bface):
@@ -1368,10 +1946,17 @@ fn the_original_answers_language_server_service_get_user_analytics_summary() {
 fn the_original_answers_language_server_service_get_user_status() {
     let response = LanguageServerService::get_user_status(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"userStatus": {"cascadeModelConfigData": {"errorMessage": "failed to get load code assist response: error getting token source: You are not logged into Antigravity."}}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/GetUserStatus");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetUserTrajectoryDebug` of `exa.language_server_pb.LanguageServerService` with these bytes (140 bytes, sha256 6cc0311a82ed2079baf71280784e448fb22bfc3e4054d75bfd5ef67fe99a86bc):
@@ -1381,10 +1966,18 @@ fn the_original_answers_language_server_service_get_user_status() {
 fn the_original_answers_language_server_service_get_user_trajectory_debug() {
     let response = LanguageServerService::get_user_trajectory_debug(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"mainline": [{"trajectory": {"trajectoryId": "2852ec89-3971-4890-beae-92d67b2e075e", "cascadeId": "9a2823bf-9716-46d9-889e-bdaf67bfae9a", "trajectoryType": "CORTEX_TRAJECTORY_TYPE_USER_MAINLINE", "metadata": {"createdAt": "2026-12-17T22:30:21.888633724Z", "initializationStateId": "37b3ad27-b3eb-468c-9805-0bc972281596"}}, "trajectoryScope": {}}]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetUserTrajectoryDebug");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetUserTrajectoryDescriptions` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1395,7 +1988,19 @@ fn the_original_answers_language_server_service_get_user_trajectory_descriptions
     let response =
         LanguageServerService::get_user_trajectory_descriptions(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected(
+        "exa.language_server_pb.LanguageServerService/GetUserTrajectoryDescriptions",
+    );
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetVersionControlFileContent` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1416,7 +2021,18 @@ fn the_original_answers_language_server_service_get_version_control_file_content
 fn the_original_answers_language_server_service_get_version_control_state() {
     let response = LanguageServerService::get_version_control_state(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetVersionControlState");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetWebDocsOptions` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1439,7 +2055,18 @@ fn the_original_answers_language_server_service_get_web_docs_options() {
 fn the_original_answers_language_server_service_get_working_directories() {
     let response = LanguageServerService::get_working_directories(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetWorkingDirectories");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetWorkspaceChangelists` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1449,7 +2076,18 @@ fn the_original_answers_language_server_service_get_working_directories() {
 fn the_original_answers_language_server_service_get_workspace_changelists() {
     let response = LanguageServerService::get_workspace_changelists(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetWorkspaceChangelists");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetWorkspaceEditState` of `exa.language_server_pb.LanguageServerService` with these bytes (2 bytes, sha256 102b51b9765a56a3e899f7cf0ee38e5251f9c503b357b330a49183eb7b155604):
@@ -1459,10 +2097,18 @@ fn the_original_answers_language_server_service_get_workspace_changelists() {
 fn the_original_answers_language_server_service_get_workspace_edit_state() {
     let response = LanguageServerService::get_workspace_edit_state(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"workspaceEdits": [{}]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetWorkspaceEditState");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetWorkspaceInfos` of `exa.language_server_pb.LanguageServerService` with these bytes (106 bytes, sha256 941ccec590b94eb0cb9727fad7392b283cefe961003aebe3eb27aa0679942b26):
@@ -1472,10 +2118,18 @@ fn the_original_answers_language_server_service_get_workspace_edit_state() {
 fn the_original_answers_language_server_service_get_workspace_infos() {
     let response = LanguageServerService::get_workspace_infos(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"homeDirPath": "/workspace/scratch/agyhome", "homeDirUri": "file:///workspace/scratch/agyhome", "geminiDirUri": "file:///workspace/scratch/agyhome/.gemini"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/GetWorkspaceInfos");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `GetWorktreeDiff` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1557,7 +2211,18 @@ fn the_original_answers_language_server_service_handle_cascade_user_interaction(
 fn the_original_answers_language_server_service_handle_screen_recording() {
     let response = LanguageServerService::handle_screen_recording(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/HandleScreenRecording");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `HandleStreamingCommand` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1577,7 +2242,17 @@ fn the_original_answers_language_server_service_handle_streaming_command() {
 fn the_original_answers_language_server_service_has_auth_token() {
     let response = LanguageServerService::has_auth_token(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/HasAuthToken");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `Heartbeat` of `exa.language_server_pb.LanguageServerService` with these bytes (14 bytes, sha256 f1dd6fd1e5b9bfe12f6f24243dbc0723b451f62b3170e96a2a23728922e90ff2):
@@ -1587,10 +2262,17 @@ fn the_original_answers_language_server_service_has_auth_token() {
 fn the_original_answers_language_server_service_heartbeat() {
     let response = LanguageServerService::heartbeat(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"lastExtensionHeartbeat": "2026-12-17T22:31:53.604279098Z"})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/Heartbeat");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ImportProjectFromUrl` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1613,7 +2295,18 @@ fn the_original_answers_language_server_service_import_project_from_url() {
 fn the_original_answers_language_server_service_install_cascade_plugin() {
     let response = LanguageServerService::install_cascade_plugin(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/InstallCascadePlugin");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `InstallCustomization` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1633,7 +2326,18 @@ fn the_original_answers_language_server_service_install_customization() {
 fn the_original_answers_language_server_service_jetbox_delete_summary() {
     let response = LanguageServerService::jetbox_delete_summary(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/JetboxDeleteSummary");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `JetboxReadAppState` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1643,7 +2347,18 @@ fn the_original_answers_language_server_service_jetbox_delete_summary() {
 fn the_original_answers_language_server_service_jetbox_read_app_state() {
     let response = LanguageServerService::jetbox_read_app_state(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/JetboxReadAppState");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `JetboxReadUserConfig` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1653,7 +2368,18 @@ fn the_original_answers_language_server_service_jetbox_read_app_state() {
 fn the_original_answers_language_server_service_jetbox_read_user_config() {
     let response = LanguageServerService::jetbox_read_user_config(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/JetboxReadUserConfig");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `JetboxSubscribeToGcertState` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1691,7 +2417,18 @@ fn the_original_answers_language_server_service_jetbox_subscribe_to_o_auth_state
 fn the_original_answers_language_server_service_jetbox_subscribe_to_state() {
     let response = LanguageServerService::jetbox_subscribe_to_state(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/JetboxSubscribeToState");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `JetboxSubscribeToSummaries` of `exa.language_server_pb.LanguageServerService` with these bytes (5 bytes, sha256 8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4):
@@ -1702,7 +2439,18 @@ fn the_original_answers_language_server_service_jetbox_subscribe_to_summaries() 
     let response =
         LanguageServerService::jetbox_subscribe_to_summaries(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/JetboxSubscribeToSummaries");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `JetboxWriteState` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1712,7 +2460,17 @@ fn the_original_answers_language_server_service_jetbox_subscribe_to_summaries() 
 fn the_original_answers_language_server_service_jetbox_write_state() {
     let response = LanguageServerService::jetbox_write_state(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/JetboxWriteState");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `JetboxWriteSummary` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1722,7 +2480,18 @@ fn the_original_answers_language_server_service_jetbox_write_state() {
 fn the_original_answers_language_server_service_jetbox_write_summary() {
     let response = LanguageServerService::jetbox_write_summary(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/JetboxWriteSummary");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ListAvailableResources` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1745,7 +2514,18 @@ fn the_original_answers_language_server_service_list_available_resources() {
 fn the_original_answers_language_server_service_list_context_providers() {
     let response = LanguageServerService::list_context_providers(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/ListContextProviders");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ListCustomizationPathsByFile` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1790,7 +2570,17 @@ fn the_original_answers_language_server_service_list_licenses() {
 fn the_original_answers_language_server_service_list_mcp_prompts() {
     let response = LanguageServerService::list_mcp_prompts(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ListMcpPrompts");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ListMcpResources` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1800,7 +2590,17 @@ fn the_original_answers_language_server_service_list_mcp_prompts() {
 fn the_original_answers_language_server_service_list_mcp_resources() {
     let response = LanguageServerService::list_mcp_resources(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ListMcpResources");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ListPages` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1810,7 +2610,17 @@ fn the_original_answers_language_server_service_list_mcp_resources() {
 fn the_original_answers_language_server_service_list_pages() {
     let response = LanguageServerService::list_pages(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ListPages");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ListPluginAuthProviders` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1820,7 +2630,18 @@ fn the_original_answers_language_server_service_list_pages() {
 fn the_original_answers_language_server_service_list_plugin_auth_providers() {
     let response = LanguageServerService::list_plugin_auth_providers(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/ListPluginAuthProviders");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ListProfiles` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1830,7 +2651,17 @@ fn the_original_answers_language_server_service_list_plugin_auth_providers() {
 fn the_original_answers_language_server_service_list_profiles() {
     let response = LanguageServerService::list_profiles(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ListProfiles");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ListRemotePlugins` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1876,10 +2707,17 @@ fn the_original_answers_language_server_service_list_sidecar_log_files() {
 fn the_original_answers_language_server_service_list_terminals() {
     let response = LanguageServerService::list_terminals(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"terminals": [{"terminalId": "ada60ff0-e148-4c1c-b0ed-41962d912878", "pid": 191079, "title": "sh", "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/agyhome", "createdAt": "2026-12-17T22:29:52.921301042Z"}, {"terminalId": "057e5e7d-79f7-4d9d-bba1-c0d15e1871dc", "pid": 191086, "title": "sh", "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/agyhome", "createdAt": "2026-12-17T22:29:52.986054520Z"}]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ListTerminals");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `LoadReplayConversation` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1921,7 +2759,17 @@ fn the_original_answers_language_server_service_load_trajectory() {
 fn the_original_answers_language_server_service_login() {
     let response = LanguageServerService::login(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/Login");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ManageSidecar` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1940,7 +2788,17 @@ fn the_original_answers_language_server_service_manage_sidecar() {
 fn the_original_answers_language_server_service_migrate_api_key() {
     let response = LanguageServerService::migrate_api_key(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/MigrateApiKey");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ProjectUpdatesStream` of `exa.language_server_pb.LanguageServerService` with these bytes (29 bytes, sha256 fe498894a3baaea475d30e97298df361ebeb03c0b93e780159c62f5b0b6d8cc4):
@@ -1950,7 +2808,18 @@ fn the_original_answers_language_server_service_migrate_api_key() {
 fn the_original_answers_language_server_service_project_updates_stream() {
     let response = LanguageServerService::project_updates_stream(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/ProjectUpdatesStream");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original PANICS in its own handler when it is asked `ProvideCompletionFeedback` of
@@ -2002,7 +2871,17 @@ fn the_original_answers_language_server_service_read_project() {
 fn the_original_answers_language_server_service_read_projects() {
     let response = LanguageServerService::read_projects(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ReadProjects");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ReconnectExtensionServer` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2022,7 +2901,18 @@ fn the_original_answers_language_server_service_reconnect_extension_server() {
 fn the_original_answers_language_server_service_record_analytics_event() {
     let response = LanguageServerService::record_analytics_event(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordAnalyticsEvent");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordChatFeedback` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2032,7 +2922,18 @@ fn the_original_answers_language_server_service_record_analytics_event() {
 fn the_original_answers_language_server_service_record_chat_feedback() {
     let response = LanguageServerService::record_chat_feedback(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordChatFeedback");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordChatPanelSession` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2042,7 +2943,18 @@ fn the_original_answers_language_server_service_record_chat_feedback() {
 fn the_original_answers_language_server_service_record_chat_panel_session() {
     let response = LanguageServerService::record_chat_panel_session(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordChatPanelSession");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordCommitMessageSave` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2052,7 +2964,18 @@ fn the_original_answers_language_server_service_record_chat_panel_session() {
 fn the_original_answers_language_server_service_record_commit_message_save() {
     let response = LanguageServerService::record_commit_message_save(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordCommitMessageSave");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordError` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2062,7 +2985,17 @@ fn the_original_answers_language_server_service_record_commit_message_save() {
 fn the_original_answers_language_server_service_record_error() {
     let response = LanguageServerService::record_error(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/RecordError");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordEvent` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2072,7 +3005,17 @@ fn the_original_answers_language_server_service_record_error() {
 fn the_original_answers_language_server_service_record_event() {
     let response = LanguageServerService::record_event(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/RecordEvent");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordInteractiveCascadeFeedback` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2083,7 +3026,19 @@ fn the_original_answers_language_server_service_record_interactive_cascade_feedb
     let response =
         LanguageServerService::record_interactive_cascade_feedback(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected(
+        "exa.language_server_pb.LanguageServerService/RecordInteractiveCascadeFeedback",
+    );
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordLints` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2093,7 +3048,17 @@ fn the_original_answers_language_server_service_record_interactive_cascade_feedb
 fn the_original_answers_language_server_service_record_lints() {
     let response = LanguageServerService::record_lints(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/RecordLints");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordObservabilityData` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2103,7 +3068,18 @@ fn the_original_answers_language_server_service_record_lints() {
 fn the_original_answers_language_server_service_record_observability_data() {
     let response = LanguageServerService::record_observability_data(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordObservabilityData");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordSearchDocOpen` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2113,7 +3089,18 @@ fn the_original_answers_language_server_service_record_observability_data() {
 fn the_original_answers_language_server_service_record_search_doc_open() {
     let response = LanguageServerService::record_search_doc_open(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordSearchDocOpen");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordSearchResultsView` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2123,7 +3110,18 @@ fn the_original_answers_language_server_service_record_search_doc_open() {
 fn the_original_answers_language_server_service_record_search_results_view() {
     let response = LanguageServerService::record_search_results_view(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordSearchResultsView");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordSidecarEvent` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2133,7 +3131,18 @@ fn the_original_answers_language_server_service_record_search_results_view() {
 fn the_original_answers_language_server_service_record_sidecar_event() {
     let response = LanguageServerService::record_sidecar_event(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RecordSidecarEvent");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RecordUserGrep` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2143,7 +3152,17 @@ fn the_original_answers_language_server_service_record_sidecar_event() {
 fn the_original_answers_language_server_service_record_user_grep() {
     let response = LanguageServerService::record_user_grep(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/RecordUserGrep");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RefreshContextForIdeAction` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2154,7 +3173,18 @@ fn the_original_answers_language_server_service_refresh_context_for_ide_action()
     let response =
         LanguageServerService::refresh_context_for_ide_action(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RefreshContextForIdeAction");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RefreshMcpServers` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2164,7 +3194,18 @@ fn the_original_answers_language_server_service_refresh_context_for_ide_action()
 fn the_original_answers_language_server_service_refresh_mcp_servers() {
     let response = LanguageServerService::refresh_mcp_servers(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RefreshMcpServers");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RegisterGdmUser` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2200,7 +3241,18 @@ fn the_original_answers_language_server_service_register_interaction() {
 fn the_original_answers_language_server_service_remove_tracked_workspace() {
     let response = LanguageServerService::remove_tracked_workspace(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/RemoveTrackedWorkspace");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RequestAgentStatePageUpdate` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2256,7 +3308,18 @@ fn the_original_answers_language_server_service_resolve_folder() {
 fn the_original_answers_language_server_service_resolve_outstanding_steps() {
     let response = LanguageServerService::resolve_outstanding_steps(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/ResolveOutstandingSteps");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ResolveWorkspaceUrlPreview` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2279,7 +3342,17 @@ fn the_original_answers_language_server_service_resolve_workspace_url_preview() 
 fn the_original_answers_language_server_service_restart() {
     let response = LanguageServerService::restart(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/Restart");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `RetrieveUserQuotaSummary` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2328,7 +3401,18 @@ fn the_original_answers_language_server_service_save_media_as_artifact() {
 fn the_original_answers_language_server_service_save_screen_recording() {
     let response = LanguageServerService::save_screen_recording(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SaveScreenRecording");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ScanSkillsConfigFile` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2351,7 +3435,17 @@ fn the_original_answers_language_server_service_scan_skills_config_file() {
 fn the_original_answers_language_server_service_search_code() {
     let response = LanguageServerService::search_code(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/SearchCode");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SearchContext` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2370,7 +3464,18 @@ fn the_original_answers_language_server_service_search_context() {
 fn the_original_answers_language_server_service_search_conversations() {
     let response = LanguageServerService::search_conversations(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SearchConversations");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SearchDriveFiles` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2393,7 +3498,17 @@ fn the_original_answers_language_server_service_search_drive_files() {
 fn the_original_answers_language_server_service_search_files() {
     let response = LanguageServerService::search_files(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/SearchFiles");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SearchMarketplace` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2403,7 +3518,18 @@ fn the_original_answers_language_server_service_search_files() {
 fn the_original_answers_language_server_service_search_marketplace() {
     let response = LanguageServerService::search_marketplace(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SearchMarketplace");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SelectLicense` of `exa.language_server_pb.LanguageServerService` with these bytes (6 bytes, sha256 6e184a6505c0efd5299e39c0ab6f7199491500849b7f6615aa6300113876c3ab):
@@ -2413,10 +3539,17 @@ fn the_original_answers_language_server_service_search_marketplace() {
 fn the_original_answers_language_server_service_select_license() {
     let response = LanguageServerService::select_license(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"authResult": {"hasValidAuth": true, "isGcpTos": true}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/SelectLicense");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SelfAssignLicense` of `exa.language_server_pb.LanguageServerService` with these bytes (77 bytes, sha256 fa330492be2d9219605b2580d7d73e6912596c6be2b2b436dbb075fde8fed0f4):
@@ -2426,10 +3559,18 @@ fn the_original_answers_language_server_service_select_license() {
 fn the_original_answers_language_server_service_self_assign_license() {
     let response = LanguageServerService::self_assign_license(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"errorMessage": "No Gemini Enterprise license found or auto-assign disabled for project  ()."})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SelfAssignLicense");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SendAgentMessage` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2450,7 +3591,18 @@ fn the_original_answers_language_server_service_send_input_completion_feedback()
     let response =
         LanguageServerService::send_input_completion_feedback(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SendInputCompletionFeedback");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SendUserCascadeMessage` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2473,7 +3625,18 @@ fn the_original_answers_language_server_service_send_user_cascade_message() {
 fn the_original_answers_language_server_service_set_base_experiments() {
     let response = LanguageServerService::set_base_experiments(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SetBaseExperiments");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SetBrowserOpenConversation` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2484,7 +3647,18 @@ fn the_original_answers_language_server_service_set_browser_open_conversation() 
     let response =
         LanguageServerService::set_browser_open_conversation(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SetBrowserOpenConversation");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SetCloudCodeURL` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2494,7 +3668,17 @@ fn the_original_answers_language_server_service_set_browser_open_conversation() 
 fn the_original_answers_language_server_service_set_cloud_code_url() {
     let response = LanguageServerService::set_cloud_code_u_r_l(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/SetCloudCodeURL");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SetUserInfo` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2516,7 +3700,18 @@ fn the_original_answers_language_server_service_set_user_info() {
 fn the_original_answers_language_server_service_set_working_directories() {
     let response = LanguageServerService::set_working_directories(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SetWorkingDirectories");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SetupUniversitySandbox` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2536,10 +3731,18 @@ fn the_original_answers_language_server_service_setup_university_sandbox() {
 fn the_original_answers_language_server_service_should_enable_unleash() {
     let response = LanguageServerService::should_enable_unleash(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"shouldEnable": true})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/ShouldEnableUnleash");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SignalExecutableIdle` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2559,7 +3762,17 @@ fn the_original_answers_language_server_service_signal_executable_idle() {
 fn the_original_answers_language_server_service_simulate_seg_fault() {
     let response = LanguageServerService::simulate_seg_fault(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/SimulateSegFault");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SkipBrowserSubagent` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2569,7 +3782,18 @@ fn the_original_answers_language_server_service_simulate_seg_fault() {
 fn the_original_answers_language_server_service_skip_browser_subagent() {
     let response = LanguageServerService::skip_browser_subagent(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SkipBrowserSubagent");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SmartFocusConversation` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2611,7 +3835,18 @@ fn the_original_answers_language_server_service_start_cascade() {
 fn the_original_answers_language_server_service_start_screen_recording() {
     let response = LanguageServerService::start_screen_recording(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/StartScreenRecording");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `StatUri` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2653,7 +3888,17 @@ fn the_original_answers_language_server_service_stream_audio_transcription() {
 fn the_original_answers_language_server_service_stream_search_code() {
     let response = LanguageServerService::stream_search_code(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/StreamSearchCode");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `StreamTerminalOutput` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2684,7 +3929,18 @@ fn the_original_answers_language_server_service_subscribe_to_mcp_server_states()
     let response =
         LanguageServerService::subscribe_to_mcp_server_states(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SubscribeToMcpServerStates");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SubscribeToPlugins` of `exa.language_server_pb.LanguageServerService` with these bytes (5 bytes, sha256 8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4):
@@ -2694,7 +3950,18 @@ fn the_original_answers_language_server_service_subscribe_to_mcp_server_states()
 fn the_original_answers_language_server_service_subscribe_to_plugins() {
     let response = LanguageServerService::subscribe_to_plugins(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SubscribeToPlugins");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `SubscribeToSidecars` of `exa.language_server_pb.LanguageServerService` with these bytes (15 bytes, sha256 5322fecfc92a5e3248a297a3df3eddfb9bd9049504272e4f572b87fa36d4b3bd):
@@ -2704,7 +3971,18 @@ fn the_original_answers_language_server_service_subscribe_to_plugins() {
 fn the_original_answers_language_server_service_subscribe_to_sidecars() {
     let response = LanguageServerService::subscribe_to_sidecars(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!(null));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/SubscribeToSidecars");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ToggleMcpServer` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2760,7 +4038,18 @@ fn the_original_answers_language_server_service_update_customization_paths_file(
 fn the_original_answers_language_server_service_update_dev_experiments() {
     let response = LanguageServerService::update_dev_experiments(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/UpdateDevExperiments");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `UpdateEnterpriseExperimentsFromUrl` of `exa.language_server_pb.LanguageServerService` with these bytes (28 bytes, sha256 99aeea89c7df02775b06333ca58e2f177a537d02b696bd85eb876fb8f58d1c95):
@@ -2773,10 +4062,19 @@ fn the_original_answers_language_server_service_update_enterprise_experiments_fr
         Default::default(),
     )
     .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"errorMessage": "Portal URL cannot be empty"})
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected(
+        "exa.language_server_pb.LanguageServerService/UpdateEnterpriseExperimentsFromUrl",
     );
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `UpdatePRForWorktree` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2799,10 +4097,17 @@ fn the_original_answers_language_server_service_update_pr_for_worktree() {
 fn the_original_answers_language_server_service_validate_project() {
     let response = LanguageServerService::validate_project(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"authResult": {"hasValidAuth": true, "isGcpTos": true}})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected = corpus_expected("exa.language_server_pb.LanguageServerService/ValidateProject");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `ValidateTerminalSetupScript` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2813,7 +4118,18 @@ fn the_original_answers_language_server_service_validate_terminal_setup_script()
     let response =
         LanguageServerService::validate_terminal_setup_script(&Original, Default::default())
             .expect("the original answers this RPC");
-    assert_eq!(serde_json::to_value(&response).unwrap(), json!({}));
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/ValidateTerminalSetupScript");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `WaitForConversationFullyIdle` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -2856,10 +4172,18 @@ fn the_original_answers_language_server_service_watch_version_control_state() {
 fn the_original_answers_language_server_service_well_supported_languages() {
     let response = LanguageServerService::well_supported_languages(&Original, Default::default())
         .expect("the original answers this RPC");
-    assert_eq!(
-        serde_json::to_value(&response).unwrap(),
-        json!({"languages": ["LANGUAGE_C", "LANGUAGE_COFFEESCRIPT", "LANGUAGE_CPP", "LANGUAGE_CSHARP", "LANGUAGE_CSS", "LANGUAGE_CUDACPP", "LANGUAGE_GO", "LANGUAGE_HCL", "LANGUAGE_HTML", "LANGUAGE_JAVA", "LANGUAGE_JAVASCRIPT", "LANGUAGE_JSON", "LANGUAGE_LESS", "LANGUAGE_OBJECTIVEC", "LANGUAGE_PBTXT", "LANGUAGE_PHP", "LANGUAGE_PROTOBUF", "LANGUAGE_PYTHON", "LANGUAGE_RUBY", "LANGUAGE_SASS", "LANGUAGE_SCSS", "LANGUAGE_SHELL", "LANGUAGE_SQL", "LANGUAGE_STARLARK", "LANGUAGE_TSX", "LANGUAGE_TYPESCRIPT", "LANGUAGE_VUE", "LANGUAGE_YAML"]})
-    );
+    let got = serde_json::to_value(&response).unwrap();
+    let expected =
+        corpus_expected("exa.language_server_pb.LanguageServerService/WellSupportedLanguages");
+    // the first eight fields, one by one: the shape of the answer
+    let g = got.as_object().cloned().unwrap_or_default();
+    let e = expected.as_object().cloned().unwrap_or_default();
+    for (k, v) in g.iter().take(8) {
+        assert_eq!(e.get(k), Some(v), "field {}", k);
+    }
+    // and the whole answer, field by field: never a literal, because the
+    // compiler must not expand 194 KB of JSON
+    assert_eq!(got, expected);
 }
 
 /// The original answers `WriteFile` of `exa.language_server_pb.LanguageServerService` with this message:
