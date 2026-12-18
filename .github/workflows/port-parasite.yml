@@ -223,10 +223,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GEMINI_API_KEY: $${{ secrets.MEGADAEMON_LLM_GEMINI }}
-      OPENROUTER_API_KEY: $${{ secrets.OPENROUTER_API_KEY }}
-      ZAI_API_KEY: $${{ secrets.MEGADAEMON_LLM_ZAI }}
-      MINIMAX_API_KEY: $${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+      GEMINI_API_KEY: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      ZAI_API_KEY: ${{ secrets.MEGADAEMON_LLM_ZAI }}
+      MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
     steps:
       - uses: actions/checkout@v4
       - name: 'the Rust toolchain (stable)'
@@ -242,7 +242,7 @@ jobs:
           crates/gates/target/release/md-gates diferencial --self-test
       - name: 'the spec of the scripts (the machine-readable contract)'
         env:
-          SCRIPTS: $${{ inputs.scripts }}
+          SCRIPTS: ${{ inputs.scripts }}
         run: |
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
@@ -253,10 +253,10 @@ jobs:
           "$BIN" --nativo-spec --script "$SCRIPTS" --scenarios-dir nativizacion/spec --out nativizacion/spec/scripts.json
       - name: 'the free LLMs write the bodies and the gate admits them (the loop)'
         env:
-          PROVIDERS: $${{ inputs.providers }}
-          WORKERS: $${{ inputs.workers }}
-          BUDGET: $${{ inputs.budget }}
-          ATTEMPTS: $${{ inputs.attempts }}
+          PROVIDERS: ${{ inputs.providers }}
+          WORKERS: ${{ inputs.workers }}
+          BUDGET: ${{ inputs.budget }}
+          ATTEMPTS: ${{ inputs.attempts }}
         run: |
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
