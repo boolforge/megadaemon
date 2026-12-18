@@ -481,7 +481,12 @@ pub fn como_python(v: Option<&Json>) -> String {
 }
 
 /// The text of a key of an object (empty when it is not there).
-pub fn texto_de(v: &Json, clave: &str) -> String {
+///
+/// WHY THE NAME: the module has TWO readers of JSON: the `Valor` of the
+/// gates crate (the parser) and the `Json` of this module (the writer).  The
+/// two helpers cannot have the same name, so the one of the `Json` is
+/// `texto_de_json`.
+pub fn texto_de_json(v: &Json, clave: &str) -> String {
     match campo(v, clave) {
         Some(Json::Str(s)) => s.clone(),
         _ => String::new(),
@@ -508,7 +513,7 @@ mod tests {
     #[test]
     fn el_lector_entiende_las_escapes() {
         let j = parse(r#"{"a":"a\n b\u00e9"}"#).expect("json");
-        assert_eq!(texto_de(&j, "a"), "a\n bé");
+        assert_eq!(texto_de_json(&j, "a"), "a\n bé");
     }
 
     #[test]
@@ -520,7 +525,7 @@ mod tests {
     #[test]
     fn el_lector_de_los_campos() {
         let j = parse("{\"a\": {\"b\": \"c\"}}").expect("json");
-        assert_eq!(texto_de(campo(&j, "a").unwrap(), "b"), "c");
+        assert_eq!(texto_de_json(campo(&j, "a").unwrap(), "b"), "c");
         assert!(campo(&j, "no").is_none());
     }
 

@@ -180,20 +180,51 @@ fn parsear_ficheros(cuerpo: &str) -> Vec<Fichero> {
     let lista = megadaemon_herramientas::json::lista_de(&v, "files").unwrap_or_default();
     let mut out: Vec<Fichero> = lista
         .iter()
-        .filter_map(|f| {
-            let id = megadaemon_herramientas::json::texto_de(f, "id")?;
-            Some(Fichero {
-                id,
-                name: megadaemon_herramientas::json::texto_de(f, "name"),
-                size: megadaemon_herramientas::json::texto_de(f, "size"),
-                mime: megadaemon_herramientas::json::texto_de(f, "mimeType"),
-                md5: megadaemon_herramientas::json::texto_de(f, "md5Checksum"),
-            })
+        .map(|f| Fichero {
+            id: texto_python(f, "id", "None"),
+            name: Some(texto_python(f, "name", "None")),
+            size: Some(texto_python(f, "size", "?")),
+            mime: Some(texto_python(f, "mimeType", "")),
+            md5: Some(texto_python(f, "md5Checksum", "")),
         })
         .collect();
     // The Python sorted by -int(size): the files without a size are 0.
     out.sort_by(|a, b| tamano(b).cmp(&tamano(a)));
     out
+}
+
+/// The text of a field, the way the Python of the script printed it.
+///
+/// MEASURED: the Python used `f.get('name')` (it printed "None" when the
+/// key was NOT there or when it was null) and `f.get('size','?')` (the "?"
+/// ONLY when the key was not there).  This is the difference between the two
+/// spellings of `get`.
+fn texto_python(
+    v: &megadaemon_gates::json_lite::Valor,
+    clave: &str,
+    defecto: &str,
+) -> String {
+    use megadaemon_gates::json_lite::Valor;
+    match megadaemon_herramientas::json::valor_de(v, clave) {
+        None => defecto.to_string(),
+        Some(Valor::Texto(t)) => t.clone(),
+        Some(Valor::Nulo) => "None".to_string(),
+        Some(Valor::Num(n)) => {
+            if n.fract() == 0.0 {
+                format!("{}", *n as i64)
+            } else {
+                format!("{n}")
+            }
+        }
+        Some(Valor::Bool(b)) => {
+            if *b {
+                "True".to_string()
+            } else {
+                "False".to_string()
+            }
+        }
+        Some(_) => String::new(),
+    }
 }
 
 /// The size of a file (0 when Drive does not say it).

@@ -247,9 +247,11 @@ pub fn request(
     timeout_s: u64,
     seguir: bool,
 ) -> Reply {
-    let Some((cfg, salida)) = correr(metodo, url, cuerpo, headers, timeout_s, seguir, true, false)
-    else {
-        return Reply::sin_conexion();
+    // The config file of curl carries the headers (0600): the token never
+    // goes to the argv (it would be visible in `ps`).
+    let cfg = match escribir_config(headers) {
+        Ok(c) => c,
+        Err(_) => return Reply::sin_conexion(),
     };
     let cabeceras = match escribir_cabeceras() {
         Ok(c) => c,
