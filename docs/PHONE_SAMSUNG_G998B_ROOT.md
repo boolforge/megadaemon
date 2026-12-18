@@ -88,6 +88,33 @@ BUILT: the source is `heySaish/VoidSU` (the manager lives in its
 the fork `boolforge/VoidSU`, published as a public release asset that the
 phone downloads from its browser.
 
+
+## 3.2 The engine of the phone, IDENTIFIED (the owner gave the thread)
+
+The XDA thread of the kernel (the VoidKernel for the S21 series, S21+, S21FE
+and S21 Ultra; 'Kernel with KernelSU Next and susfs'; the variants o1s, t2s,
+p3s and r9s) points at the source: the repository
+any444v/android_kernel_samsung_universal2100, whose newest release is 1.3
+(2025-06-06) with the asset VoidKernel-p3s-KSU-1.3.zip (25.3 MB): the kernel
+is 5.4.293 and it carries KernelSU Next 1.3 with SuSFS.  The banner of the
+phone (5.4.293-VoidKernel-KSU-1.3+) IS that build.
+
+Three consequences, all measured:
+
+1. The engine is KernelSU Next 1.3, not VoidSU and not FinaSU (whose modules
+   do not cover 5.4).  The manager that the phone needs is the one of the 1.3
+   line that the thread links ('Get the KernelSU Next apk from here, then
+   install the susfs module').  KernelSU-Next has no v1.3 release of its own
+   (its releases go v1.1.1 to v3.4.2), and the official v1.1.1 (code 12851) is
+   OLDER than the kernel, which is the direction the version check accepts.
+2. The project is 18 months old (last push 2025-06-06, 7 stars) and there is
+   no newer VoidKernel for this SoC: the phone runs the newest build that
+   exists, and that is the price of a custom kernel nobody maintains.
+3. The cheapest repair touches no partition at all: install the manager of
+   the 1.3 line and the phone heals itself (the boot hooks, the daemon, the
+   connector, the beacon) and Vecotr keeps hooking, because it runs on the
+   SuSFS stack that the kernel already carries.
+
 ## 4. The two ways to get a fixed root (pick one, do NOT mix)
 
 ### Path A - keep the custom kernel, install a manager that speaks it
