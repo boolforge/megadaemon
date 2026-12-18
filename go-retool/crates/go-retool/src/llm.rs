@@ -49,6 +49,14 @@ pub enum Shape {
     Gemini,
     /// Pollinations: GET {base}/{prompt} (the answer is plain text).
     Pollinations,
+    /// MiniMax NATIVE: POST {base} (chatcompletion_v2).  The OpenAI-shaped
+    /// route of MiniMax is a TEMPORARY shim: it hides the reasoning of the
+    /// M2 models, the interleaved thinking, the hits of the prompt cache and
+    /// the native sampling rules.  The native route gives all of that back.
+    MinimaxNative,
+    /// Google Cloud Vertex AI: POST {base} with the bearer of the ADC (the
+    /// application default credentials of the account of the owner).
+    Vertex,
 }
 
 /// One free provider of LLMs.
@@ -208,10 +216,35 @@ pub fn providers() -> &'static [Provider] {
         // left.
         Provider {
             name: "minimax",
-            shape: Shape::OpenAi,
-            base: "https://api.minimax.io/v1/chat/completions",
+            // The NATIVE route of MiniMax (the OpenAI-shaped one is a
+            // temporary shim: it does not give the reasoning of the M2
+            // models, nor the interleaved thinking, nor the cache hits).
+            shape: Shape::MinimaxNative,
+            base: "https://api.minimax.io/v1/text/chatcompletion_v2",
             model: "MiniMax-M3.1-Flash",
             env: Some("MINIMAX_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+        },
+        Provider {
+            name: "minimax-anthropic",
+            // The Anthropic-shaped route of MiniMax: the clients that speak
+            // the protocol of Claude speak this one too.
+            shape: Shape::OpenAi,
+            base: "https://api.minimax.io/anthropic/v1/messages",
+            model: "MiniMax-M3.1-Flash",
+            env: Some("MINIMAX_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+        },
+        Provider {
+            name: "vertex",
+            // Google Cloud Vertex AI: the bearer is the ADC of the account
+            // (the token of the metadata server or of gcloud).
+            shape: Shape::Vertex,
+            base: "https://aiplatform.googleapis.com",
+            model: "gemini-3.8-flash",
+            env: Some("GOOGLE_CLOUD_ACCESS_TOKEN"),
             signup: true,
             pace_secs: 0,
         },
@@ -533,6 +566,67 @@ fn request_of(
             }
             (url, Some(body), headers)
         }
+        Shape::MinimaxNative => {
+            // The NATIVE API of MiniMax (chatcompletion_v2).  It returns the
+            // reasoning APART from the answer (reasoning_details) and it
+            // reports the hits of the prompt cache in the usage: the shim
+            // OpenAI-shaped route throws all of that away.
+            let url = provider.base.to_string();
+            let body = json!({
+                "model": model,
+                "messages": [
+                    { "role": "system", "content": system },
+                    { "role": "user", "content": user },
+                ],
+                "stream": false,
+                "temperature": 0.0,
+                "top_p": 0.95,
+                "max_completion_tokens": 8192,
+            })
+            .to_string();
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            // The group of the account: the native route of MiniMax asks for
+            // it (the international one does not, but the key of the vault
+            // belongs to a group).
+            if let Ok(group) = std::env::var("MINIMAX_GROUP_ID") {
+                if !group.is_empty() {
+                    headers.push(format!("GroupId: {group}"));
+                }
+            }
+            (url, Some(body), headers)
+        }
+        Shape::Vertex => {
+            // Google Cloud Vertex AI: the endpoint carries the project and
+            // the location, and the bearer is the ADC of the account.
+            let project = std::env::var("GOOGLE_CLOUD_PROJECT").unwrap_or_default();
+            let location = std::env::var("GOOGLE_CLOUD_LOCATION")
+                .unwrap_or_else(|_| "us-central1".to_string());
+            let url = format!(
+                "https://{}-aiplatform.googleapis.com/v1/projects/{}/locations/{}/publishers/google/models/{}:generateContent",
+                location, project, location, model
+            );
+            let body = json!({
+                "systemInstruction": {
+                    "parts": [{ "text": system }],
+                },
+                "contents": [{
+                    "role": "user",
+                    "parts": [{ "text": user }],
+                }],
+                "generationConfig": {
+                    "temperature": 0.0,
+                },
+            })
+            .to_string();
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            (url, Some(body), headers)
+        }
         Shape::Pollinations => {
             // The free tier of Pollinations answers a GET with the prompt in
             // the path, but the header of the request is limited (MEASURED:
@@ -726,6 +820,80 @@ fn extract(provider: &Provider, text: &str) -> Result<String, String> {
                 }
                 other => Err(format!("the answer has an unexpected content: {other}")),
             }
+        }
+        Shape::MinimaxNative => {
+            // The native answer of MiniMax: the content of the message AND
+            // its reasoning (the native API keeps them apart; the shim route
+            // mixes them and loses the cache hits of the usage).
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            if let Some(base) = value.get("base_resp") {
+                let code = base.get("status_code").and_then(|v| v.as_i64()).unwrap_or(0);
+                if code != 0 {
+                    let msg = base
+                        .get("status_msg")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("the native route refused the call");
+                    return Err(format!("minimax: {msg}"));
+                }
+            }
+            let choice = value
+                .get("choices")
+                .and_then(|v| v.as_array())
+                .and_then(|choices| choices.first())
+                .ok_or("the answer has no choices")?;
+            let message = choice.get("message").ok_or("the answer has no message")?;
+            let mut out = String::new();
+            if let Some(thinking) = message.get("reasoning_content").and_then(|v| v.as_str()) {
+                out.push_str(thinking);
+                out.push(' ');
+            }
+            if let Some(details) = message.get("reasoning_details").and_then(|v| v.as_array()) {
+                for d in details {
+                    if let Some(t) = d.get("text").and_then(|v| v.as_str()) {
+                        out.push_str(t);
+                        out.push(' ');
+                    }
+                }
+            }
+            if let Some(content) = message.get("content").and_then(|v| v.as_str()) {
+                out.push_str(content);
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
+        }
+        Shape::Vertex => {
+            // The answer of Vertex AI has the shape of Gemini.
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let mut out = String::new();
+            for part in value
+                .get("candidates")
+                .and_then(|v| v.as_array())
+                .map(|candidates| {
+                    candidates
+                        .iter()
+                        .flat_map(|c| {
+                            c.get("content")
+                                .and_then(|c| c.get("parts"))
+                                .and_then(|p| p.as_array())
+                                .cloned()
+                                .unwrap_or_default()
+                        })
+                        .collect::<Vec<Value>>()
+                })
+                .unwrap_or_default()
+            {
+                if let Some(content) = part.get("text").and_then(|v| v.as_str()) {
+                    out.push_str(content);
+                }
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
         }
         Shape::Pollinations => {
             // The GET answers plain text; the POST answers JSON.
