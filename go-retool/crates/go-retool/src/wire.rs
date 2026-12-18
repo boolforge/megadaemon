@@ -281,9 +281,203 @@ pub fn engine_fields(port_dir: &Path) -> std::collections::BTreeSet<String> {
     out
 }
 
+/// The fields that a body sets (the ones of the messages of the contract).
+pub fn fields_set(body: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut push = |name: &str, out: &mut Vec<String>| {
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
+            return;
+        }
+        // The message of the error is not a field of the contract.
+        if name == "message" {
+            return;
+        }
+        // THE WORDS OF RUST ARE NOT FIELDS.
+        const WORDS: &[&str] = &[
+            "let", "mut", "if", "else", "match", "for", "while", "loop", "return", "crate",
+            "super", "self", "Some", "None", "Ok", "Err", "String", "Vec", "format", "true",
+            "false", "use", "pub", "fn", "impl", "struct", "enum", "const", "static", "in",
+            "as", "ref", "move", "antigravity_rpc", "serde_json", "std", "chrono",
+            "core", "alloc",
+        ];
+        if WORDS.contains(&name) {
+            return;
+        }
+        if !out.contains(&name.to_string()) {
+            out.push(name.to_string());
+        }
+    };
+    // THE FIELDS THAT THE BODY SETS: the word before a ':' (the body may
+    // set them in one line: Ok(FooResponse { exists: None })).  A ':' inside
+    // a string is NOT a field (the message of the original).
+    let chars: Vec<char> = body.chars().collect();
+    let mut in_string = false;
+    for (at, c) in chars.iter().enumerate() {
+        match c {
+            '"' => {
+                in_string = !in_string;
+                continue;
+            }
+            ':' if !in_string => {}
+            _ => continue,
+        }
+        // A PATH is not a field: crate::antigravity_rpc::contract::...
+        if at + 1 < chars.len() && chars[at + 1] == ':' {
+            continue;
+        }
+        let mut start = at;
+        while start > 0 {
+            let previous = chars[start - 1];
+            if previous.is_ascii_alphanumeric() || previous == '_' {
+                start -= 1;
+                continue;
+            }
+            break;
+        }
+        let name: String = chars[start..at].iter().collect();
+        push(name.trim(), &mut out);
+    }
+    // THE FIELDS THAT THE BODY READS: .<field> (a METHOD is not a field:
+    // .to_string() is a call).
+    for line in body.lines() {
+        let mut rest = line.trim();
+        while let Some(at) = rest.find('.') {
+            rest = &rest[at + 1..];
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if name.is_empty() {
+                continue;
+            }
+            if rest[name.len()..].starts_with('(') {
+                break;
+            }
+            // Only the first field of the chain is a field of the message.
+            push(&name, &mut out);
+            break;
+        }
+    }
+    out
+}
+
+/// The fields of every message of the contract, by "module::Type".
+///
+/// MEASURED (the CI of the main): a body that sets a field that the message
+/// does not have (exists in a CheckDevToolsActivePortResponse) or that it
+/// reads (commit_id in a CheckoutCommitRequest) does not compile, and the
+/// check has to be PER MESSAGE: another message of the contract can have a
+/// field with the same name.
+pub fn message_fields(contract: &Path) -> BTreeMap<String, std::collections::BTreeSet<String>> {
+    let mut out: BTreeMap<String, std::collections::BTreeSet<String>> = BTreeMap::new();
+    let Ok(text) = std::fs::read_to_string(contract) else {
+        return out;
+    };
+    let mut module = String::new();
+    let mut message: Option<String> = None;
+    let mut depth = 0i64;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("pub mod ") {
+            module = rest.trim_end_matches('{').trim().to_string();
+            depth = 1;
+            message = None;
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("pub struct ") {
+            let name = rest
+                .split_whitespace()
+                .next()
+                .unwrap_or_default()
+                .trim_end_matches('{')
+                .to_string();
+            let key = format!("{module}::{name}");
+            out.entry(key.clone()).or_default();
+            message = Some(key);
+            depth += trimmed.matches('{').count() as i64 - trimmed.matches('}').count() as i64;
+            continue;
+        }
+        if let Some(key) = message.clone() {
+            if let Some(rest) = trimmed.strip_prefix("pub ") {
+                let rest = rest.trim_start();
+                if let Some((name, _)) = rest.split_once(':') {
+                    let name = name.trim();
+                    if !name.is_empty()
+                        && name
+                            .chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                    {
+                        out.entry(key.clone()).or_default().insert(name.to_string());
+                    }
+                }
+            }
+        }
+        depth += trimmed.matches('{').count() as i64 - trimmed.matches('}').count() as i64;
+        if depth <= 0 {
+            message = None;
+            depth = 0;
+        }
+    }
+    out
+}
+
+
+
+/// The class of a body that does not compile (the gates of the CI).
+///
+/// MEASURED (the CI of the parasite, the run of the main): five classes of
+/// body broke the build and they have to be GATES, not manual fixes (every
+/// regeneration has to reject them again):
+///
+/// 1. the body is empty (the delegation without a body);
+/// 2. the body writes "Ok { ... }" or "Err { ... }" (no type);
+/// 3. the body reads a field of the engine that the engine does not have
+///    (engine.router);
+/// 4. the body formats a message of the contract (the messages have no
+///    Display): format!("{}", request);
+/// 5. the body names a type of the contract without its path (a bare Value).
 /// The fields of the engine that a body reads and that the port does NOT
+/// have (a CALL is not a field: the methods are checked apart)./// The fields of the engine that a body reads and that the port does NOT
 /// have (a CALL is not a field: the methods are checked apart).
 pub fn unknown_engine_fields(
+    body: &str,
+    fields: &std::collections::BTreeSet<String>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    // MEASURED (the audit of the port, 2026-12-18): the body of
+    // `GetTurnDiff` wrote the field of the engine in TWO lines (`self`
+    // and then `.router`), so the field is looked for in the text without
+    // the blanks.
+    let flat: String = body.split_whitespace().collect::<Vec<&str>>().join(" ");
+    let flat = flat.replace(" .", ".");
+    for prefix in ["self.", "engine."] {
+        let mut rest = flat.as_str();
+        while let Some(at) = rest.find(prefix) {
+            let after = &rest[at + prefix.len()..];
+            let name: String = after
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            rest = after;
+            if name.is_empty() {
+                continue;
+            }
+            if after[name.len()..].trim_start().starts_with('(') {
+                continue;
+            }
+            if !fields.contains(&name) && !out.contains(&name) {
+                out.push(name);
+            }
+        }
+    }
+    out
+}
+
+pub fn broken_class(
     body: &str,
     fields: &std::collections::BTreeSet<String>,
 ) -> Vec<String> {
