@@ -210,3 +210,37 @@ MEASURED AFTER THE FIX: the FIRST attempt was ADMITTED.  The gate says ok for th
 three scenarios (the commit works, there is nothing to commit, the commit fails
 twelve times) and the verdict is: the differential gate is OK (1 admitted).  The shell
 and the body of the free tier are IDENTICAL byte by byte.
+
+## 9. THE ROTATION, PROVEN (MEASURED 2026-12-18)
+
+The rotation of the parasite is proven END TO END:
+
+1. the free tier of z.ai was rate-limited (HTTP 429 Rate limit reached);
+2. the task went back to the queue and ANOTHER tier took it (Cohere);
+3. Cohere answered in 7.2 seconds and the body compiled;
+4. the DIFFERENTIAL GATE ADMITTED it:
+
+       ADMITTED: tools/git-commit-retry.sh
+           ok - the scenario the commit works
+           ok - the scenario there is nothing to commit
+           ok - the scenario the commit fails twelve times
+       the differential gate is OK (1 admitted)
+
+So: a free tier writes the Rust, a SPENT tier hands the work over, and the
+gate decides byte by byte.
+
+THE DOORS THAT ARE NOT FREE (and they leave the rotation):
+
+* Together: there is no free trial, the billing asks a minimum credit of 15
+  dollars for the first purchase (5 for the later ones) and the platform is
+  fully prepaid.
+* Fireworks: pay per token from the first request and the usage draws down
+  PREPAID credits (its own pricing page).
+* Mistral: HTTP 402 to every model (a subscription is needed).
+* DeepInfra: HTTP 402 (a positive balance is needed for the inference).
+* Chutes: the account has no chute deployed (every model answers 404).
+* SambaNova: the key works but the free deployment is congested (503 and 429).
+* AI Studio: it answers 403 from this sandbox and 200 from the CI.
+
+The rotation keeps the tiers that ANSWER, and the ones that are spent are
+exhausted at once so the work moves on.
