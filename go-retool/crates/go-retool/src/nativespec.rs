@@ -157,6 +157,27 @@ pub fn bundle(root: &Path, paths: &[String], scenarios_dir: Option<&Path>) -> Re
                 if let Some(body_path) = extra.get("body_path") {
                     row["body_path"] = body_path.clone();
                 }
+                // THE HAND-WRITTEN RULES: the reader walks the lines of a
+                // script, it does not parse the language, so it cannot know
+                // the algorithm of a Python script (its control flow, its
+                // loops, its regular expressions or its arithmetic).  The
+                // file of the scenarios may carry those rules under the key
+                // "rules": EVERY key of "rules" OVERRIDES the key of the
+                // same name of the row, so the rules can complete (or
+                // correct) the spec of the reader.
+                //
+                // WHY IT MATTERS: the parasite writes the body from the spec
+                // alone (it does not see the script), so a spec that does
+                // not carry the rules is a spec that cannot produce the
+                // behavior of the original.  The gate still decides: the
+                // rules are an input, not a verdict.
+                if let Some(reglas) = extra.get("rules") {
+                    if let Some(mapa) = reglas.as_object() {
+                        for (clave, valor) in mapa {
+                            row[clave.as_str()] = valor.clone();
+                        }
+                    }
+                }
             }
         }
         rows.push(row);
@@ -1734,6 +1755,64 @@ pub fn script_user_prompt_with_feedback(row: &Value, feedback: Option<&str>) -> 
     ] {
         let lista = lista_de(&efectos, clave);
         out.push_str(&format!("{titulo}: {}\n", lista.join(", ")));
+    }
+    // THE SCENARIOS: the fake inputs that the differential gate runs (the
+    // arguments, the environment and the files of every one).  The body has
+    // to behave like the original WITH THESE INPUTS: the gate compares the
+    // stdout, the stderr, the exit code and the files of the sandbox byte
+    // by byte.  When the hand-written scenarios carry the expected answer,
+    // it is shown too (the agent measured it running the original).
+    let escenarios = row
+        .get("scenarios")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if !escenarios.is_empty() {
+        out.push_str("\n=== THE SCENARIOS (the fake inputs of the differential gate) ===\n");
+        for escenario in &escenarios {
+            let nombre = escenario.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let argumentos = lista_de(escenario, "args");
+            let entorno = escenario
+                .get("env")
+                .and_then(|v| v.as_object())
+                .map(|mapa| {
+                    mapa.iter()
+                        .map(|(clave, valor)| {
+                            format!("{clave}={}", valor.as_str().unwrap_or_default())
+                        })
+                        .collect::<Vec<String>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            let ficheros = escenario
+                .get("files")
+                .and_then(|v| v.as_array())
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|item| {
+                            let ruta = item.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                            let contenido = item.get("content").and_then(|v| v.as_str()).unwrap_or("");
+                            format!("{ruta} ({} bytes)", contenido.len())
+                        })
+                        .collect::<Vec<String>>()
+                        .join(", ")
+                })
+                .unwrap_or_default();
+            out.push_str(&format!("- {nombre}: args=[{}]", argumentos.join(", ")));
+            if !entorno.is_empty() {
+                out.push_str(&format!(", env={entorno}"));
+            }
+            if !ficheros.is_empty() {
+                out.push_str(&format!(", files=[{ficheros}]"));
+            }
+            out.push('\n');
+            if let Some(esperado) = escenario.get("expected") {
+                let salida = esperado.get("stdout").and_then(|v| v.as_str()).unwrap_or("");
+                let codigo = esperado.get("exit").and_then(|v| v.as_i64()).unwrap_or(0);
+                out.push_str(&format!("  it must print {salida:?} and exit with {codigo}\n"));
+            }
+        }
     }
     let notas = lista_de(row, "notes");
     if !notas.is_empty() {

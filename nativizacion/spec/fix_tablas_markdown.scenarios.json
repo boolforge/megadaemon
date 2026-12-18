@@ -1,0 +1,88 @@
+{
+  "body_path": "crates/herramientas/bodies/fix_tablas_markdown.rs",
+  "sandbox": {
+    "path": "/usr/bin:/bin",
+    "stubs": [],
+    "files": []
+  },
+  "scenarios": [
+    {
+      "name": "the happy path: a row with a duplicated cell is repaired",
+      "args": ["informe.md"],
+      "env": {},
+      "files": [
+        {
+          "path": "informe.md",
+          "content": "# Informe\n\n| Estado | Coste |\n|---|---|\n| OK | 12 |\n| alto | alto | 7 |\n"
+        }
+      ]
+    },
+    {
+      "name": "the failure path: no argument at all",
+      "args": [],
+      "env": {},
+      "files": []
+    },
+    {
+      "name": "the hostile path: a pipe inside a code span and a row with too many cells",
+      "args": ["informe.md"],
+      "env": {},
+      "files": [
+        {
+          "path": "informe.md",
+          "content": "| a | b |\n|---|---|\n| `x|y` |  |\n| p | q | r |\n"
+        }
+      ]
+    },
+    {
+      "name": "the check mode never writes the file",
+      "args": ["informe.md", "--check"],
+      "env": {},
+      "files": [
+        {
+          "path": "informe.md",
+          "content": "| Estado | Coste |\n|---|---|\n| alto | alto | 7 |\n"
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "notes": [
+      "THE ALGORITHM (this is the contract of the original: write it EXACTLY):",
+      "1. If args is empty: print to stdout the TEXT of the module docstring that is written below (with ONE newline at the end) and return 2. Nothing else is printed and nothing is written.",
+      "2. Otherwise the file is args[0] (a path relative to the current directory) and the mode is check when args contains the exact text \"--check\".",
+      "3. Read the file as UTF-8 text. Split it into lines with the character \"\\n\" (a text that ends with a newline has an empty last line).",
+      "4. n_fields(line): the number of pieces when the TRIMMED line is split by the character \"|\" that is NOT preceded by a backslash. The backslash is kept inside the piece.",
+      "5. norm(cell): the two characters backslash+pipe become one pipe, then every run of white space becomes ONE space, then the ends are trimmed.",
+      "6. escapar_pipes(line): walk the characters of the line. If the character is a backslash and the next one is a pipe, copy the two of them and skip the pipe. If the character is a backtick, copy it and count it. If the character is a pipe, write \"\\|\" when the number of backticks seen so far is ODD and \"|\" when it is even. Any other character is copied as it is.",
+      "7. A line that starts with \"|\" (after trimming) is the HEADER of a table when the NEXT line (also trimmed) matches: optional spaces, then a pipe, then one or more characters of (space, colon, pipe or dash), then a pipe, then optional spaces, to the end of the line.",
+      "8. When a header is found: cab is the number of fields of the header. The header and the separator line are written with their pipes escaped. Then every following line that starts with \"|\" is a ROW of that table.",
+      "9. A row whose number of fields is NOT bigger than cab is written with its pipes escaped and it is not counted.",
+      "10. A row whose number of fields IS bigger than cab is REPAIRED: split it (with the same split of the rule 4) into cells. While there are more cells than cab and there is a pair of ADJACENT cells (the index k goes from 1 to the number of cells minus 3) whose normalized texts (the rule 5) are not empty and are equal on their first 50 characters, replace those two cells with the LONGER of the two (when they have the same length the first one wins) and try again.",
+      "11. Then, while there are more cells than cab, remove the FIRST cell (the index goes from 1 to the number of cells minus 2) whose normalized text is empty; when there is none, stop.",
+      "12. The repaired row is written as \"| \" + the cells from the second to the second-to-last (each one trimmed) joined with \" | \" + \" |\", and ONE repaired row is counted.",
+      "13. Every line that is not a row of a table (and every line of the text that is not part of a table) is written with its pipes escaped (the rule 6).",
+      "14. The file is written back with the new text ONLY when the mode is not check AND the new text is different from the old one.",
+      "15. THE RE-VALIDATION (over the NEW text): walk the new lines. A table is a MAXIMAL run of consecutive lines whose trimmed text starts with \"|\". If the run has at least two lines and its SECOND line matches the pattern of the rule 7, the number of fields of every line of the run is computed (the rule 4): when the run has more than ONE different number of fields, the table is MISALIGNED and it is reported with the line number of its FIRST line (the first line of the text is the number 1) and with the sorted list of the different numbers.",
+      "16. The stdout is EXACTLY the line \"filas reparadas: N | tablas desalineadas: M\" (N is the number of repaired rows and M the number of misaligned tables) and then, for the FIRST SIX misaligned tables (in the order they were found), the line \"   linea N [X, Y]\" (the numbers of the list separated by \", \").",
+      "17. The exit code is 1 when there is at least one misaligned table and 0 when there is none.",
+      "THE TEXT OF THE MODULE DOCSTRING (the case of the empty args):",
+      "<<<DOCSTRING>>>"
+    ],
+    "reads": [
+      { "path": "the file of args[0] (a path relative to the current directory)" }
+    ],
+    "writes": [
+      { "path": "the same file, and ONLY when the mode is not check and the text changed" }
+    ],
+    "stdout": [
+      { "text": "filas reparadas: N | tablas desalineadas: M" },
+      { "text": "   linea N [X, Y]" }
+    ],
+    "exit_codes": [
+      { "code": "2", "when": "there is no argument at all: the docstring is printed", "stdout": ["the docstring of the module"], "stderr": [] },
+      { "code": "1", "when": "there is at least one misaligned table", "stdout": [], "stderr": [] },
+      { "code": "0", "when": "the file was processed and every table is aligned", "stdout": [], "stderr": [] }
+    ]
+  }
+}
