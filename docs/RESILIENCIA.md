@@ -264,3 +264,37 @@ tunnel (it only kills `cloudflared`).
 
 ---
 
+
+---
+
+## 9. The native tunnel guardian: a merge that is PENDING (measured 2026-12-18)
+
+The branch `origin/feat/watchdog-tunel-v2` (commits `2f889c9d` and `8d148f62`)
+replaces the **528-line shell watchdog** of the tunnel with the native crate
+(`crates/tunnel-watchdog`), and it is the right direction: the shell is the
+fallback of a native tool, never the tool.
+
+It is **not merged yet**, and the reason is measured, not guessed:
+
+```
+$ git cherry-pick 2f889c9d 8d148f62
+CONFLICT (content): Merge conflict in crates/tunnel-watchdog/src/lib.rs
+CONFLICT (content): Merge conflict in deploy/98-cloudflared.sh
+CONFLICT (content): Merge conflict in deploy/instalador-megadaemon.sh
+CONFLICT (content): Merge conflict in deploy/tunnel-watchdog.sh   (the deletion)
+CONFLICT (content): Merge conflict in rust-core/src/stack.rs
+CONFLICT (content): Merge conflict in tools/nativo-allowlist.txt
+```
+
+The branch is from 2026-11-30 and `main` moved three weeks after it, so the
+conflicts are in the wiring (the stack, the installer and the allowlist of the
+shell).  The resolution has to decide ONE thing: which script the phone runs
+now.  The answer is measured on the phone (2026-12-18): the megadaemon stack
+is **retired** on this device (`/data/adb/service.d/99-megadaemon.sh` is
+`99-megadaemon.sh.completo`) and the live stack is the **bridge**
+(`99-agy-bridge.sh` + the connector of `agy-bridge`).  So the merge has to
+wire the native guardian to the tunnel of the BRIDGE, not to the retired
+supervisor.
+
+The tree was left clean on purpose: a half-resolved merge is worse than a
+recorded task.
