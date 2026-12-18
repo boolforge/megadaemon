@@ -425,6 +425,12 @@ pub fn providers() -> &'static [Provider] {
             name: "together",
             shape: Shape::OpenAi,
             base: "https://api.together.xyz/v1/chat/completions",
+            // MEASURED (2026-12-18, the billing of the provider itself):
+            // Together does NOT offer a free trial.  The account needs a
+            // minimum credit purchase of 15 dollars for the first one (5 for
+            // the later ones) and the platform is fully prepaid: it is NOT a
+            // free tier, so it leaves the rotation of the CI.  The endpoint
+            // without a key answers HTTP 401 (the route is the right one).
             model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
             env: Some("TOGETHER_API_KEY"),
             signup: true,
