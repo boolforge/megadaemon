@@ -136,10 +136,20 @@ pub fn providers() -> &'static [Provider] {
             name: "openrouter",
             shape: Shape::OpenAi,
             base: "https://openrouter.ai/api/v1/chat/completions",
-            model: "meta-llama/llama-3.3-70b-instruct:free",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (meta-llama/llama-3.3-70b-instruct:free) is GONE:
+            // the endpoint answers HTTP 404 "This model is unavailable for
+            // free.  The paid version is available now".  The account
+            // offers 17 free models (the list of /models answers 477) and the
+            // free ones that answer are nvidia/nemotron-3-ultra-550b-a55b:free
+            // (200 in 2.8 s), liquid/lfm-3-1.7b:free (0.3 s), recursive/flint-v1.1:free
+            // and openrouter/free (the router picks one).  The key also has
+            // a budget of 100 dollars of its own.
+            model: "nvidia/nemotron-3-ultra-550b-a55b:free",
             env: Some("OPENROUTER_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // The free tier of OpenRouter: 20 requests per minute.
+            pace_secs: 3,
             endpoint_env: None,
             model_env: None,
         },
