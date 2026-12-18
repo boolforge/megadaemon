@@ -119,7 +119,15 @@ jobs:
           fi
           rm -rf /tmp/parasite
           mkdir -p /tmp/parasite
-          "$BIN" --llm-plan ${CORE_FLAG} --spec "$SPEC" --out-dir /tmp/parasite/bodies --report /tmp/parasite/llm_report.json --workers "$WORKERS" --provider "$PROVIDERS" --budget-seconds "$BUDGET"
+          CORPUS_FLAG=""
+          if [ -f artifacts/re/oracle/expected.json ] && "$BIN" --help 2>&1 | grep -q -- '--corpus'; then
+            # THE CORPUS OF THE ORACLE: the prompt carries the exact answer of
+            # the original and the admission compares the body with it.
+            CORPUS_FLAG="--corpus artifacts/re/oracle/expected.json"
+          else
+            echo "::notice::the corpus of the oracle is not here: the parasite will guess the answer"
+          fi
+          "$BIN" --llm-plan ${CORE_FLAG} ${CORPUS_FLAG} --spec "$SPEC" --out-dir /tmp/parasite/bodies --report /tmp/parasite/llm_report.json --workers "$WORKERS" --provider "$PROVIDERS" --budget-seconds "$BUDGET"
           echo '::notice::the report of the free LLMs:'
           head -c 800 /tmp/parasite/llm_report.json || true
       - name: 'the bodies are wired into the port'
