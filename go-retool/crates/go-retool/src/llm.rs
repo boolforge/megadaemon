@@ -376,10 +376,15 @@ pub fn providers() -> &'static [Provider] {
             name: "chutes",
             shape: Shape::OpenAi,
             base: "https://api.chutes.ai/v1/chat/completions",
-            model: "chutes-ai/llama-3.3-70b",
+            // MEASURED (2026-12-18, with the key of the owner): the id of a
+            // chute is chutes/<the model or the id of the chute> (the OWN
+            // documentation).  The account answers HTTP 404 "Not Found" to
+            // every one of them: a chute has to be DEPLOYED in the account
+            // before the parasite can ask it.
+            model: "chutes/Qwen/Qwen3-Coder-30B-A3B",
             env: Some("CHUTES_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 2,
             endpoint_env: None,
             model_env: None,
         },
@@ -387,10 +392,16 @@ pub fn providers() -> &'static [Provider] {
             name: "sambanova",
             shape: Shape::OpenAi,
             base: "https://api.sambanova.ai/v1/chat/completions",
-            model: "Meta-Llama-3.3-70B-Instruct",
+            // MEASURED (2026-12-18, with the key of the owner): the account
+            // has FOUR models (GLM-5.3, MiniMax-M3.1-Flash, gemma-4-31B-it
+            // and gpt-oss-120b) and the id of the catalog is gone (HTTP 404).
+            // The free deployment is CONGESTED (503 "no serving capacity on
+            // this deployment for your plan" and 429 "high demand"), so the
+            // tier is paced generously.
+            model: "gpt-oss-120b",
             env: Some("SAMBANOVA_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 5,
             endpoint_env: None,
             model_env: None,
         },
@@ -398,7 +409,12 @@ pub fn providers() -> &'static [Provider] {
             name: "deepinfra",
             shape: Shape::OpenAi,
             base: "https://api.deepinfra.com/v1/chat/completions",
-            model: "meta-llama/Llama-3.3-70B-Instruct",
+            // MEASURED (2026-12-18, with the key of the owner): the key works
+            // (the list of the models answers 200 with 163 models) but the
+            // INFERENCE answers HTTP 402 "You need positive balance to do
+            // inference": DeepInfra is not a free tier until the account has
+            // a balance, so it leaves the rotation of the CI.
+            model: "Qwen/Qwen2.5-Coder-32B-Instruct",
             env: Some("DEEPINFRA_API_KEY"),
             signup: true,
             pace_secs: 0,

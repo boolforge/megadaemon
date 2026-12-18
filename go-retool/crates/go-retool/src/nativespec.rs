@@ -1442,6 +1442,43 @@ pub fn script_prompt_of_with_feedback(
     }
 }
 
+/// The body that the differential gate ADMITTED (the reference of the model).
+///
+/// MEASURED (2026-12-18): the admitted bodies live in the tree
+/// (crates/herramientas/bodies/<stem>.rs) and they are the only bodies that
+/// the model can copy without inventing an API.
+fn admitted_example_of(row: &Value) -> Option<String> {
+    let path = campo(row, "path");
+    if path.is_empty() {
+        return None;
+    }
+    let stem = stem_of(&path);
+    // The bodies live in the tree: the parasite can run from the root of the
+    // repository OR from inside a crate, so the root is searched upwards.
+    let mut bases: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        let mut dir = cwd.as_path();
+        for _ in 0..5 {
+            bases.push(dir.join("crates/herramientas/bodies"));
+            bases.push(dir.join("nativizacion/bodies/script_bodies"));
+            match dir.parent() {
+                Some(parent) => dir = parent,
+                None => break,
+            }
+        }
+    }
+    for base in bases {
+        let candidate = base.join(format!("{stem}.rs"));
+        if let Ok(text) = std::fs::read_to_string(&candidate) {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// The text of a key of the spec (a number is a text too).
 fn campo(row: &Value, key: &str) -> String {
     match row.get(key) {
@@ -1498,6 +1535,26 @@ pub fn script_user_prompt_with_feedback(row: &Value, feedback: Option<&str>) -> 
          - the value that you return IS the exit code of the script\n\
          - you may ONLY use the standard library\n",
     );
+    // MEASURED (2026-12-18, the loop of Cohere): the four attempts of the
+    // parasite were rejected with FOUR different compile errors (Stdio:
+    // From<Vec<u8>> is not satisfied, Stdio: From<&mut File> is not
+    // satisfied, cannot find module or crate `rand`) and the rejection went
+    // back to the model every time: the model does NOT know the API of the
+    // harness, it invents one.  The prompt says the standard library only,
+    // but a body that COMPILED is worth a thousand rules: the admitted body
+    // of the tree is shown here as the reference.
+    if let Some(ejemplo) = admitted_example_of(row) {
+        out.push_str("\n=== A BODY THAT WAS ADMITTED (it compiles and it is the original) ===\n");
+        out.push_str(&ejemplo);
+        out.push('\n');
+        out.push_str(
+            "- copy its shape: it uses the standard library only, it writes the\n\
+             files with std::fs and it starts the programs with std::process::Command\n\
+             - to capture the output of a program: Stdio::piped() and read the pipe,\n\
+             or a file with std::fs::File::create and Stdio::from(file)\n\
+             - there is NO crate: no rand, no serde, no itertools, no regex\n",
+        );
+    }
     out.push_str("\n=== THE ARGUMENTS ===\n");
     let argumentos = row
         .get("arguments")
@@ -1957,6 +2014,28 @@ mod tests_sanitizar {
     /// the imports INSIDE the function and repeats them THERE (the ones that
     /// were outside the signature were not the duplicated ones).  The same
     /// import twice in the same scope is a compile error.
+    /// MEASURED (2026-12-18): the four attempts of the parasite were
+    /// rejected with four different compile errors because the model does NOT
+    /// know the API of the harness.  The prompt now carries the body that was
+    /// ADMITTED (the only body the model can copy without inventing an API).
+    #[test]
+    fn el_prompt_lleva_un_cuerpo_que_compila() {
+        let row = serde_json::json!({
+            "path": "tools/git-commit-retry.sh",
+            "kind": "shell",
+            "lines": 15,
+        });
+        let prompt = script_user_prompt(&row);
+        assert!(
+            prompt.contains("A BODY THAT WAS ADMITTED"),
+            "the prompt does not carry the reference: {prompt}"
+        );
+        assert!(
+            prompt.contains("there is NO crate"),
+            "the prompt does not say that there is no crate"
+        );
+    }
+
     #[test]
     fn el_import_repetido_dentro_de_la_funcion_solo_se_escribe_una_vez() {
         let answer = "fn run(args: &[String]) -> i32 {\n    use std::fs::File;\n    use std::fs::File;\n    use std::process::Command;\n    use std::process::Command;\n    let _ = args.len();\n    0\n}\n";

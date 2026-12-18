@@ -34,7 +34,7 @@ on:
         # and OpenRouter answered 0 of 76 requests.  nvidia is in the list
         # because ONE key opens 33 models; when the secret is not there, the
         # provider is skipped and the report says so.
-        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,deepinfra,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter'
+        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter'
         required: false
       workers:
         description: 'How many LLM calls in parallel'
@@ -174,7 +174,7 @@ jobs:
         run: |
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
-          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,deepinfra,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter}
+          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter}
           WORKERS=${WORKERS:-4}
           BUDGET=${BUDGET:-2400}
           CORE_FLAG=${CORE:+--core}
@@ -373,7 +373,7 @@ jobs:
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
           GATE=crates/gates/target/release/md-gates diferencial
-          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,deepinfra,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter}
+          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter}
           WORKERS=${WORKERS:-2}
           BUDGET=${BUDGET:-900}
           ATTEMPTS=${ATTEMPTS:-3}
