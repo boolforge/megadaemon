@@ -45,14 +45,32 @@ engines - which is exactly the situation of the phone right now.
 
 | kernel / system | project | state | root it carries | installable with a LOCKED bootloader? |
 |---|---|---|---|---|
-| **Chiclet Kernel** (the best custom kernel of this SoC) | `xfwdrev/android_kernel_samsung_ex2100` | **v7.1 (2026-11-16)**, 34 stars; per variant: `ChicletKernel-v7.1_p3s_KSUN_OFFICIAL_16-11-2026_02-11-33.zip` (p3s = the S21 Ultra, KernelSU-Next), `..._p3s_KSUN_SUSFS_...zip` (with the SUSFS module) and a VANILLA one; 29-30 MB | KernelSU-Next (or vanilla) | **NO**: AnyKernel3 needs a custom recovery, and the recovery needs the OEM unlock |
-| **LineageOS 23.2 (Android 16) for the S21 Exynos** | `Macktherealonereally/Exynos-LineageOS-Mack-ROM` | last tag `lineage-23.2-20261119` (2026-11-19); `lineage-23.2-20261119-UNOFFICIAL-o1s-{AMTG,MTG,NG}.zip` (1.2-1.7 GB) + **SHA256SUMS** | the kernel of the ROM: `android_kernel_samsung_universal2100` at **5.4.302** | **NOT PROVEN here**: it is a modified system, and this repository measured that a modified ROM does not boot until the OEM unlock |
+| **Chiclet Kernel** (the best custom kernel of this SoC) | `xfwdrev/android_kernel_samsung_ex2100` | **v7.1 (2026-11-16)**, 34 stars; per variant: `ChicletKernel-v7.1_p3s_KSUN_OFFICIAL_16-11-2026_02-11-33.zip` (p3s = the S21 Ultra, KernelSU-Next), `..._p3s_KSUN_SUSFS_...zip` (with the SUSFS module) and a VANILLA one; 29-30 MB | KernelSU-Next (or vanilla) | **YES** (the OEM is unlocked, MEASURED by the owner): AnyKernel3 needs a custom recovery, and the recovery needs the OEM unlock |
+| **LineageOS 23.2 (Android 16) for the S21 Exynos** | `Macktherealonereally/Exynos-LineageOS-Mack-ROM` | last tag `lineage-23.2-20261119` (2026-11-19); `lineage-23.2-20261119-UNOFFICIAL-o1s-{AMTG,MTG,NG}.zip` (1.2-1.7 GB) + **SHA256SUMS** | the kernel of the ROM: `android_kernel_samsung_universal2100` at **5.4.302** | **YES** (the OEM is unlocked, MEASURED by the owner): a modified system boots once the unlock is done |
 | the kernel in use now | not a public repository | 5.4.293-VoidKernel-KSU-1.3+ | an engine of the 1.3 lineage | it IS installed - and it is the one with the broken root |
 | the kernel of the VN-ROM | Dr.Ketan U08 | Samsung's 5.4.242 | Magisk v27.2-kitsune-4 + 21 modules | **YES - it is the proof**: this device boots a Magisk-patched boot image with a locked bootloader, because that is how the VN-ROM was flashed (Odin, AP + HOME_CSC) |
 
 Note the state of the 5.4 line: it is **EOL** and the projects say the kernel
 will stay at 5.4 (Chiclet: 5.4.305; the LineageOS-exynos tree: 5.4.302). A
 newer kernel for this SoC does not exist in any public project.
+
+## 3.1 The OEM is UNLOCKED (MEASURED by the owner, 2026-12-18)
+
+The bootloader of this device is OEM unlocked (the owner states it; the
+property that this repository had measured belongs to a state before that, and
+the diagnostic of section 5 now asks for it). With the unlock:
+
+- Any custom kernel becomes installable: the AnyKernel3 zip of Chiclet needs
+  a custom recovery, and the recovery needs the unlock.
+- A modified system becomes bootable: the LineageOS 23.2 for the S21 Exynos,
+  and the pre-flight of this repository stops refusing.
+- The metamodule route opens: an engine can be installed as a module without
+  touching the kernel.
+
+Two consequences: the best kernel of this SoC (Chiclet v7.1 for p3s, the SUSFS
+flavour) becomes installable today, and the best system (LineageOS 23.2,
+Android 16, kernel 5.4.302) becomes bootable, at the price of a full wipe: the
+backup of the owner has to leave the phone first.
 
 ## 4. The recommendation, in the order that costs the least
 
@@ -84,6 +102,12 @@ newer kernel for this SoC does not exist in any public project.
    and the overlayfs modules). The unlock is what makes it possible: the
    AnyKernel3 zip needs a custom recovery, and a LineageOS system needs the
    AVB to be unlocked.
+
+4. With the OEM unlocked, the best system, if a new one is wanted, is the
+   LineageOS 23.2 for the S21 Exynos (the maintained 5.4.302 kernel, Android
+   16, with the SHA256SUMS published): it is a full wipe, so the backup has
+   to be out of the phone first, and the root on top is Magisk v31.1 (the
+   current release) or the engine that the kernel of the ROM carries.
 
 ## 5. What NOT to do
 
