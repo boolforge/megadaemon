@@ -1,0 +1,66 @@
+{
+  "sandbox": {
+    "path": "/usr/bin:/bin",
+    "stubs": [
+      {
+        "name": "git",
+        "script": "case \"$1\" in\n  add)\n    # the add of the original always succeeds\n    exit 0\n    ;;\n  commit)\n    # the answer of the commit depends on the scenario\n    case \"$GIT_MODE\" in\n      ok)\n        exit 0\n        ;;\n      nothing)\n        echo \"nothing to commit, working tree clean\" >&2\n        exit 1\n        ;;\n      fail)\n        echo \"fatal: could not commit\" >&2\n        exit 1\n        ;;\n    esac\n    ;;\nesac\nexit 0\n"
+      },
+      {
+        "name": "sleep",
+        "script": "exit 0\n"
+      }
+    ],
+    "files": []
+  },
+  "scenarios": [
+    {
+      "name": "the commit works",
+      "args": [
+        "mensaje de prueba",
+        "a.txt"
+      ],
+      "env": {
+        "GIT_MODE": "ok"
+      },
+      "files": [
+        {
+          "path": "a.txt",
+          "content": "hola\n"
+        }
+      ]
+    },
+    {
+      "name": "there is nothing to commit",
+      "args": [
+        "mensaje de prueba",
+        "a.txt"
+      ],
+      "env": {
+        "GIT_MODE": "nothing"
+      },
+      "files": [
+        {
+          "path": "a.txt",
+          "content": "hola\n"
+        }
+      ]
+    },
+    {
+      "name": "the commit fails twelve times",
+      "args": [
+        "mensaje de prueba",
+        "a.txt"
+      ],
+      "env": {
+        "GIT_MODE": "fail"
+      },
+      "files": [
+        {
+          "path": "a.txt",
+          "content": "hola\n"
+        }
+      ]
+    }
+  ]
+}

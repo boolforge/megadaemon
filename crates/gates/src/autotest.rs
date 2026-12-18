@@ -8,9 +8,8 @@
 // ! anything (the same mistake, not repeated).
 
 use crate::{
-    arnes, escapes, higiene, knobs, lang, lex, mod_duplicados, nativo, propietario, secretos,
-    sintaxis, tests_vivos, ui,
-    unsafe_gate, yaml,
+    arnes, diferencial, escapes, higiene, knobs, lang, lex, mod_duplicados, nativo, propietario,
+    secretos, sintaxis, tests_vivos, ui, unsafe_gate, yaml,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -126,6 +125,13 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
         let rc = nativo::cmd(&[], &raiz_ok);
         out.push(("nativo-acepta", rc == ExitCode::SUCCESS));
     }
+
+    // --- the differential gate: a body that is NOT the original is REJECTED
+    //
+    // MEASURED (2026-12-18): the gate that admits the bodies of the parasite
+    // has to have teeth: it runs the original and the Rust body with the same
+    // fake inputs and compares them byte by byte.
+    out.push(("diferencial", diferencial::self_test()));
 
     // --- the unsafe ratchet: a file that grows past its ceiling -----------
     {

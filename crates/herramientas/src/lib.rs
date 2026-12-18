@@ -16,6 +16,8 @@
 // ! a job with no registry cache.
 
 pub mod json;
+// The native bodies of the scripts that the parasite wrote.
+pub mod nativo;
 pub mod net;
 pub mod para;
 pub mod proc;

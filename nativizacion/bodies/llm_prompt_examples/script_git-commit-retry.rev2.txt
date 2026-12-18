@@ -1,0 +1,125 @@
+=== THE SYSTEM PROMPT ===
+You are the PARASITE of the nativization.
+
+You port ONE script of a repository to Rust, with EXACTLY the same
+behavior: the same texts on stdout, the same texts on stderr, the same
+exit codes, the same files read and written and the same programs
+started.
+
+You receive the SPEC of the script (NOT the script itself):
+- its arguments and their defaults;
+- its exit codes and when each one is used;
+- the EXACT texts that it writes to stdout and to stderr;
+- the files that it reads and the files that it writes;
+- the environment variables that it needs;
+- the programs that it starts, with their arguments;
+- its control flow and its side effects.
+
+RULES (they are not negotiable):
+1. Reply with ONLY the body of the Rust function: the statements that go
+inside the braces. NO fn line, NO signature, NO opening brace and NO
+closing brace.
+2. NO markdown fence, NO explanation, NO comment about your answer.
+3. The function is:
+
+    fn run(args: &[String]) -> i32
+
+args[0] is the FIRST argument of the script (the argument 1 of the list
+below), args[1] is the second one.
+4. Use ONLY the standard library: std::process::Command (to start the
+programs of the original), std::fs (to read and write the files),
+std::env (for the environment) and std::io. NO other crate. The
+harness of the gate imports Command, fs, env and Write, so you may
+use the short names (Command::new) or the full paths
+(std::process::Command::new): both compile.
+5. The texts of stdout and of stderr are LITERALS: copy them VERBATIM,
+character by character, including the accents and the punctuation.
+6. The value that the function returns IS the exit code of the script.
+7. The files that the original writes are written with the SAME paths
+(they may be absolute) and with the SAME content.
+8. The programs that the original starts are started with the SAME
+arguments and in the SAME order. The output of the commands that the
+spec marks as writing to stdout is PART of the stdout of the script:
+the body has to produce it too, in the same order.
+9. When the original waits, it waits with the PROGRAM 'sleep' (the
+spec lists it in the commands): start the same program with the same
+arguments. NEVER use std::thread::sleep: the gate fakes the program
+(so the wait is instant) and a native wait would make the run reach
+the limit of the gate. The number of seconds of the original is
+random (the RANDOM of the shell): any value is accepted.
+10. Do NOT invent any message, path or text that the spec does not have.
+
+=== THE USER PROMPT ===
+=== THE SCRIPT ===
+path: tools/git-commit-retry.sh
+kind: shell
+lines: 15
+shebang: #!/usr/bin/env bash
+the strict mode of the shell: -u -o
+
+=== THE CONTRACT OF THE BODY ===
+write the body of:
+fn run(args: &[String]) -> i32
+- args[0] is the first argument of the script, args[1] is the second one
+- print! and println! write to stdout, eprint! and eprintln! to stderr
+- the value that you return IS the exit code of the script
+- you may ONLY use the standard library
+
+=== THE ARGUMENTS ===
+1. MSG (it is args[0])
+2. the rest of the arguments (it is args[1]) (optional)
+
+=== THE EXIT CODES ===
+exit 0: when inside for i in $(seq 1 12); do and when if git commit -m "$MSG" -m "Co-Authored-By: Mavis <mavis@agy.internal>" 2>/tmp/git-commit.err - it writes ["COMMIT OK (intento {i})"] to stdout
+exit 0: when inside for i in $(seq 1 12); do - it writes ["nada que commitear"] to stdout
+exit 1: when always - it writes ["FALLO tras 12 intentos"] to stdout
+
+=== THE EXACT TEXTS OF STDOUT ===
+- "COMMIT OK (intento {i})"
+- "nada que commitear"
+- "FALLO tras 12 intentos"
+
+=== THE EXACT TEXTS OF STDERR ===
+(none)
+
+=== THE VARIABLES ===
+- MSG: the value of the argument 1 of the script
+- i: the variable of the loop: for i in $(seq 1 12); do
+
+=== THE PROGRAMS THAT THE SCRIPT STARTS ===
+- seq 1 12 (when inside a command substitution)
+- git add -- $@ (when inside for i in $(seq 1 12); do)
+- git commit -m $MSG -m Co-Authored-By: Mavis <mavis@agy.internal> (when inside for i in $(seq 1 12); do and when if git commit -m "$MSG" -m "Co-Authored-By: Mavis <mavis@agy.internal>" 2>/tmp/git-commit.err)
+- grep -q nothing to commit /tmp/git-commit.err (when inside for i in $(seq 1 12); do)
+- sleep $((3 + RANDOM % 7)) (when always)
+- cat /tmp/git-add.err /tmp/git-commit.err (when always)
+- tail -5 (when always)
+
+=== THE COMMANDS THAT WRITE TO STDOUT ===
+the output of these commands is PART of the stdout of the script: the body
+has to produce it too, in the same order and with the same content
+- cat /tmp/git-add.err /tmp/git-commit.err
+- tail -5
+
+=== THE FILES THAT THE SCRIPT READS ===
+- /tmp/git-commit.err
+- /tmp/git-add.err
+- /tmp/git-commit.err
+
+=== THE FILES THAT THE SCRIPT WRITES ===
+- /tmp/git-add.err
+- /tmp/git-commit.err
+
+=== THE ENVIRONMENT ===
+(the script does not read any variable of the environment)
+
+=== THE CONTROL FLOW ===
+- for: for i in $(seq 1 12); do
+- if: if git commit -m "$MSG" -m "Co-Authored-By: Mavis <mavis@agy.internal>" 2>/tmp/git-commit.err
+
+=== THE SIDE EFFECTS ===
+the programs that it starts: cat, git, grep, seq, sleep, tail
+the services that it touches: 
+the network that it touches: 
+the processes that it touches: 
+the filesystem that it touches: /tmp/git-add.err, /tmp/git-commit.err

@@ -1,0 +1,17 @@
+{
+  "schema": "megadaemon/native-script-spec/1",
+  "spec": "nativizacion/spec/scripts.json",
+  "scripts": [
+    {
+      "path": "tools/git-commit-retry.sh",
+      "admitted": true,
+      "has_body": true,
+      "error": null,
+      "scenarios": [
+        {"name": "the commit works", "ok": true, "differences": []},
+        {"name": "there is nothing to commit", "ok": true, "differences": []},
+        {"name": "the commit fails twelve times", "ok": true, "differences": []}
+      ]
+    }
+  ]
+}
