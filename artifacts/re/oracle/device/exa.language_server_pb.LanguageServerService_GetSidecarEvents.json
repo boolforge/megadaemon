@@ -1,0 +1,15 @@
+{
+ "rpc": "exa.language_server_pb.LanguageServerService/GetSidecarEvents",
+ "protocol_path": "/exa.language_server_pb.LanguageServerService/GetSidecarEvents",
+ "captured_on": "the phone (the ORIGINAL engine, standalone on 127.0.0.1:45159, the state of the device)",
+ "captured_at_utc": "2026-12-18T00:08:49.831813+00:00",
+ "status": 200,
+ "content_type": "application/proto",
+ "bytes_len": 18,
+ "bytes_hex": "0a0708a3e0a4aba8340a0708f2e0a4aba834",
+ "sha256": "d9462b3294a53b98cbbd4a35c35ae985eb4f0b8e72a3ef391a6e06aa14350c2b",
+ "emulated_answer_bytes_len": 54,
+ "note": "the answer of the device with its real state; the emulated run answers empty here",
+ "command": "curl -sk --max-time 4 -X POST https://127.0.0.1:45159/exa.language_server_pb.LanguageServerService/GetSidecarEvents -H 'Content-Type: application/proto' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' --data-binary ''",
+ "state_dependent": true
+}

@@ -1,0 +1,15 @@
+{
+ "rpc": "exa.language_server_pb.LanguageServerService/HasAuthToken",
+ "protocol_path": "/exa.language_server_pb.LanguageServerService/HasAuthToken",
+ "captured_on": "the phone (the ORIGINAL engine, standalone on 127.0.0.1:45159, the state of the device)",
+ "captured_at_utc": "2026-12-18T00:08:49.354537+00:00",
+ "status": 200,
+ "content_type": "application/proto",
+ "bytes_len": 2,
+ "bytes_hex": "0801",
+ "sha256": "fb8da7eb5b1b399e7321179dac9e9f65773d7331e1e30554e3911e4325e1ef19",
+ "emulated_answer_bytes_len": 0,
+ "note": "the answer of the device with its real state; the emulated run answers empty here",
+ "command": "curl -sk --max-time 4 -X POST https://127.0.0.1:45159/exa.language_server_pb.LanguageServerService/HasAuthToken -H 'Content-Type: application/proto' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' --data-binary ''",
+ "state_dependent": true
+}

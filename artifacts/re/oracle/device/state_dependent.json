@@ -1,0 +1,195 @@
+{
+ "captured_at_utc": "2026-12-18T00:08:56.920914+00:00",
+ "note": "the answers of the ORIGINAL engine ON THE PHONE (the state of the device). The rows with state_dependent=true are the ones where the device answers differently from the emulated run; the others differ only in the web bundle (the SPA index of the device is 3354 bytes, the one of the emulated run 3353).",
+ "rows": [
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/BroadcastConversationDeletion",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/CheckTerminalShellSupport",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/EditNotebook",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/EndAudioRecording",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/ExecuteCommand",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/ExecuteNotebook",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/FindAllReferences",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/FocusIDEWindow",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.extension_server_pb.ExtensionServerService/IsAgentManagerEnabled",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.host_bridge_pb.HostBridgeService/GetUpdateStatus",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/CreateTerminal",
+   "device_bytes": 89,
+   "emulated_bytes": 137,
+   "sha256": "0cfac4d62d5fcefe06ce06100ccda68a22e1ff109f21fa2ec5871907adeb2e8d",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GenerateEnvironmentName",
+   "device_bytes": 25,
+   "emulated_bytes": 29,
+   "sha256": "a70dbf2c14c69a3fa99f922d6b5b8111c523c728e01c72d3ece4991775cc49f2",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetAllPlugins",
+   "device_bytes": 1128568,
+   "emulated_bytes": 0,
+   "sha256": "a1883e871106da2d8ef6ba1e4e924ddf27cc5a4c343c8093d79b282473bef83a",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetAllRules",
+   "device_bytes": 9112,
+   "emulated_bytes": 0,
+   "sha256": "e7f969f9aa60e670634055478350d426a2c903c59a5f64d2fceda3b4d1eaa7a7",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetAllSkills",
+   "device_bytes": 1168119,
+   "emulated_bytes": 58376,
+   "sha256": "b1dd8c55e192730b5cf32d22dd3c426c7375096c8590147e1bb67b127cb5e46e",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetCustomizationStates",
+   "device_bytes": 22445,
+   "emulated_bytes": 936,
+   "sha256": "9ddfe01d899bf489d0fad3034deaf044a4ff8fbafdbfaf8dc1ea702a9d097ee5",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetDebugDiagnostics",
+   "device_bytes": 74864,
+   "emulated_bytes": 71960,
+   "sha256": "f2ca2d8ba114eb7a44ee4651443a0bf4d922b993d24b5a904648fc56655a7028",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetMcpServerStates",
+   "device_bytes": 67907,
+   "emulated_bytes": 0,
+   "sha256": "93bb7dfd265dba6b0d21dcdde2ae47a192fc61ce15aeae214da35cecbb1796fe",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetSidecarEvents",
+   "device_bytes": 18,
+   "emulated_bytes": 54,
+   "sha256": "d9462b3294a53b98cbbd4a35c35ae985eb4f0b8e72a3ef391a6e06aa14350c2b",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetSidecars",
+   "device_bytes": 1382,
+   "emulated_bytes": 0,
+   "sha256": "7062dec66b9c4394909a84857918efa9b5453b8c02504b0c0b2549e0f11aad19",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/GetTokenBase",
+   "device_bytes": 4907,
+   "emulated_bytes": 20,
+   "sha256": "fc4ac7c2b9b3d5de86c85219c470e48b7c78489ee2efe2f9f3f64489d76e0fd4",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/HasAuthToken",
+   "device_bytes": 2,
+   "emulated_bytes": 0,
+   "sha256": "fb8da7eb5b1b399e7321179dac9e9f65773d7331e1e30554e3911e4325e1ef19",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.language_server_pb.LanguageServerService/ListTerminals",
+   "device_bytes": 0,
+   "emulated_bytes": 274,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "state_dependent": true
+  },
+  {
+   "rpc": "exa.plugin_context_pb.ContextProviderService/Probe",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.plugin_context_pb.ContextProviderService/ResolveUri",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "exa.plugin_context_pb.ContextProviderService/Search",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  },
+  {
+   "rpc": "google3.third_party.S2AService/SetUpSession",
+   "device_bytes": 3354,
+   "emulated_bytes": 3353,
+   "sha256": "5866d3469e9de373d898bb23a5c2b2d6ab9106f401bb72811e719a8f4a3309c4",
+   "state_dependent": false
+  }
+ ]
+}
