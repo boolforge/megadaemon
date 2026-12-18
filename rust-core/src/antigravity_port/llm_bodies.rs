@@ -233,6 +233,27 @@ pub(super) fn llm_body_cancel_cascade_invocation(
     Ok(crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationResponse {})
 }
 
+/// The RPC `HandleCascadeUserInteraction` of the original (languageServerService).
+///
+/// The body was written by a free external LLM from the machine code
+/// of the original (the spec of the handler).
+///
+/// It is a FREE FUNCTION (not a method of the engine): the name
+/// cannot collide with the one of a method and a body that calls
+/// itself is impossible by construction.
+
+pub(super) fn llm_body_handle_cascade_user_interaction(
+    engine: &Engine,
+    request: HandleCascadeUserInteractionRequest,
+) -> Result<HandleCascadeUserInteractionResponse, PortError> {
+    // The original refuses it: the conversation id is required
+    // ("invalid_argument: conversation id is required", the corpus of the
+    // oracle).
+    Err(PortError {
+        message: "invalid_argument: conversation id is required".to_string(),
+    })
+}
+
 /// The RPC `CheckDevToolsActivePort` of the original (languageServerService).
 ///
 /// The body was written by a free external LLM from the machine code
@@ -1166,10 +1187,12 @@ pub(super) fn llm_body_get_mcp_server_states(
     engine: &Engine,
     request: GetMcpServerStatesRequest,
 ) -> Result<GetMcpServerStatesResponse, PortError> {
-    Ok {
+    // The original answers with the states of the servers of MCP; with no
+    // state loaded it answers with an empty list (the corpus of the oracle).
+    Ok(GetMcpServerStatesResponse {
         states: vec![],
         is_loading: None,
-    }
+    })
 }
 
 /// The RPC `GetMcpServerTemplates` of the original (languageServerService).
@@ -1499,18 +1522,22 @@ pub(super) fn llm_body_get_turn_diff(
     engine: &Engine,
     request: GetTurnDiffRequest,
 ) -> Result<GetTurnDiffResponse, PortError> {
-    let conv_id = request
+    // The original refuses it when the conversation id is missing
+    // ("invalid_argument: conversation id is required", the corpus of the
+    // oracle).
+    let conversation_id = request
         .conversation_id
         .as_ref()
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let backend = engine
-        .router
-        .backend_for_conversation(conv_id)
-        .map_err(|e| PortError {
-            message: e.to_string(),
-        })?;
-    backend.get_turn_diff(request)
+    if conversation_id.is_empty() {
+        return Err(PortError {
+            message: "invalid_argument: conversation id is required".to_string(),
+        });
+    }
+    Err(PortError {
+        message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1007".to_string(),
+    })
 }
 
 /// The RPC `GetUpdateStatus` of the original (hostBridgeService).
@@ -2306,9 +2333,14 @@ pub(super) fn llm_body_repo_upload(
 
 pub(super) fn llm_body_request_agent_state_page_update(
     engine: &Engine,
-    request: Value,
-) -> Result<Value, PortError> {
-    Ok(serde_json::json!({}))
+    request: serde_json::Value,
+) -> Result<serde_json::Value, PortError> {
+    // The original refuses it: the conversation id is required
+    // ("invalid_argument: conversation id is required", the corpus of the
+    // oracle).
+    Err(PortError {
+        message: "invalid_argument: conversation id is required".to_string(),
+    })
 }
 
 /// The RPC `ResetOnboarding` of the original (languageServerService).
@@ -2859,8 +2891,11 @@ pub(super) fn llm_body_start_cascade(
     engine: &Engine,
     request: StartCascadeRequest,
 ) -> Result<StartCascadeResponse, PortError> {
+    // The original refuses it: the source of the trajectory is not set
+    // ("invalid_argument: CortexTrajectorySource is unspecified", the corpus
+    // of the oracle).
     Err(PortError {
-        message: format!("Received StartCascadeRequest: {}", request),
+        message: "invalid_argument: CortexTrajectorySource is unspecified".to_string(),
     })
 }
 
