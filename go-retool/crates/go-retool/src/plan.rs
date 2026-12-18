@@ -98,6 +98,26 @@ pub struct Counters {
     pub corpus_rejected: std::sync::atomic::AtomicUsize,
 }
 
+/// The name of a file of the parasite: the characters that are not valid
+/// in a path are replaced (the name of a function of Go carries them: the
+/// asterisks of the pointer receivers).
+///
+/// MEASURED (2026-12-18, the run 50402710947): the upload of the artifact of
+/// the parasite refused the path of a body whose name had an asterisk ("The
+/// path for one of the files in artifact is not valid: contains the following
+/// character: Asterisk *"), the upload FAILED and the 66 bodies that the
+/// parasite had written were LOST.
+pub fn sanitize_file_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for ch in name.chars() {
+        match ch {
+            '*' | '?' | ':' | '"' | '<' | '>' | '|' | '\\' | '/' => out.push('_'),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// The backoff of the retries: 2 s, 4 s, 8 s, 16 s, 32 s (the cap is 60 s).
 fn backoff(attempt: usize) -> u64 {
     let step = 2u64 << attempt.saturating_sub(1).min(5);
@@ -573,7 +593,15 @@ fn one(
         Kind::Core => fn_name.clone(),
         Kind::Script => crate::nativespec::stem_of(&method),
     };
-    let path = bodies.join(format!("{name}.rs"));
+    // MEASURED (2026-12-18, the run 50402710947): the name of a body of
+    // the CORE carries the characters of the name of the function of Go
+    // (*uint8])_add) and the upload of the artifact REFUSED the path: "The
+    // path for one of the files in artifact is not valid: contains the
+    // following character: Asterisk *".  The upload of the report FAILED and
+    // the 66 bodies that the parasite had written were LOST.  The name of a
+    // FILE is now sanitized (the asterisk, the question mark, the colon, the
+    // quotes, the angle brackets and the bar are not valid in a path).
+    let path = bodies.join(format!("{}.rs", sanitize_file_name(&name)));
     let mut record = json!({
         "rpc": rpc,
         "provider": provider.name,
@@ -1051,6 +1079,30 @@ fn feedback_of(path: &Path) -> std::collections::BTreeMap<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MEASURED (2026-12-18, the run 50402710947): the name of a body of the
+    /// CORE carries the characters of the name of the function of Go
+    /// (*uint8])_add) and the upload of the artifact REFUSED the path: the
+    /// upload failed and the 66 bodies that the parasite had written were
+    /// LOST.  The name of the file is sanitized now.
+    #[test]
+    fn el_nombre_de_un_fichero_no_tiene_caracteres_invalidos() {
+        assert_eq!(
+            sanitize_file_name("(*uint8])_add"),
+            "(_uint8])_add",
+            "the asterisk is not valid in a path"
+        );
+        assert_eq!(
+            sanitize_file_name("a/b:c*d?e\"f<g>h|i"),
+            "a_b_c_d_e_f_g_h_i",
+            "every character that a path refuses is replaced"
+        );
+        assert_eq!(
+            sanitize_file_name("exa_cortex_pb.CheckoutCommit"),
+            "exa_cortex_pb.CheckoutCommit",
+            "a name without invalid characters is NOT changed"
+        );
+    }
 
     /// MEASURED (2026-12-18, the run 50285957947 of the CI): the wait of a
     /// provider parked the worker for the whole time that the provider asked
