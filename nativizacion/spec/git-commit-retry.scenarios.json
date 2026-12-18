@@ -1,4 +1,5 @@
 {
+  "body_path": "crates/herramientas/bodies/git-commit-retry.rs",
   "sandbox": {
     "path": "/usr/bin:/bin",
     "stubs": [

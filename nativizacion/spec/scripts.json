@@ -21,6 +21,7 @@
         }
       ],
       "body": "git-commit-retry.rs",
+      "body_path": "crates/herramientas/bodies/git-commit-retry.rs",
       "commands": [
         {
           "args": [
