@@ -45,6 +45,13 @@ use std::time::Instant;
 pub enum Shape {
     /// OpenAI-shaped: POST {base} with {"model", "messages"}.
     OpenAi,
+    /// Cohere v2: POST {base} (the route /v2/chat) with {"model",
+    /// "messages"}.  The answer is NOT the one of OpenAI: the text is in
+    /// message.content as a LIST of parts ({type, text}) and not in the
+    /// choices.  MEASURED (2026-12-18, with the key of the owner): the route
+    /// /v2/chat/completions of this key answers HTTP 405, and /v2/chat
+    /// answers HTTP 200 with that shape.
+    Cohere,
     /// Google AI Studio: POST {base}/{model}:generateContent?key={KEY}.
     Gemini,
     /// Pollinations: GET {base}/{prompt} (the answer is plain text).
@@ -241,12 +248,17 @@ pub fn providers() -> &'static [Provider] {
         },
         Provider {
             name: "cohere",
-            shape: Shape::OpenAi,
-            base: "https://api.cohere.com/v2/chat/completions",
+            shape: Shape::Cohere,
+            // MEASURED (2026-12-18, with the key of the owner): the route
+            // /v2/chat/completions answers HTTP 405 for this key and the
+            // route /v2/chat answers HTTP 200.  The account has 20 models;
+            // command-a-03-2025 answers in 0.35 s (four calls in 1.4 s).
+            base: "https://api.cohere.com/v2/chat",
             model: "command-a-03-2025",
             env: Some("COHERE_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // The trial tier of Cohere: 20 calls per minute.
+            pace_secs: 3,
             endpoint_env: None,
             model_env: None,
         },
@@ -935,6 +947,25 @@ fn request_of(
             }
             (url, Some(body), headers)
         }
+        Shape::Cohere => {
+            // MEASURED (2026-12-18): the route is /v2/chat and the answer
+            // is the text of the parts of message.content.
+            let url = endpoint_of(provider);
+            let body = json!({
+                "model": model_of(provider, model),
+                "messages": [
+                    { "role": "system", "content": system },
+                    { "role": "user", "content": user },
+                ],
+                "temperature": 0.0,
+            })
+            .to_string();
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            (url, Some(body), headers)
+        }
         Shape::MinimaxNative => {
             // The NATIVE API of MiniMax (chatcompletion_v2).  It returns the
             // reasoning APART from the answer (reasoning_details) and it
@@ -1201,6 +1232,34 @@ fn extract(provider: &Provider, text: &str) -> Result<String, String> {
                 }
                 other => Err(format!("the answer has an unexpected content: {other}")),
             }
+        }
+        Shape::Cohere => {
+            // MEASURED (2026-12-18): the answer of Cohere v2 is
+            // {"message": {"role": "assistant", "content": [{"type":
+            // "text", "text": "..."}]}}: the text is the concatenation of
+            // the parts.
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let content = value
+                .get("message")
+                .and_then(|m| m.get("content"))
+                .ok_or("the answer has no message")?;
+            let mut out = String::new();
+            match content {
+                Value::String(text) => out.push_str(text),
+                Value::Array(parts) => {
+                    for part in parts {
+                        if let Some(text) = part.get("text").and_then(|v| v.as_str()) {
+                            out.push_str(text);
+                        }
+                    }
+                }
+                other => return Err(format!("the answer has an unexpected content: {other}")),
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
         }
         Shape::MinimaxNative => {
             // The native answer of MiniMax: the content of the message AND
