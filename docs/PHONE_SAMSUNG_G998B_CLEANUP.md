@@ -202,7 +202,7 @@ mine to remove: the owner has to say yes.  Ordered by the RAM + data held.
 | `dev.shelly.terminal` | 128 MB | 983 MB | 825 MB | 6 MB | the Shelly IoT terminal: 825 MB of APK |
 | `com.google.android.googlequicksearchbox` | 248 MB | 654 MB | 405 MB | 34 MB | the Google search box of the launcher: 248 MB of RAM |
 | `com.tda.unseen` | - | 839 MB | 70 MB | - | 839 MB of data, never running |
-| `org.swiftapps.swiftbackup` | - | 815 MB | 32 MB | 14 MB | a backup tool - the owner may rely on it |
+| `org.swiftapps.swiftbackup` | - | 815 MB | 32 MB | 14 MB | a backup tool - **KEPT by the owner (2026-12-18): it stays, and the cleaning script refuses to remove it** |
 | `org.csploit.strix` | - | 783 MB | 400 MB | - | a network security tool: 783 MB of data |
 | `com.adobe.reader` | - | 747 MB | 348 MB | 3 MB | Adobe Reader |
 | `com.deniscerri.ytdl` | - | 738 MB | 102 MB | 5 MB | a YouTube downloader: 738 MB of data |

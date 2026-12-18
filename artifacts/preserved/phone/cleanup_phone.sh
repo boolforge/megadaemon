@@ -16,6 +16,11 @@
 BAK=/mnt/installer/0/emulated/phone_backup
 APKS=$BAK/apks
 LIST=/data/local/tmp/uninstall_list.txt
+# THE PACKAGES THAT MUST NEVER BE REMOVED (the decision of the owner,
+# 2026-12-18): SwiftBackup is the backup tool of the owner, it stays even
+# though it holds 815 MB of RAM.  The script refuses to remove them, whatever
+# the list says.
+KEEP="org.swiftapps.swiftbackup"
 MAN=$BAK/uninstall_manifest.tsv
 BEFORE=$BAK/after_state.txt
 
@@ -33,6 +38,9 @@ echo "anr_count=$(ls /data/anr 2>/dev/null | wc -l)"
 REMOVED=0
 FAILED=0
 while IFS='|' read -r pkg reason rss data apk path; do
+  case " $KEEP " in
+    *" $pkg "*) echo "KEEP $pkg : the owner decided that it stays"; continue ;;
+  esac
   [ -z "$pkg" ] && continue
   case "$pkg" in \#*) continue ;; esac
   mkdir -p "$APKS/$pkg"
