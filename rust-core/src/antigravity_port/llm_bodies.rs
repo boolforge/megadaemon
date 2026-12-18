@@ -15,6 +15,7 @@ use crate::antigravity_rpc::PortError;
 use super::engine::Engine;
 
 use crate::antigravity_rpc::contract::antigravity_localharness::{
+    GetTurnDiffRequest, GetTurnDiffResponse,
     CloseTerminalRequest, CloseTerminalResponse, GetVersionControlStateRequest,
     GetVersionControlStateResponse, HandleCascadeUserInteractionRequest,
     HandleCascadeUserInteractionResponse, ListTerminalsRequest, ListTerminalsResponse,
@@ -1796,22 +1797,6 @@ pub(super) fn llm_body_git_discard(
         });
     }
     Ok(crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse {})
-}
-
-/// The RPC `HandleCascadeUserInteraction` of the original (languageServerService).
-///
-/// The body was written by a free external LLM from the machine code
-/// of the original (the spec of the handler).
-///
-/// It is a FREE FUNCTION (not a method of the engine): the name
-/// cannot collide with the one of a method and a body that calls
-/// itself is impossible by construction.
-
-pub(super) fn llm_body_handle_cascade_user_interaction(
-    engine: &Engine,
-    request: HandleCascadeUserInteractionRequest,
-) -> Result<HandleCascadeUserInteractionResponse, PortError> {
-    Ok(crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse {})
 }
 
 /// The RPC `Heartbeat` of the original (languageServerService).
