@@ -6,6 +6,6 @@ fn get_skill_marketplace_link(
     PortError,
 > {
     Err(PortError {
-        message: "GetSkillMarketplaceLink is only available in Google environments".to_string(),
+        message: "unimplemented: GetSkillMarketplaceLink is only available in Google environments".to_string(),
     })
 }

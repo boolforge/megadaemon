@@ -9,7 +9,7 @@ fn get_conversation_metadata(
         Some(serde_json::Value::String(s)) => s,
         _ => {
             return Err(PortError {
-                message: "conversation_id is required".to_string(),
+                message: "invalid_argument: conversation_id is required".to_string(),
             })
         }
     };

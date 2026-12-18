@@ -6,6 +6,6 @@ fn initialize_cascade_panel_state(
     PortError,
 > {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }

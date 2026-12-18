@@ -7,7 +7,7 @@ fn load_shared_trajectory(
         .path
         .and_then(|v| v.as_str().map(|s| s.to_string()))
         .ok_or_else(|| PortError {
-            message: "path is required".to_string(),
+            message: "invalid_argument: path is required".to_string(),
         })?;
 
     if path.is_empty() {

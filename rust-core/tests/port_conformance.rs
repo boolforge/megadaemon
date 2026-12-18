@@ -112,6 +112,40 @@ fn string_literals(text: &str) -> Vec<String> {
     out
 }
 
+/// The CODE of Connect at the head of a message ("unimplemented: ", ...).
+///
+/// MEASURED (the audit of the port, 2026-12-18): the original puts the code
+/// of Connect at the head of the message that it puts on the wire
+/// ("unimplemented: Cog is not supported on this platform") and the handler
+/// of the original builds the message WITHOUT the code ("Cog is not
+/// supported on this platform").  The comparison is by the SHAPE of the
+/// message, so the code is not part of the shape.
+fn strip_code(text: &str) -> String {
+    const CODES: &[&str] = &[
+        "invalid_argument",
+        "unimplemented",
+        "internal",
+        "not_found",
+        "already_exists",
+        "failed_precondition",
+        "permission_denied",
+        "unavailable",
+        "data_loss",
+        "resource_exhausted",
+        "aborted",
+        "out_of_range",
+        "canceled",
+        "deadline_exceeded",
+    ];
+    for code in CODES {
+        let prefix = format!("{code}: ");
+        if text.starts_with(&prefix) {
+            return text[prefix.len()..].to_string();
+        }
+    }
+    text.to_string()
+}
+
 /// The shape of a message: the verbs of `fmt.Sprintf` become the `{}` of
 /// Rust, so that the message of the original and the one of the port are
 /// compared by their shape and not by their formatting.
@@ -171,7 +205,7 @@ fn every_message_of_the_original_is_in_the_ported_body() {
     let skeletons: Vec<String> = sources
         .iter()
         .flat_map(|(_, text)| string_literals(text))
-        .map(|lit| skeleton(&lit))
+        .map(|lit| skeleton(&strip_code(&lit)))
         .collect();
     let mut checked = 0usize;
     let mut missing: Vec<String> = Vec::new();

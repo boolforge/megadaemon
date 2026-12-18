@@ -134,7 +134,13 @@ jobs:
       - name: 'the delegations are pasted into the single block of the trait'
         run: |
           set -u -o pipefail
-          OVER=artifacts/re/port/llm_overrides.rs
+          # MEASURED (the audit of the port, 2026-12-18): the file of the
+          # delegations that the wire just wrote is the one that the port
+          # has to paste: the artifact was the one of an OLD run and the
+          # delegations did not match the bodies (E0425: the delegation of
+          # `handle_cascade_user_interaction` called a body that was not
+          # written).
+          OVER=rust-core/src/antigravity_port/llm_overrides.rs
           if [ ! -f "$OVER" ]; then
             echo '::notice::there are no delegations to paste: the port keeps the ones it has'
             exit 0

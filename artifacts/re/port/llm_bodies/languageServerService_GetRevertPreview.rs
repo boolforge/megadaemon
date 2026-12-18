@@ -7,7 +7,7 @@ fn get_revert_preview(
         .and_then(|v| v.as_str().map(|s| s.to_string()))
         .filter(|s| !s.is_empty())
         .ok_or_else(|| PortError {
-            message: "cascade_id is required".to_string(),
+            message: "invalid_argument: cascade_id is required".to_string(),
         })?;
 
     Err(PortError {

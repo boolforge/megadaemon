@@ -7,7 +7,7 @@ fn wait_for_conversation_fully_idle(
 > {
     if request.conversation_id.is_none() {
         return Err(PortError {
-            message: "conversation_id is required".to_string(),
+            message: "invalid_argument: conversation_id is required".to_string(),
         });
     }
     Ok(

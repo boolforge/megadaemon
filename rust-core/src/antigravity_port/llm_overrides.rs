@@ -127,12 +127,6 @@ fn create_citc_workspace(
 {
     super::llm_bodies::llm_body_create_citc_workspace(self, request)
 }
-fn create_debug_bundle(
-    &self,
-    request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleRequest,
-) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleResponse, PortError> {
-    super::llm_bodies::llm_body_create_debug_bundle(self, request)
-}
 fn create_worktree(
     &self,
     request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeRequest,
@@ -477,12 +471,6 @@ fn get_skill_marketplace_link(
 > {
     super::llm_bodies::llm_body_get_skill_marketplace_link(self, request)
 }
-fn get_standalone_dir(
-    &self,
-    request: crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirRequest,
-) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirResponse, PortError> {
-    super::llm_bodies::llm_body_get_standalone_dir(self, request)
-}
 fn get_status(
     &self,
     request: crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest,
@@ -506,15 +494,6 @@ fn get_trajectory_file_diffs(
     PortError,
 > {
     super::llm_bodies::llm_body_get_trajectory_file_diffs(self, request)
-}
-fn get_turn_diff(
-    &self,
-    request: crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffRequest,
-) -> Result<
-    crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffResponse,
-    PortError,
-> {
-    super::llm_bodies::llm_body_get_turn_diff(self, request)
 }
 fn get_update_status(
     &self,
@@ -545,15 +524,6 @@ fn get_user_settings(
     request: crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest,
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserSettingsResponse, PortError> {
     super::llm_bodies::llm_body_get_user_settings(self, request)
-}
-fn get_user_status(
-    &self,
-    request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusRequest,
-) -> Result<
-    crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusResponse,
-    PortError,
-> {
-    super::llm_bodies::llm_body_get_user_status(self, request)
 }
 fn get_user_trajectory_debug(
     &self,
@@ -1042,12 +1012,6 @@ fn start_cascade(
 > {
     super::llm_bodies::llm_body_start_cascade(self, request)
 }
-fn stat_uri(
-    &self,
-    request: crate::antigravity_rpc::contract::exa_cortex_pb::StatUriRequest,
-) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StatUriResponse, PortError> {
-    super::llm_bodies::llm_body_stat_uri(self, request)
-}
 fn stream_cascade_panel_reactive_updates(
     &self,
     request: crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest,
@@ -1159,12 +1123,6 @@ fn wait_for_conversation_fully_idle(
     PortError,
 > {
     super::llm_bodies::llm_body_wait_for_conversation_fully_idle(self, request)
-}
-fn watch_directory(
-    &self,
-    request: crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryRequest,
-) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryResponse, PortError> {
-    super::llm_bodies::llm_body_watch_directory(self, request)
 }
 fn watch_version_control_state(
     &self,

@@ -3,6 +3,6 @@ fn get_knowledge_items(
     request: crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest,
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse, PortError> {
     Err(PortError {
-        message: "GetKnowledgeItems is deprecated".to_string(),
+        message: "unimplemented: GetKnowledgeItems is deprecated".to_string(),
     })
 }

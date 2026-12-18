@@ -6,6 +6,6 @@ fn stream_user_trajectory_reactive_updates(
     PortError,
 > {
     Err(PortError {
-        message: "user trajectory reactive updates are deprecated".to_string(),
+        message: "unimplemented: user trajectory reactive updates are deprecated".to_string(),
     })
 }

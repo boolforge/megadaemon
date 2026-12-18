@@ -92,6 +92,23 @@ fn split_path(path: &str) -> Option<(String, String)> {
     ))
 }
 
+/// The type of a request or of a response, AS IT IS WRITTEN in the
+/// signature of the body.
+///
+/// MEASURED (the audit of the port, 2026-12-17): the types of the contract
+/// are imported (the short name is enough), but a type that is NOT of the
+/// contract (serde_json::Value) has NO import in the file of the port: the
+/// short name did not compile (E0425: cannot find type `Value`).
+pub fn type_in_scope(path: &str) -> String {
+    if path.starts_with(CONTRACT_PREFIX) {
+        split_path(path)
+            .map(|(_, name)| name)
+            .unwrap_or_else(|| path.to_string())
+    } else {
+        path.to_string()
+    }
+}
+
 /// A path of a type, read from the text (the characters of a path).
 fn path_at(text: &str, at: usize) -> String {
     text[at..]
@@ -196,6 +213,110 @@ fn statements_of(text: &str) -> String {
     text[open + 1..close].trim().to_string()
 }
 
+/// THE CRATES THAT THE PORT DOES NOT HAVE: a body that names one of
+/// them does not compile (the dependency is not in the Cargo.toml of the
+/// crate of the port).
+///
+/// MEASURED (the audit of the port, 2026-12-17): the body of
+/// `CreateDebugBundle` built the name of the bundle with `chrono::Utc`
+/// and the crate `megadaemon-core` does NOT depend on chrono: the file of
+/// the port did not compile (E0433: failed to resolve: use of unresolved
+/// module or unlinked crate `chrono`).
+const MISSING_CRATES: &[&str] = &[
+    "chrono", "prost", "tonic", "tokio", "reqwest", "rand", "regex", "anyhow",
+];
+
+/// The crates that a body names and that the port does NOT have.
+pub fn missing_crates(body: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for name in MISSING_CRATES {
+        if body.contains(&format!("{name}::")) && !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    }
+    out
+}
+
+/// The FIELDS of the engine that the port has (the struct Engine).
+///
+/// MEASURED (the audit of the port, 2026-12-18): the body of `GetTurnDiff`
+/// read the field `router` of the engine and the engine of the port does
+/// NOT have it: the file of the port did not compile (E0609: no field
+/// `router` on type `&Engine`).
+pub fn engine_fields(port_dir: &Path) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let Ok(text) = std::fs::read_to_string(port_dir.join("engine.rs")) else {
+        return out;
+    };
+    let Some(at) = text.find("pub struct Engine") else {
+        return out;
+    };
+    let after = &text[at..];
+    let Some(brace) = after.find('{') else {
+        return out;
+    };
+    let mut depth = 0usize;
+    let mut end = after.len();
+    for (index, c) in after[brace..].char_indices() {
+        if c == '{' {
+            depth += 1;
+        } else if c == '}' {
+            depth -= 1;
+            if depth == 0 {
+                end = brace + index;
+                break;
+            }
+        }
+    }
+    for line in after[brace..end].lines() {
+        let trimmed = line.trim_start();
+        let Some(rest) = trimmed.strip_prefix("pub ") else {
+            continue;
+        };
+        let name = rest.split(':').next().unwrap_or_default().trim();
+        if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            out.insert(name.to_string());
+        }
+    }
+    out
+}
+
+/// The fields of the engine that a body reads and that the port does NOT
+/// have (a CALL is not a field: the methods are checked apart).
+pub fn unknown_engine_fields(
+    body: &str,
+    fields: &std::collections::BTreeSet<String>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    // MEASURED (the audit of the port, 2026-12-18): the body of
+    // `GetTurnDiff` wrote the field of the engine in TWO lines (`self`
+    // and then `.router`), so the field is looked for in the text without
+    // the blanks.
+    let flat: String = body.split_whitespace().collect::<Vec<&str>>().join(" ");
+    let flat = flat.replace(" .", ".");
+    for prefix in ["self.", "engine."] {
+        let mut rest = flat.as_str();
+        while let Some(at) = rest.find(prefix) {
+            let after = &rest[at + prefix.len()..];
+            let name: String = after
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            rest = after;
+            if name.is_empty() {
+                continue;
+            }
+            if after[name.len()..].trim_start().starts_with('(') {
+                continue;
+            }
+            if !fields.contains(&name) && !out.contains(&name) {
+                out.push(name);
+            }
+        }
+    }
+    out
+}
+
 /// The names of the methods that the port ALREADY has.
 ///
 /// MEASURED (the CI of the parasite, the run 50154295227): a body whose
@@ -227,10 +348,20 @@ pub fn existing_methods(port_dir: &Path, skip: &[&str]) -> std::collections::BTr
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-        for block in inherent_blocks(&text) {
+        for block in blocks_of_methods(&text) {
             for line in block.lines() {
                 let trimmed = line.trim_start();
-                let Some(rest) = trimmed.strip_prefix("fn ") else {
+                // MEASURED (the audit of the port, 2026-12-17): the method
+                // of the engine that the port has BY HAND is declared
+                // `pub(super) fn` (and not `fn`), so the scanner did not
+                // see it and the wire emitted its body AGAIN: the file of
+                // the port had two definitions of the same name (E0201).
+                let Some(rest) = trimmed
+                    .strip_prefix("fn ")
+                    .or_else(|| trimmed.strip_prefix("pub fn "))
+                    .or_else(|| trimmed.strip_prefix("pub(super) fn "))
+                    .or_else(|| trimmed.strip_prefix("pub(crate) fn "))
+                else {
                     continue;
                 };
                 let name: String = rest
@@ -280,6 +411,74 @@ fn inherent_blocks(text: &str) -> Vec<String> {
     out
 }
 
+/// The blocks of the METHODS that the port has: the inherent ones (`impl
+/// Engine`) AND the ones of the trait that are written BY HAND (`impl
+/// LanguageServerService for Engine`).
+///
+/// MEASURED (the audit of the port, 2026-12-17): the body of
+/// `GetUserStatus` was written by hand in the block of the trait (it reads
+/// the metadata of the app) and the wire did NOT see it: it emitted the
+/// body of the parasite and the delegation REPLACED the one by hand.
+///
+/// THE DELEGATIONS THAT THE PARASITE GENERATED ARE NOT METHODS BY HAND:
+/// the block between the sentinels is skipped, or every body would be
+/// "already there" and none would ever be written.
+pub fn blocks_of_methods(text: &str) -> Vec<String> {
+    let mut out = inherent_blocks(text);
+    for block in trait_blocks(text) {
+        out.push(strip_generated(&block));
+    }
+    out
+}
+
+/// The block of the trait (the delegations and the methods by hand).
+fn trait_blocks(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("impl ") {
+        let after = &rest[at + "impl ".len()..];
+        let Some(for_at) = after.find(" for ") else {
+            break;
+        };
+        let Some(brace) = after.find('{') else {
+            break;
+        };
+        let mut depth = 0usize;
+        let mut end = after.len();
+        for (index, c) in after[brace..].char_indices() {
+            if c == '{' {
+                depth += 1;
+            } else if c == '}' {
+                depth -= 1;
+                if depth == 0 {
+                    end = brace + index;
+                    break;
+                }
+            }
+        }
+        out.push(after[brace..end].to_string());
+        rest = &after[end..];
+    }
+    out
+}
+
+/// The block of the trait WITHOUT the delegations that the parasite
+/// generated (the block between the sentinels).
+pub fn strip_generated(block: &str) -> String {
+    let begin = "BEGIN GENERATED PORT BODIES";
+    let end = "END GENERATED PORT BODIES";
+    let Some(begin_at) = block.find(begin) else {
+        return block.to_string();
+    };
+    let Some(end_at) = block[begin_at..].find(end) else {
+        return block.to_string();
+    };
+    let mut out = String::new();
+    out.push_str(&block[..begin_at]);
+    out.push_str(&block[begin_at + end_at + end.len()..]);
+    out
+}
+
 /// Whether a body calls ITSELF (the delegation of the trait calls the body
 /// and the body would call the delegation: an infinite recursion).
 ///
@@ -310,7 +509,7 @@ pub fn invented_paths(body: &str, contract: &BTreeMap<String, Vec<String>>) -> V
     // THE CRATES THAT THE PORT HAS: the standard library, the crates of
     // the dependencies and the ones of the port.
     const CRATES: &[&str] = &[
-        "std", "core", "alloc", "crate", "self", "super", "Self", "serde_json", "chrono",
+        "std", "core", "alloc", "crate", "self", "super", "Self", "serde_json",
     ];
     let mut rest = body;
     while let Some(at) = rest.find("crate::") {
@@ -566,7 +765,17 @@ pub fn repair_verbs(text: &str) -> String {
     while let Some(c) = chars.next() {
         if c == '%' {
             match chars.peek() {
-                Some(verb) if "dvswq".contains(*verb) => {
+                // MEASURED (the audit of the port, 2026-12-18): the verb
+                // %v became {}, but the types of the contract derive
+                // Debug and NOT Display: the file of the port did not
+                // compile (E0277: `StartCascadeRequest` cannot be
+                // formatted with the default formatter).  The %v of Go is
+                // the {:?} of Rust.
+                Some('v') => {
+                    chars.next();
+                    out.push_str("{:?}");
+                }
+                Some(verb) if "dswq".contains(*verb) => {
                     chars.next();
                     out.push_str("{}");
                 }
@@ -626,8 +835,8 @@ pub fn rust_of(
         out.push_str("    /// It is a FREE FUNCTION (not a method of the engine): the name\n");
         out.push_str("    /// cannot collide with the one of a method and a body that calls\n");
         out.push_str("    /// itself is impossible by construction.\n\n");
-        let request_type = split_path(&body.request).map(|(_, n)| n).unwrap_or_default();
-        let response_type = split_path(&body.response).map(|(_, n)| n).unwrap_or_default();
+        let request_type = type_in_scope(&body.request);
+        let response_type = type_in_scope(&body.response);
         out.push_str(&format!(
             "    pub(super) fn llm_body_{}(\n        engine: &Engine,\n        request: {request_type},\n    ) -> Result<{response_type}, PortError> {{\n",
             body.fn_name
@@ -744,6 +953,9 @@ pub fn run(options: &Options) -> Result<Value, String> {
     // THE BODIES THAT THE PORT ALREADY HAS BY HAND: they win (the body of
     // the parasite is not written and the delegation is not emitted).
     let taken = existing_methods(&options.port_dir, &["llm_bodies.rs", "core_bodies.rs"]);
+    // THE FIELDS OF THE ENGINE that the port has: a body that reads one
+    // that is not there does not compile.
+    let fields = engine_fields(&options.port_dir);
     let mut admitted: Vec<Body> = Vec::new();
     let mut skipped: Vec<Value> = Vec::new();
     for body in all {
@@ -785,6 +997,33 @@ pub fn run(options: &Options) -> Result<Value, String> {
             skipped.push(json!({
                 "rpc": format!("{}/{}", body.service, body.method),
                 "reason": format!("the body names a type or a path that the port does not have: {}", reasons.join(", ")),
+            }));
+            continue;
+        }
+        // A BODY THAT READS A FIELD OF THE ENGINE THAT THE PORT DOES NOT
+        // HAVE IS NOT A BODY: the file of the port would not compile
+        // (E0609: no field `router` on type `&Engine`).
+        let unknown_fields = unknown_engine_fields(&body.statements, &fields);
+        if !unknown_fields.is_empty() {
+            skipped.push(json!({
+                "rpc": format!("{}/{}", body.service, body.method),
+                "reason": format!(
+                    "the body reads a field of the engine that the port does not have: {}",
+                    unknown_fields.join(", ")
+                ),
+            }));
+            continue;
+        }
+        // A BODY THAT NAMES A CRATE THAT THE PORT DOES NOT HAVE IS NOT A
+        // BODY: the file of the port would not compile (E0433).
+        let missing = missing_crates(&body.statements);
+        if !missing.is_empty() {
+            skipped.push(json!({
+                "rpc": format!("{}/{}", body.service, body.method),
+                "reason": format!(
+                    "the body names a crate that the port does not have: {}",
+                    missing.join(", ")
+                ),
             }));
             continue;
         }

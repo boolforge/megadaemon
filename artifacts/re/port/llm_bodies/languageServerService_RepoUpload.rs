@@ -3,6 +3,6 @@ fn repo_upload(
     request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadRequest,
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadResponse, PortError> {
     Err(PortError {
-        message: "Repo is not supported on this platform".to_string(),
+        message: "unimplemented: Repo is not supported on this platform".to_string(),
     })
 }

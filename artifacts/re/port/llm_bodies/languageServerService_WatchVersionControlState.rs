@@ -10,19 +10,19 @@ fn watch_version_control_state(
             Some(s) => s.to_string(),
             None => {
                 return Err(PortError {
-                    message: "workspace_uri is required".to_string(),
+                    message: "invalid_argument: workspace_uri is required".to_string(),
                 });
             }
         },
         None => {
             return Err(PortError {
-                message: "workspace_uri is required".to_string(),
+                message: "invalid_argument: workspace_uri is required".to_string(),
             });
         }
     };
     if uri.is_empty() {
         return Err(PortError {
-            message: "workspace_uri is required".to_string(),
+            message: "invalid_argument: workspace_uri is required".to_string(),
         });
     }
     Ok(WatchVersionControlStateResponse { state: None })

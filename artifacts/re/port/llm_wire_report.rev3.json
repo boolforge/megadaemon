@@ -1,0 +1,1067 @@
+{
+  "bodies": 154,
+  "bodies_dir": "artifacts/re/port/llm_bodies",
+  "contract": "artifacts/re/contract/contract_rpc_generated.rs",
+  "generator": "go2rust --llm-wire (the parasite: the candidate bodies become Rust)",
+  "out_overrides": "rust-core/src/antigravity_port/llm_overrides.rs",
+  "out_rust": "rust-core/src/antigravity_port/llm_bodies.rs",
+  "rows": [
+    {
+      "fn_name": "accept_terms_of_service",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse",
+      "rpc": "languageServerService/AcceptTermsOfService"
+    },
+    {
+      "fn_name": "acknowledge_cascade_code_edit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditResponse",
+      "rpc": "languageServerService/AcknowledgeCascadeCodeEdit"
+    },
+    {
+      "fn_name": "acknowledge_code_action_step",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse",
+      "rpc": "languageServerService/AcknowledgeCodeActionStep"
+    },
+    {
+      "fn_name": "add_tracked_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceResponse",
+      "rpc": "languageServerService/AddTrackedWorkspace"
+    },
+    {
+      "fn_name": "apply_update",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateResponse",
+      "rpc": "hostBridgeService/ApplyUpdate"
+    },
+    {
+      "fn_name": "cancel_cascade_invocation",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationResponse",
+      "rpc": "languageServerService/CancelCascadeInvocation"
+    },
+    {
+      "fn_name": "check_dev_tools_active_port",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse",
+      "rpc": "languageServerService/CheckDevToolsActivePort"
+    },
+    {
+      "fn_name": "checkout_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitResponse",
+      "rpc": "languageServerService/CheckoutCommit"
+    },
+    {
+      "fn_name": "checkout_worktree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeResponse",
+      "rpc": "languageServerService/CheckoutWorktree"
+    },
+    {
+      "fn_name": "close_terminal",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse",
+      "rpc": "languageServerService/CloseTerminal"
+    },
+    {
+      "fn_name": "cog_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitResponse",
+      "rpc": "languageServerService/CogCommit"
+    },
+    {
+      "fn_name": "cog_squash",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashResponse",
+      "rpc": "languageServerService/CogSquash"
+    },
+    {
+      "fn_name": "cog_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncResponse",
+      "rpc": "languageServerService/CogSync"
+    },
+    {
+      "fn_name": "cog_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadResponse",
+      "rpc": "languageServerService/CogUpload"
+    },
+    {
+      "fn_name": "complete_mcp_o_auth",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthResponse",
+      "rpc": "languageServerService/CompleteMcpOAuth"
+    },
+    {
+      "fn_name": "copy_builtin_workflow_to_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceResponse",
+      "rpc": "languageServerService/CopyBuiltinWorkflowToWorkspace"
+    },
+    {
+      "fn_name": "create_citc_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceResponse",
+      "rpc": "languageServerService/CreateCitcWorkspace"
+    },
+    {
+      "fn_name": "create_worktree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeResponse",
+      "rpc": "languageServerService/CreateWorktree"
+    },
+    {
+      "fn_name": "delete_cascade_memory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryResponse",
+      "rpc": "languageServerService/DeleteCascadeMemory"
+    },
+    {
+      "fn_name": "delete_cascade_trajectory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryResponse",
+      "rpc": "languageServerService/DeleteCascadeTrajectory"
+    },
+    {
+      "fn_name": "delete_queued_user_input_step",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepResponse",
+      "rpc": "languageServerService/DeleteQueuedUserInputStep"
+    },
+    {
+      "fn_name": "detect_battle_mode_auto_trigger",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerResponse",
+      "rpc": "languageServerService/DetectBattleModeAutoTrigger"
+    },
+    {
+      "fn_name": "disconnect_mcp_o_auth",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthResponse",
+      "rpc": "languageServerService/DisconnectMcpOAuth"
+    },
+    {
+      "fn_name": "dump_flight_recorder",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderResponse",
+      "rpc": "languageServerService/DumpFlightRecorder"
+    },
+    {
+      "fn_name": "dump_pprof",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofResponse",
+      "rpc": "languageServerService/DumpPprof"
+    },
+    {
+      "fn_name": "eliminate_battle_mode_arm",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::EliminateBattleModeArmRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::EliminateBattleModeArmResponse",
+      "rpc": "languageServerService/EliminateBattleModeArm"
+    },
+    {
+      "fn_name": "exit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ExitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ExitResponse",
+      "rpc": "languageServerService/Exit"
+    },
+    {
+      "fn_name": "fig_amend",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendResponse",
+      "rpc": "languageServerService/FigAmend"
+    },
+    {
+      "fn_name": "fig_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitResponse",
+      "rpc": "languageServerService/FigCommit"
+    },
+    {
+      "fn_name": "fig_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncResponse",
+      "rpc": "languageServerService/FigSync"
+    },
+    {
+      "fn_name": "fig_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadResponse",
+      "rpc": "languageServerService/FigUpload"
+    },
+    {
+      "fn_name": "force_background_research_refresh",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshResponse",
+      "rpc": "languageServerService/ForceBackgroundResearchRefresh"
+    },
+    {
+      "fn_name": "force_stop_cascade_tree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse",
+      "rpc": "languageServerService/ForceStopCascadeTree"
+    },
+    {
+      "fn_name": "generate_skill_installation_c_l",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLResponse",
+      "rpc": "languageServerService/GenerateSkillInstallationCL"
+    },
+    {
+      "fn_name": "get_all_cascade_trajectories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesResponse",
+      "rpc": "languageServerService/GetAllCascadeTrajectories"
+    },
+    {
+      "fn_name": "get_all_custom_agent_configs",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsResponse",
+      "rpc": "languageServerService/GetAllCustomAgentConfigs"
+    },
+    {
+      "fn_name": "get_all_skills",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse",
+      "rpc": "languageServerService/GetAllSkills"
+    },
+    {
+      "fn_name": "get_all_workflows",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsResponse",
+      "rpc": "languageServerService/GetAllWorkflows"
+    },
+    {
+      "fn_name": "get_battle_worktree_diff",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffResponse",
+      "rpc": "languageServerService/GetBattleWorktreeDiff"
+    },
+    {
+      "fn_name": "get_cascade_memories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesResponse",
+      "rpc": "languageServerService/GetCascadeMemories"
+    },
+    {
+      "fn_name": "get_cascade_model_config_data",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeModelConfigDataRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData",
+      "rpc": "languageServerService/GetCascadeModelConfigData"
+    },
+    {
+      "fn_name": "get_cascade_model_configs",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse",
+      "rpc": "languageServerService/GetCascadeModelConfigs"
+    },
+    {
+      "fn_name": "get_cascade_trajectory_steps",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryStepsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryStepsResponse",
+      "rpc": "languageServerService/GetCascadeTrajectorySteps"
+    },
+    {
+      "fn_name": "get_changelist_status",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelistStatusRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelistStatusResponse",
+      "rpc": "languageServerService/GetChangelistStatus"
+    },
+    {
+      "fn_name": "get_code_validation_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeValidationStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeValidationStatesResponse",
+      "rpc": "languageServerService/GetCodeValidationStates"
+    },
+    {
+      "fn_name": "get_command_model_configs",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsResponse",
+      "rpc": "languageServerService/GetCommandModelConfigs"
+    },
+    {
+      "fn_name": "get_conversation_metadata",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetConversationMetadataRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetConversationMetadataResponse",
+      "rpc": "languageServerService/GetConversationMetadata"
+    },
+    {
+      "fn_name": "get_customization_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse",
+      "rpc": "languageServerService/GetCustomizationStates"
+    },
+    {
+      "fn_name": "get_debug_diagnostics",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse",
+      "rpc": "languageServerService/GetDebugDiagnostics"
+    },
+    {
+      "fn_name": "get_j_j_worktrees",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesResponse",
+      "rpc": "languageServerService/GetJJWorktrees"
+    },
+    {
+      "fn_name": "get_knowledge_items",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse",
+      "rpc": "languageServerService/GetKnowledgeItems"
+    },
+    {
+      "fn_name": "get_mcp_server_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesResponse",
+      "rpc": "languageServerService/GetMcpServerStates"
+    },
+    {
+      "fn_name": "get_mcp_server_templates",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse",
+      "rpc": "languageServerService/GetMcpServerTemplates"
+    },
+    {
+      "fn_name": "get_mendel_flags",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsResponse",
+      "rpc": "languageServerService/GetMendelFlags"
+    },
+    {
+      "fn_name": "get_model_response",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse",
+      "rpc": "languageServerService/GetModelResponse"
+    },
+    {
+      "fn_name": "get_model_statuses",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesResponse",
+      "rpc": "languageServerService/GetModelStatuses"
+    },
+    {
+      "fn_name": "get_profile_data",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataResponse",
+      "rpc": "languageServerService/GetProfileData"
+    },
+    {
+      "fn_name": "get_remote_control_info",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoResponse",
+      "rpc": "languageServerService/GetRemoteControlInfo"
+    },
+    {
+      "fn_name": "get_repo_infos",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosResponse",
+      "rpc": "languageServerService/GetRepoInfos"
+    },
+    {
+      "fn_name": "get_revert_preview",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewResponse",
+      "rpc": "languageServerService/GetRevertPreview"
+    },
+    {
+      "fn_name": "get_sidecar_events",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsResponse",
+      "rpc": "languageServerService/GetSidecarEvents"
+    },
+    {
+      "fn_name": "get_sidecar_logs",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsResponse",
+      "rpc": "languageServerService/GetSidecarLogs"
+    },
+    {
+      "fn_name": "get_sidecars",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsResponse",
+      "rpc": "languageServerService/GetSidecars"
+    },
+    {
+      "fn_name": "get_skill_marketplace_link",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkResponse",
+      "rpc": "languageServerService/GetSkillMarketplaceLink"
+    },
+    {
+      "fn_name": "get_status",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse",
+      "rpc": "languageServerService/GetStatus"
+    },
+    {
+      "fn_name": "get_terms_of_service",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceResponse",
+      "rpc": "languageServerService/GetTermsOfService"
+    },
+    {
+      "fn_name": "get_trajectory_file_diffs",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetTrajectoryFileDiffsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetTrajectoryFileDiffsResponse",
+      "rpc": "languageServerService/GetTrajectoryFileDiffs"
+    },
+    {
+      "fn_name": "get_update_status",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusResponse",
+      "rpc": "hostBridgeService/GetUpdateStatus"
+    },
+    {
+      "fn_name": "get_user_analytics_summary",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse",
+      "rpc": "languageServerService/GetUserAnalyticsSummary"
+    },
+    {
+      "fn_name": "get_user_memories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesResponse",
+      "rpc": "languageServerService/GetUserMemories"
+    },
+    {
+      "fn_name": "get_user_settings",
+      "request": "crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserSettingsResponse",
+      "rpc": "languageServerService/GetUserSettings"
+    },
+    {
+      "fn_name": "get_user_trajectory_debug",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugResponse",
+      "rpc": "languageServerService/GetUserTrajectoryDebug"
+    },
+    {
+      "fn_name": "get_version_control_state",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateResponse",
+      "rpc": "languageServerService/GetVersionControlState"
+    },
+    {
+      "fn_name": "get_web_docs_options",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsResponse",
+      "rpc": "languageServerService/GetWebDocsOptions"
+    },
+    {
+      "fn_name": "get_working_directories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesResponse",
+      "rpc": "languageServerService/GetWorkingDirectories"
+    },
+    {
+      "fn_name": "get_workspace_changelists",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsResponse",
+      "rpc": "languageServerService/GetWorkspaceChangelists"
+    },
+    {
+      "fn_name": "get_workspace_edit_state",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateResponse",
+      "rpc": "languageServerService/GetWorkspaceEditState"
+    },
+    {
+      "fn_name": "git_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitResponse",
+      "rpc": "languageServerService/GitCommit"
+    },
+    {
+      "fn_name": "git_discard",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse",
+      "rpc": "languageServerService/GitDiscard"
+    },
+    {
+      "fn_name": "handle_cascade_user_interaction",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse",
+      "rpc": "languageServerService/HandleCascadeUserInteraction"
+    },
+    {
+      "fn_name": "heartbeat",
+      "request": "crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatRequest",
+      "response": "crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse",
+      "rpc": "languageServerService/Heartbeat"
+    },
+    {
+      "fn_name": "initialize_cascade_panel_state",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateResponse",
+      "rpc": "languageServerService/InitializeCascadePanelState"
+    },
+    {
+      "fn_name": "jj_abandon",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonResponse",
+      "rpc": "languageServerService/JjAbandon"
+    },
+    {
+      "fn_name": "jj_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitResponse",
+      "rpc": "languageServerService/JjCommit"
+    },
+    {
+      "fn_name": "jj_squash",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashResponse",
+      "rpc": "languageServerService/JjSquash"
+    },
+    {
+      "fn_name": "jj_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncResponse",
+      "rpc": "languageServerService/JjSync"
+    },
+    {
+      "fn_name": "jj_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadResponse",
+      "rpc": "languageServerService/JjUpload"
+    },
+    {
+      "fn_name": "list_gob_repos",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposResponse",
+      "rpc": "languageServerService/ListGobRepos"
+    },
+    {
+      "fn_name": "list_licenses",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesResponse",
+      "rpc": "languageServerService/ListLicenses"
+    },
+    {
+      "fn_name": "list_mcp_prompts",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsResponse",
+      "rpc": "languageServerService/ListMcpPrompts"
+    },
+    {
+      "fn_name": "list_sidecar_log_files",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesResponse",
+      "rpc": "languageServerService/ListSidecarLogFiles"
+    },
+    {
+      "fn_name": "list_terminals",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsResponse",
+      "rpc": "languageServerService/ListTerminals"
+    },
+    {
+      "fn_name": "load_shared_trajectory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryResponse",
+      "rpc": "languageServerService/LoadSharedTrajectory"
+    },
+    {
+      "fn_name": "manage_sidecar",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse",
+      "rpc": "languageServerService/ManageSidecar"
+    },
+    {
+      "fn_name": "migrate_api_key",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse",
+      "rpc": "languageServerService/MigrateApiKey"
+    },
+    {
+      "fn_name": "provide_completion_feedback",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackResponse",
+      "rpc": "languageServerService/ProvideCompletionFeedback"
+    },
+    {
+      "fn_name": "record_chat_feedback",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackResponse",
+      "rpc": "languageServerService/RecordChatFeedback"
+    },
+    {
+      "fn_name": "record_chat_panel_session",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionResponse",
+      "rpc": "languageServerService/RecordChatPanelSession"
+    },
+    {
+      "fn_name": "record_event",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse",
+      "rpc": "languageServerService/RecordEvent"
+    },
+    {
+      "fn_name": "record_search_doc_open",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenResponse",
+      "rpc": "languageServerService/RecordSearchDocOpen"
+    },
+    {
+      "fn_name": "record_search_results_view",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewResponse",
+      "rpc": "languageServerService/RecordSearchResultsView"
+    },
+    {
+      "fn_name": "record_sidecar_event",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventResponse",
+      "rpc": "languageServerService/RecordSidecarEvent"
+    },
+    {
+      "fn_name": "record_user_step_snapshot",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotResponse",
+      "rpc": "languageServerService/RecordUserStepSnapshot"
+    },
+    {
+      "fn_name": "refresh_mcp_servers",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse",
+      "rpc": "languageServerService/RefreshMcpServers"
+    },
+    {
+      "fn_name": "remove_tracked_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceResponse",
+      "rpc": "languageServerService/RemoveTrackedWorkspace"
+    },
+    {
+      "fn_name": "repo_amend",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendResponse",
+      "rpc": "languageServerService/RepoAmend"
+    },
+    {
+      "fn_name": "repo_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitResponse",
+      "rpc": "languageServerService/RepoCommit"
+    },
+    {
+      "fn_name": "repo_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncResponse",
+      "rpc": "languageServerService/RepoSync"
+    },
+    {
+      "fn_name": "repo_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadResponse",
+      "rpc": "languageServerService/RepoUpload"
+    },
+    {
+      "fn_name": "request_agent_state_page_update",
+      "request": "serde_json::Value",
+      "response": "serde_json::Value",
+      "rpc": "languageServerService/RequestAgentStatePageUpdate"
+    },
+    {
+      "fn_name": "reset_onboarding",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingResponse",
+      "rpc": "languageServerService/ResetOnboarding"
+    },
+    {
+      "fn_name": "resolve_context_uri",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriResponse",
+      "rpc": "languageServerService/ResolveContextUri"
+    },
+    {
+      "fn_name": "resolve_outstanding_steps",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsResponse",
+      "rpc": "languageServerService/ResolveOutstandingSteps"
+    },
+    {
+      "fn_name": "resolve_workspace_url_preview",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse",
+      "rpc": "languageServerService/ResolveWorkspaceUrlPreview"
+    },
+    {
+      "fn_name": "restart",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RestartRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RestartResponse",
+      "rpc": "languageServerService/Restart"
+    },
+    {
+      "fn_name": "save_media_as_artifact",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactResponse",
+      "rpc": "languageServerService/SaveMediaAsArtifact"
+    },
+    {
+      "fn_name": "search_context",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextResponse",
+      "rpc": "languageServerService/SearchContext"
+    },
+    {
+      "fn_name": "search_drive_files",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesResponse",
+      "rpc": "languageServerService/SearchDriveFiles"
+    },
+    {
+      "fn_name": "search_marketplace_customizations",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsResponse",
+      "rpc": "languageServerService/SearchMarketplaceCustomizations"
+    },
+    {
+      "fn_name": "select_license",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseResponse",
+      "rpc": "languageServerService/SelectLicense"
+    },
+    {
+      "fn_name": "send_action_to_chat_panel",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelResponse",
+      "rpc": "languageServerService/SendActionToChatPanel"
+    },
+    {
+      "fn_name": "send_all_queued_messages",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesResponse",
+      "rpc": "languageServerService/SendAllQueuedMessages"
+    },
+    {
+      "fn_name": "send_steps_to_background",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundResponse",
+      "rpc": "languageServerService/SendStepsToBackground"
+    },
+    {
+      "fn_name": "send_terminal_input",
+      "request": "crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputRequest",
+      "response": "crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputResponse",
+      "rpc": "languageServerService/SendTerminalInput"
+    },
+    {
+      "fn_name": "send_user_cascade_message",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageResponse",
+      "rpc": "languageServerService/SendUserCascadeMessage"
+    },
+    {
+      "fn_name": "set_base_experiments",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsResponse",
+      "rpc": "languageServerService/SetBaseExperiments"
+    },
+    {
+      "fn_name": "set_browser_open_conversation",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationResponse",
+      "rpc": "languageServerService/SetBrowserOpenConversation"
+    },
+    {
+      "fn_name": "set_or_verify_static_config",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigResponse",
+      "rpc": "languageServerService/SetOrVerifyStaticConfig"
+    },
+    {
+      "fn_name": "set_user_info",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoResponse",
+      "rpc": "languageServerService/SetUserInfo"
+    },
+    {
+      "fn_name": "set_user_settings",
+      "request": "crate::antigravity_rpc::contract::genai::SetUserSettingsRequest",
+      "response": "crate::antigravity_rpc::contract::genai::SetUserSettingsResponse",
+      "rpc": "languageServerService/SetUserSettings"
+    },
+    {
+      "fn_name": "set_working_directories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesResponse",
+      "rpc": "languageServerService/SetWorkingDirectories"
+    },
+    {
+      "fn_name": "should_enable_unleash",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashResponse",
+      "rpc": "languageServerService/ShouldEnableUnleash"
+    },
+    {
+      "fn_name": "signal_executable_idle",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SignalExecutableIdleRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SignalExecutableIdleResponse",
+      "rpc": "languageServerService/SignalExecutableIdle"
+    },
+    {
+      "fn_name": "skip_browser_subagent",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentResponse",
+      "rpc": "languageServerService/SkipBrowserSubagent"
+    },
+    {
+      "fn_name": "skip_onboarding",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingResponse",
+      "rpc": "languageServerService/SkipOnboarding"
+    },
+    {
+      "fn_name": "smart_focus_conversation",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationResponse",
+      "rpc": "languageServerService/SmartFocusConversation"
+    },
+    {
+      "fn_name": "start_battle_mode",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeResponse",
+      "rpc": "languageServerService/StartBattleMode"
+    },
+    {
+      "fn_name": "start_cascade",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeResponse",
+      "rpc": "languageServerService/StartCascade"
+    },
+    {
+      "fn_name": "stream_cascade_panel_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamCascadePanelReactiveUpdates"
+    },
+    {
+      "fn_name": "stream_cascade_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamCascadeReactiveUpdates"
+    },
+    {
+      "fn_name": "stream_cascade_summaries_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamCascadeSummariesReactiveUpdates"
+    },
+    {
+      "fn_name": "stream_terminal_output",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::StreamTerminalOutputRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::StreamTerminalOutputResponse",
+      "rpc": "languageServerService/StreamTerminalOutput"
+    },
+    {
+      "fn_name": "stream_user_trajectory_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamUserTrajectoryReactiveUpdates"
+    },
+    {
+      "fn_name": "subscribe_to_mcp_server_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesResponse",
+      "rpc": "languageServerService/SubscribeToMcpServerStates"
+    },
+    {
+      "fn_name": "subscribe_to_sidecars",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse",
+      "rpc": "languageServerService/SubscribeToSidecars"
+    },
+    {
+      "fn_name": "toggle_mcp_server",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerResponse",
+      "rpc": "languageServerService/ToggleMcpServer"
+    },
+    {
+      "fn_name": "update_cascade_memory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryResponse",
+      "rpc": "languageServerService/UpdateCascadeMemory"
+    },
+    {
+      "fn_name": "update_conversation_annotations",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsResponse",
+      "rpc": "languageServerService/UpdateConversationAnnotations"
+    },
+    {
+      "fn_name": "update_dev_experiments",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsResponse",
+      "rpc": "languageServerService/UpdateDevExperiments"
+    },
+    {
+      "fn_name": "update_p_r_for_worktree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdatePRForWorktreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdatePRForWorktreeResponse",
+      "rpc": "languageServerService/UpdatePRForWorktree"
+    },
+    {
+      "fn_name": "upload_to_drive",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveResponse",
+      "rpc": "languageServerService/UploadToDrive"
+    },
+    {
+      "fn_name": "wait_for_conversation_fully_idle",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::WaitForConversationFullyIdleRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::WaitForConversationFullyIdleResponse",
+      "rpc": "languageServerService/WaitForConversationFullyIdle"
+    },
+    {
+      "fn_name": "watch_version_control_state",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateResponse",
+      "rpc": "languageServerService/WatchVersionControlState"
+    },
+    {
+      "fn_name": "well_supported_languages",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesResponse",
+      "rpc": "languageServerService/WellSupportedLanguages"
+    }
+  ],
+  "skipped": [
+    {
+      "reason": "the body names a type or a path that the port does not have: engine.cancel_cascade_steps()",
+      "rpc": "languageServerService/CancelCascadeSteps"
+    },
+    {
+      "reason": "the body names a crate that the port does not have: chrono",
+      "rpc": "languageServerService/CreateDebugBundle"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/CreateDirectory"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/DeleteFileOrDirectory"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: fs::AbsolutePath, artifacts::IsTempMediaPath",
+      "rpc": "languageServerService/DeleteMediaArtifact"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: fs::PathFromURIStringAndFS, git_utils::RemoveWorktree, engine.canonicalWorkspaceURI(), engine.terminal_manager()",
+      "rpc": "languageServerService/DeleteWorktree"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: metadata_provider::get_metadata, commit_messages::generate_commit_message, engine.get_git_root_file_delta()",
+      "rpc": "languageServerService/GenerateCommitMessage"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: engine.create_customization_manager()",
+      "rpc": "languageServerService/GetAllRules"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: crate::antigravity_rpc::utils::StripMessagesFromGeneratorMetadata, antigravity_rpc::utils::, engine.cascade_manager()",
+      "rpc": "languageServerService/GetCascadeTrajectoryGeneratorMetadata"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: exa_cortex_pb::parse_version, exa_cortex_pb::changelog_base_dir, exa_cortex_pb::download_file",
+      "rpc": "languageServerService/GetChangelog"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: fs::PathFromURIStringAndFS, vcs::GetVcsAndRepoRootFromPath",
+      "rpc": "languageServerService/GetCommitDetails"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: contrib::VariantNames",
+      "rpc": "languageServerService/GetContribVariants"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/GetLocalUserInfo"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: crate::antigravity_rpc::fs::PathFromURIStringAndFS, crate::antigravity_rpc::vcs::GetRepositoryForDir, crate::antigravity_rpc::language_server::computePatchStats",
+      "rpc": "languageServerService/GetRevisionArtifact"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/GetStandaloneDir"
+    },
+    {
+      "reason": "the body reads a field of the engine that the port does not have: router",
+      "rpc": "languageServerService/GetTurnDiff"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: crate::third_party::jetski::language_server::metadata_provider::metadata_provider::get_metadata, crate::third_party::jetski::unleash::unleash::UnleashWrapperFactory, third_party::",
+      "rpc": "languageServerService/GetUnleashData"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/GetUserStatus"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: engine.get_implicit_trajectory_manager(), engine.workspace_id()",
+      "rpc": "languageServerService/GetUserTrajectoryDescriptions"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: crate::third_party::jetski::fs::fs::PathFromURIStringAndFS, crate::third_party::jetski::vcs::vcs::GetVcsAndRepoRootFromPath, crate::third_party::jetski::language_server::vcsdriver::GitDriver::new, third_party::, engine.fs()",
+      "rpc": "languageServerService/GetVersionControlFileContent"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: fs::PathFromURIStringAndFS, git_utils::GenerateGitWorktreeDiff",
+      "rpc": "languageServerService/GetWorktreeDiff"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: engine.git_driver_for_workspace()",
+      "rpc": "languageServerService/GitPush"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: exa_cortex_pb::default, engine.ensurePluginsWatcher(), engine.discoverContextProviders()",
+      "rpc": "languageServerService/ListContextProviders"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/ReadDir"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/ReadFile"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: exa_cortex_pb::GetMetadata",
+      "rpc": "languageServerService/RevertToCascadeStep"
+    },
+    {
+      "reason": "the body names a type or a path that the port does not have: exa_cortex_pb::universitySandboxDirectory",
+      "rpc": "languageServerService/SetupUniversitySandbox"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/StatUri"
+    },
+    {
+      "reason": "the port already has that body written by hand: it wins",
+      "rpc": "languageServerService/WatchDirectory"
+    }
+  ],
+  "spec": "artifacts/re/evidence/llm_spec.json",
+  "warnings": [
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RequestAgentStatePageUpdate",
+      "type": "serde_json::Value",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RequestAgentStatePageUpdate",
+      "type": "serde_json::Value",
+      "warning": "the type is NOT in the contract that the port includes"
+    }
+  ]
+}

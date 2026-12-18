@@ -3,6 +3,6 @@ fn fig_sync(
     request: crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncRequest,
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncResponse, PortError> {
     Err(PortError {
-        message: "Fig is not supported on this platform".to_string(),
+        message: "unimplemented: Fig is not supported on this platform".to_string(),
     })
 }
