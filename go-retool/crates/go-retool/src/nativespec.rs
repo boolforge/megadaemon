@@ -1891,7 +1891,18 @@ pub fn sanitize_script_body(answer: &str, fn_name: &str) -> String {
         resto
     };
     let mut out = String::new();
+    // MEASURED (2026-12-18, the proof of Cohere): the model that answers
+    // repeats the preamble that the PROMPT shows (the prompt carries the
+    // imports of the harness and the model echoes them), and the same import
+    // twice inside the function is a COMPILE error: the name File is defined
+    // multiple times.  The gate REJECTED that body, so the fix is here: an
+    // import that is already there is not written again.
+    let mut escritos: Vec<&str> = Vec::new();
     for import in &imports {
+        if escritos.iter().any(|e| e == import) {
+            continue;
+        }
+        escritos.push(import);
         out.push_str(import);
         out.push('\n');
     }
@@ -1899,6 +1910,31 @@ pub fn sanitize_script_body(answer: &str, fn_name: &str) -> String {
     out.trim().to_string()
 }
 
+
+#[cfg(test)]
+mod tests_sanitizar {
+    use super::*;
+
+    /// MEASURED (2026-12-18): the model repeats the preamble of the prompt and
+    /// the same import twice inside the function is a COMPILE error (the gate
+    /// rejected the body of Cohere with the name File is defined multiple
+    /// times).  The sanitizer keeps ONE copy of every import.
+    #[test]
+    fn el_import_repetido_solo_se_escribe_una_vez() {
+        let answer = "use std::fs::File;\nuse std::fs::File;\nuse std::process::Command;\nuse std::process::Command;\nfn run(args: &[String]) -> i32 {\n    let _ = args.len();\n    0\n}\n";
+        let body = sanitize_script_body(answer, "run");
+        assert_eq!(
+            body.matches("use std::fs::File;").count(),
+            1,
+            "the import is written twice: {body}"
+        );
+        assert_eq!(
+            body.matches("use std::process::Command;").count(),
+            1,
+            "the import is written twice: {body}"
+        );
+    }
+}
 
 /// The file of the body of a script (the WHOLE function, with its braces).
 ///
