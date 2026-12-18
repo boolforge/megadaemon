@@ -116,6 +116,22 @@ def rust_str(text):
     return chr(34) + "".join(out) + chr(34)
 
 
+# The code of Connect is at the head of the message that the original puts
+# ON THE WIRE; the handler of the original builds the message WITHOUT it and
+# the trait of the port answers what the handler builds.
+CODES = ("invalid_argument", "unimplemented", "internal", "not_found", "already_exists",
+         "failed_precondition", "permission_denied", "unavailable", "data_loss",
+         "resource_exhausted", "aborted", "out_of_range", "canceled", "deadline_exceeded")
+
+
+def handler_form(message):
+    for code in CODES:
+        prefix = code + ": "
+        if message.startswith(prefix):
+            return message[len(prefix):]
+    return message
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", default="artifacts/re/oracle/expected.json")
@@ -198,14 +214,15 @@ def main():
             continue
         if kind == "refused":
             A("/// The original answers " + BT + row["method"] + BT + " of " + BT + row["service"] + BT + " with this message:")
-            doc_msg = row["error_message"].replace(chr(10), chr(92) + "n")
+            message = handler_form(row["error_message"])
+            doc_msg = message.replace(chr(10), chr(92) + "n")
             A('/// "' + doc_msg + '"')
             A("#[test]")
             if ignore:
                 A(ignore)
             A("fn " + test_name + "() {")
             A("    let error = " + trait + "::" + fn + "(&Original, Default::default()).unwrap_err();")
-            A("    assert_eq!(error.message, " + rust_str(row["error_message"]) + ");")
+            A("    assert_eq!(error.message, " + rust_str(message) + ");")
             A("}")
             A("")
         elif kind == "answered":

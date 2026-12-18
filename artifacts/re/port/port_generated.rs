@@ -1205,7 +1205,7 @@ pub trait LanguageServerService {
     /// The original answers, verbatim: `GetJJWorktrees is not available in external builds`.
     fn get_j_j_worktrees(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesResponse, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "unimplemented: GetJJWorktrees is not available in external builds".to_string() })
+        Err(PortError { message: "GetJJWorktrees is not available in external builds".to_string() })
     }
     /// The RPC `GetRevisionArtifact` of the original.
     ///
@@ -2514,7 +2514,7 @@ pub trait LanguageServerService {
     /// The original answers, verbatim: `GenerateSkillInstallationCL is only available in Google environments`.
     fn generate_skill_installation_c_l(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLResponse, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "unimplemented: GenerateSkillInstallationCL is only available in Google environments".to_string() })
+        Err(PortError { message: "GenerateSkillInstallationCL is only available in Google environments".to_string() })
     }
     /// The RPC `SearchMarketplaceCustomizations` of the original.
     ///

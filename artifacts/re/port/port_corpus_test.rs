@@ -62,13 +62,13 @@ fn the_original_answers_language_server_service_acknowledge_code_action_step() {
 }
 
 /// The original answers `AddEnvironmentToProject` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: project_id is required"
+/// "project_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_add_environment_to_project() {
     let error = LanguageServerService::add_environment_to_project(&Original, Default::default())
         .unwrap_err();
-    assert_eq!(error.message, "invalid_argument: project_id is required");
+    assert_eq!(error.message, "project_id is required");
 }
 
 /// The original answers `AddTrackedWorkspace` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -158,7 +158,7 @@ fn the_original_answers_language_server_service_browser_validate_cascade_or_canc
 }
 
 /// The original answers `CancelCascadeInvocation` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_cancel_cascade_invocation() {
@@ -166,7 +166,7 @@ fn the_original_answers_language_server_service_cancel_cascade_invocation() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
@@ -245,12 +245,12 @@ fn the_original_answers_language_server_service_check_dev_tools_active_port() {
 }
 
 /// The original answers `CheckoutCommit` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_checkout_commit() {
     let error = LanguageServerService::checkout_commit(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `CheckoutWorktree` of `exa.language_server_pb.LanguageServerService` with these bytes (63 bytes, sha256 43819ca46feada3f3c3feadb39510ff3feb53c7edd0c1961028f63bf367dd650):
@@ -338,7 +338,7 @@ fn the_original_answers_language_server_service_create_directory() {
 }
 
 /// The original answers `CreateProject` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "already_exists: project with id "" already exists"
+/// "project with id "" already exists"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_create_project() {
@@ -350,13 +350,13 @@ fn the_original_answers_language_server_service_create_project() {
 }
 
 /// The original answers `CreateScratchProjectFolder` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: name is required"
+/// "name is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_create_scratch_project_folder() {
     let error = LanguageServerService::create_scratch_project_folder(&Original, Default::default())
         .unwrap_err();
-    assert_eq!(error.message, "invalid_argument: name is required");
+    assert_eq!(error.message, "name is required");
 }
 
 /// The original answers `CreateTerminal` of `exa.language_server_pb.LanguageServerService` with these bytes (137 bytes, sha256 4b550d74d9d1823498ce53884ff9d079d8c2836d8fbc5b2f4c1ca7efcd766a23):
@@ -380,13 +380,13 @@ fn the_original_answers_language_server_service_create_terminal() {
 }
 
 /// The original answers `CreateTrajectoryShare` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: cascade_id is required"
+/// "cascade_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_create_trajectory_share() {
     let error =
         LanguageServerService::create_trajectory_share(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: cascade_id is required");
+    assert_eq!(error.message, "cascade_id is required");
 }
 
 /// The original answers `CreateWorktree` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -399,7 +399,7 @@ fn the_original_answers_language_server_service_create_worktree() {
 }
 
 /// The original answers `DeleteAgentMessage` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_delete_agent_message() {
@@ -407,12 +407,12 @@ fn the_original_answers_language_server_service_delete_agent_message() {
         LanguageServerService::delete_agent_message(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
 /// The original answers `DeleteCascadeTrajectory` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_delete_cascade_trajectory() {
@@ -420,7 +420,7 @@ fn the_original_answers_language_server_service_delete_cascade_trajectory() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
@@ -448,30 +448,30 @@ fn the_original_answers_language_server_service_delete_media_artifact() {
 }
 
 /// The original answers `DeletePlugin` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: plugin_id is required"
+/// "plugin_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_delete_plugin() {
     let error = LanguageServerService::delete_plugin(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: plugin_id is required");
+    assert_eq!(error.message, "plugin_id is required");
 }
 
 /// The original answers `DeleteProject` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: id is required"
+/// "id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_delete_project() {
     let error = LanguageServerService::delete_project(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: id is required");
+    assert_eq!(error.message, "id is required");
 }
 
 /// The original answers `DeleteSkill` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: skill_id is required"
+/// "skill_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_delete_skill() {
     let error = LanguageServerService::delete_skill(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: skill_id is required");
+    assert_eq!(error.message, "skill_id is required");
 }
 
 /// The original answers `DeleteWorktree` of `exa.language_server_pb.LanguageServerService` with these bytes (63 bytes, sha256 43819ca46feada3f3c3feadb39510ff3feb53c7edd0c1961028f63bf367dd650):
@@ -517,13 +517,13 @@ fn the_original_answers_language_server_service_detect_battle_mode_auto_trigger(
 }
 
 /// The original answers `DiscardFileChanges` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_discard_file_changes() {
     let error =
         LanguageServerService::discard_file_changes(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `DisconnectMcpOAuth` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -537,14 +537,14 @@ fn the_original_answers_language_server_service_disconnect_mcp_o_auth() {
 }
 
 /// The original answers `DownloadBuildWithGooglePlugin` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: plugin_id is required"
+/// "plugin_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_download_build_with_google_plugin() {
     let error =
         LanguageServerService::download_build_with_google_plugin(&Original, Default::default())
             .unwrap_err();
-    assert_eq!(error.message, "invalid_argument: plugin_id is required");
+    assert_eq!(error.message, "plugin_id is required");
 }
 
 /// The original answers `DumpFlightRecorder` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -581,7 +581,7 @@ fn the_original_answers_language_server_service_dump_pprof() {
 }
 
 /// The original answers `EliminateBattleModeArm` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: source_conversation_id is required"
+/// "source_conversation_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_eliminate_battle_mode_arm() {
@@ -589,12 +589,12 @@ fn the_original_answers_language_server_service_eliminate_battle_mode_arm() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: source_conversation_id is required"
+        "source_conversation_id is required"
     );
 }
 
 /// The original answers `EndBattleMode` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: failed to load source conversation "": failed to load trajectory  on-demand: cascade ID is empty"
+/// "failed to load source conversation "": failed to load trajectory  on-demand: cascade ID is empty"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_end_battle_mode() {
@@ -644,16 +644,16 @@ fn the_original_answers_language_server_service_fetch_admin_controls() {
 }
 
 /// The original answers `FetchUserInfo` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: failed to get load code assist response: error getting token source: You are not logged into Antigravity."
+/// "failed to get load code assist response: error getting token source: You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_fetch_user_info() {
     let error = LanguageServerService::fetch_user_info(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "internal: failed to get load code assist response: error getting token source: You are not logged into Antigravity.");
+    assert_eq!(error.message, "failed to get load code assist response: error getting token source: You are not logged into Antigravity.");
 }
 
 /// The original answers `ForceStopCascadeTree` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_force_stop_cascade_tree() {
@@ -661,12 +661,12 @@ fn the_original_answers_language_server_service_force_stop_cascade_tree() {
         LanguageServerService::force_stop_cascade_tree(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
 /// The original answers `ForkConversation` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: source_cascade_id is required"
+/// "source_cascade_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_fork_conversation() {
@@ -674,7 +674,7 @@ fn the_original_answers_language_server_service_fork_conversation() {
         LanguageServerService::fork_conversation(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: source_cascade_id is required"
+        "source_cascade_id is required"
     );
 }
 
@@ -710,7 +710,7 @@ fn the_original_answers_language_server_service_generate_environment_name() {
 }
 
 /// The original answers `GenerateSkillInstallationCL` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: GenerateSkillInstallationCL is only available in Google environments"
+/// "GenerateSkillInstallationCL is only available in Google environments"
 #[test]
 fn the_original_answers_language_server_service_generate_skill_installation_cl() {
     let error =
@@ -718,7 +718,7 @@ fn the_original_answers_language_server_service_generate_skill_installation_cl()
             .unwrap_err();
     assert_eq!(
         error.message,
-        "unimplemented: GenerateSkillInstallationCL is only available in Google environments"
+        "GenerateSkillInstallationCL is only available in Google environments"
     );
 }
 
@@ -743,13 +743,13 @@ fn the_original_answers_language_server_service_get_agent_scripts() {
 }
 
 /// The original answers `GetAgentTeamMetadata` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: project_path is required"
+/// "project_path is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_agent_team_metadata() {
     let error =
         LanguageServerService::get_agent_team_metadata(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: project_path is required");
+    assert_eq!(error.message, "project_path is required");
 }
 
 /// The original answers `GetAllCascadeTrajectories` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -919,7 +919,7 @@ fn the_original_answers_language_server_service_get_available_models() {
 }
 
 /// The original answers `GetBattleWorktreeDiff` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: failed to parse arm_workspace_uri: uri: "": unknown uri scheme"
+/// "failed to parse arm_workspace_uri: uri: "": unknown uri scheme"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_battle_worktree_diff() {
@@ -1056,7 +1056,7 @@ fn the_original_answers_language_server_service_get_cascade_plugin_by_id() {
 }
 
 /// The original answers `GetCascadeTrajectory` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_cascade_trajectory() {
@@ -1064,7 +1064,7 @@ fn the_original_answers_language_server_service_get_cascade_trajectory() {
         LanguageServerService::get_cascade_trajectory(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
@@ -1138,7 +1138,7 @@ fn the_original_answers_language_server_service_get_changelog() {
 }
 
 /// The original answers `GetCodeActionDiff` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_code_action_diff() {
@@ -1146,18 +1146,18 @@ fn the_original_answers_language_server_service_get_code_action_diff() {
         LanguageServerService::get_code_action_diff(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
 /// The original answers `GetCodeFrequencyForRepo` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: repo_uri is required"
+/// "repo_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_code_frequency_for_repo() {
     let error = LanguageServerService::get_code_frequency_for_repo(&Original, Default::default())
         .unwrap_err();
-    assert_eq!(error.message, "invalid_argument: repo_uri is required");
+    assert_eq!(error.message, "repo_uri is required");
 }
 
 /// The original answers `GetCodeValidationStates` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -1171,13 +1171,13 @@ fn the_original_answers_language_server_service_get_code_validation_states() {
 }
 
 /// The original answers `GetCommitDetails` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_commit_details() {
     let error =
         LanguageServerService::get_commit_details(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `GetContribVariants` of `exa.language_server_pb.LanguageServerService` with these bytes (300 bytes, sha256 ab05a3b376c73d7e7294832d37e981abc7060bb4b83c36f05861fcb6bf40bb33):
@@ -1202,7 +1202,7 @@ fn the_original_answers_language_server_service_get_contrib_variants() {
 }
 
 /// The original answers `GetConversationMetadata` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation_id is required"
+/// "conversation_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_conversation_metadata() {
@@ -1210,7 +1210,7 @@ fn the_original_answers_language_server_service_get_conversation_metadata() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation_id is required"
+        "conversation_id is required"
     );
 }
 
@@ -1278,7 +1278,7 @@ fn the_original_answers_language_server_service_get_default_project_dir() {
 }
 
 /// The original answers `GetGrantedScopes` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: You are not logged into Antigravity."
+/// "You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_granted_scopes() {
@@ -1286,7 +1286,7 @@ fn the_original_answers_language_server_service_get_granted_scopes() {
         LanguageServerService::get_granted_scopes(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "internal: You are not logged into Antigravity."
+        "You are not logged into Antigravity."
     );
 }
 
@@ -1332,19 +1332,19 @@ fn the_original_answers_language_server_service_get_input_completion() {
 }
 
 /// The original answers `GetJJWorktrees` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: GetJJWorktrees is not available in external builds"
+/// "GetJJWorktrees is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_get_jj_worktrees() {
     let error =
         LanguageServerService::get_j_j_worktrees(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "unimplemented: GetJJWorktrees is not available in external builds"
+        "GetJJWorktrees is not available in external builds"
     );
 }
 
 /// The original answers `GetLoadCodeAssist` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: error getting token source: You are not logged into Antigravity."
+/// "error getting token source: You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_load_code_assist() {
@@ -1352,7 +1352,7 @@ fn the_original_answers_language_server_service_get_load_code_assist() {
         LanguageServerService::get_load_code_assist(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "internal: error getting token source: You are not logged into Antigravity."
+        "error getting token source: You are not logged into Antigravity."
     );
 }
 
@@ -1398,13 +1398,13 @@ fn the_original_answers_language_server_service_get_marketplace_bundles() {
 }
 
 /// The original answers `GetMarketplaceCustomization` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: id is required"
+/// "id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_marketplace_customization() {
     let error = LanguageServerService::get_marketplace_customization(&Original, Default::default())
         .unwrap_err();
-    assert_eq!(error.message, "invalid_argument: id is required");
+    assert_eq!(error.message, "id is required");
 }
 
 /// The original answers `GetMatchingContextScopeItems` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -1565,14 +1565,14 @@ fn the_original_answers_language_server_service_get_plugin() {
 }
 
 /// The original answers `GetProfileData` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: error getting token source: You are not logged into Antigravity."
+/// "error getting token source: You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_profile_data() {
     let error = LanguageServerService::get_profile_data(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "internal: error getting token source: You are not logged into Antigravity."
+        "error getting token source: You are not logged into Antigravity."
     );
 }
 
@@ -1618,23 +1618,23 @@ fn the_original_answers_language_server_service_get_repo_infos() {
 }
 
 /// The original answers `GetRevertPreview` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: cascade_id is required"
+/// "cascade_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_revert_preview() {
     let error =
         LanguageServerService::get_revert_preview(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: cascade_id is required");
+    assert_eq!(error.message, "cascade_id is required");
 }
 
 /// The original answers `GetRevisionArtifact` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: repo_path_uri is required"
+/// "repo_path_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_revision_artifact() {
     let error =
         LanguageServerService::get_revision_artifact(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: repo_path_uri is required");
+    assert_eq!(error.message, "repo_path_uri is required");
 }
 
 /// The original answers `GetServerConfiguration` of `exa.language_server_pb.LanguageServerService` with these bytes (42 bytes, sha256 51b764ad086a803339981bf176b25670f4aacf02d54374fc096d07de15c48a1c):
@@ -1834,7 +1834,7 @@ fn the_original_answers_language_server_service_get_token_base() {
 }
 
 /// The original answers `GetTrajectoryFileDiffs` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation_id is required"
+/// "conversation_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_trajectory_file_diffs() {
@@ -1842,7 +1842,7 @@ fn the_original_answers_language_server_service_get_trajectory_file_diffs() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation_id is required"
+        "conversation_id is required"
     );
 }
 
@@ -1867,14 +1867,14 @@ fn the_original_answers_language_server_service_get_transcription() {
 }
 
 /// The original answers `GetTurnDiff` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_turn_diff() {
     let error = LanguageServerService::get_turn_diff(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
@@ -2004,14 +2004,14 @@ fn the_original_answers_language_server_service_get_user_trajectory_descriptions
 }
 
 /// The original answers `GetVersionControlFileContent` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: uri is required"
+/// "uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_version_control_file_content() {
     let error =
         LanguageServerService::get_version_control_file_content(&Original, Default::default())
             .unwrap_err();
-    assert_eq!(error.message, "invalid_argument: uri is required");
+    assert_eq!(error.message, "uri is required");
 }
 
 /// The original answers `GetVersionControlState` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2133,7 +2133,7 @@ fn the_original_answers_language_server_service_get_workspace_infos() {
 }
 
 /// The original answers `GetWorktreeDiff` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: failed to parse worktree_dir_uri: uri: "": unknown uri scheme"
+/// "failed to parse worktree_dir_uri: uri: "": unknown uri scheme"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_get_worktree_diff() {
@@ -2146,52 +2146,52 @@ fn the_original_answers_language_server_service_get_worktree_diff() {
 }
 
 /// The original answers `GitCommit` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_git_commit() {
     let error = LanguageServerService::git_commit(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `GitDiscard` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_git_discard() {
     let error = LanguageServerService::git_discard(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `GitPush` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_git_push() {
     let error = LanguageServerService::git_push(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `GitStage` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_git_stage() {
     let error = LanguageServerService::git_stage(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `GitUnstage` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_git_unstage() {
     let error = LanguageServerService::git_unstage(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `HandleCascadeUserInteraction` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_handle_cascade_user_interaction() {
@@ -2200,7 +2200,7 @@ fn the_original_answers_language_server_service_handle_cascade_user_interaction(
             .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
@@ -2276,7 +2276,7 @@ fn the_original_answers_language_server_service_heartbeat() {
 }
 
 /// The original answers `ImportProjectFromUrl` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: blob_id and signature are required"
+/// "blob_id and signature are required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_import_project_from_url() {
@@ -2284,7 +2284,7 @@ fn the_original_answers_language_server_service_import_project_from_url() {
         LanguageServerService::import_project_from_url(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: blob_id and signature are required"
+        "blob_id and signature are required"
     );
 }
 
@@ -2310,13 +2310,13 @@ fn the_original_answers_language_server_service_install_cascade_plugin() {
 }
 
 /// The original answers `InstallCustomization` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: id is required"
+/// "id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_install_customization() {
     let error =
         LanguageServerService::install_customization(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: id is required");
+    assert_eq!(error.message, "id is required");
 }
 
 /// The original answers `JetboxDeleteSummary` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2495,7 +2495,7 @@ fn the_original_answers_language_server_service_jetbox_write_summary() {
 }
 
 /// The original answers `ListAvailableResources` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: local: ListAvailableResources: unimplemented"
+/// "local: ListAvailableResources: unimplemented"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_list_available_resources() {
@@ -2503,7 +2503,7 @@ fn the_original_answers_language_server_service_list_available_resources() {
         LanguageServerService::list_available_resources(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "unimplemented: local: ListAvailableResources: unimplemented"
+        "local: ListAvailableResources: unimplemented"
     );
 }
 
@@ -2543,24 +2543,24 @@ fn the_original_answers_language_server_service_list_customization_paths_by_file
 }
 
 /// The original answers `ListGobRepos` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: failed to list GoB repos: ListGobRepos is not supported in external builds"
+/// "failed to list GoB repos: ListGobRepos is not supported in external builds"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_list_gob_repos() {
     let error = LanguageServerService::list_gob_repos(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "internal: failed to list GoB repos: ListGobRepos is not supported in external builds"
+        "failed to list GoB repos: ListGobRepos is not supported in external builds"
     );
 }
 
 /// The original answers `ListLicenses` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: failed to fetch licenses: failed to FetchLicenses: error getting token source: You are not logged into Antigravity."
+/// "failed to fetch licenses: failed to FetchLicenses: error getting token source: You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_list_licenses() {
     let error = LanguageServerService::list_licenses(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "internal: failed to fetch licenses: failed to FetchLicenses: error getting token source: You are not logged into Antigravity.");
+    assert_eq!(error.message, "failed to fetch licenses: failed to FetchLicenses: error getting token source: You are not logged into Antigravity.");
 }
 
 /// The original answers `ListMcpPrompts` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2665,7 +2665,7 @@ fn the_original_answers_language_server_service_list_profiles() {
 }
 
 /// The original answers `ListRemotePlugins` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: local: ListRemotePlugins: unimplemented"
+/// "local: ListRemotePlugins: unimplemented"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_list_remote_plugins() {
@@ -2673,12 +2673,12 @@ fn the_original_answers_language_server_service_list_remote_plugins() {
         LanguageServerService::list_remote_plugins(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "unimplemented: local: ListRemotePlugins: unimplemented"
+        "local: ListRemotePlugins: unimplemented"
     );
 }
 
 /// The original answers `ListResourceProviders` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: local: ListResourceProviders: unimplemented"
+/// "local: ListResourceProviders: unimplemented"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_list_resource_providers() {
@@ -2686,18 +2686,18 @@ fn the_original_answers_language_server_service_list_resource_providers() {
         LanguageServerService::list_resource_providers(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "unimplemented: local: ListResourceProviders: unimplemented"
+        "local: ListResourceProviders: unimplemented"
     );
 }
 
 /// The original answers `ListSidecarLogFiles` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: failed to list sidecar log files: open /workspace/scratch/agyhome/.gemini/antigravity-app/sidecar_data/logs: no such file or directory"
+/// "failed to list sidecar log files: open /workspace/scratch/agyhome/.gemini/antigravity-app/sidecar_data/logs: no such file or directory"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_list_sidecar_log_files() {
     let error =
         LanguageServerService::list_sidecar_log_files(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "internal: failed to list sidecar log files: open /workspace/scratch/agyhome/.gemini/antigravity-app/sidecar_data/logs: no such file or directory");
+    assert_eq!(error.message, "failed to list sidecar log files: open /workspace/scratch/agyhome/.gemini/antigravity-app/sidecar_data/logs: no such file or directory");
 }
 
 /// The original answers `ListTerminals` of `exa.language_server_pb.LanguageServerService` with these bytes (274 bytes, sha256 bf03561bf48bfc20d7e97566ba81c0e7821e9a71dfe97fc492c325bf6a3ecb1c):
@@ -2721,34 +2721,34 @@ fn the_original_answers_language_server_service_list_terminals() {
 }
 
 /// The original answers `LoadReplayConversation` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: unimplemented"
+/// "unimplemented"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_load_replay_conversation() {
     let error =
         LanguageServerService::load_replay_conversation(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "unimplemented: unimplemented");
+    assert_eq!(error.message, "unimplemented");
 }
 
 /// The original answers `LoadSharedTrajectory` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: path is required"
+/// "path is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_load_shared_trajectory() {
     let error =
         LanguageServerService::load_shared_trajectory(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: path is required");
+    assert_eq!(error.message, "path is required");
 }
 
 /// The original answers `LoadTrajectory` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: failed to load trajectory: cascade ID is empty"
+/// "failed to load trajectory: cascade ID is empty"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_load_trajectory() {
     let error = LanguageServerService::load_trajectory(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "internal: failed to load trajectory: cascade ID is empty"
+        "failed to load trajectory: cascade ID is empty"
     );
 }
 
@@ -2773,12 +2773,12 @@ fn the_original_answers_language_server_service_login() {
 }
 
 /// The original answers `ManageSidecar` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: invalid action"
+/// "invalid action"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_manage_sidecar() {
     let error = LanguageServerService::manage_sidecar(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: invalid action");
+    assert_eq!(error.message, "invalid action");
 }
 
 /// The original answers `MigrateApiKey` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -2856,12 +2856,12 @@ fn the_original_answers_language_server_service_read_file() {
 }
 
 /// The original answers `ReadProject` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: id is required"
+/// "id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_read_project() {
     let error = LanguageServerService::read_project(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: id is required");
+    assert_eq!(error.message, "id is required");
 }
 
 /// The original answers `ReadProjects` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -3209,7 +3209,7 @@ fn the_original_answers_language_server_service_refresh_mcp_servers() {
 }
 
 /// The original answers `RegisterGdmUser` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: error getting token source: You are not logged into Antigravity."
+/// "error getting token source: You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_register_gdm_user() {
@@ -3217,7 +3217,7 @@ fn the_original_answers_language_server_service_register_gdm_user() {
         LanguageServerService::register_gdm_user(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "internal: error getting token source: You are not logged into Antigravity."
+        "error getting token source: You are not logged into Antigravity."
     );
 }
 
@@ -3256,7 +3256,7 @@ fn the_original_answers_language_server_service_remove_tracked_workspace() {
 }
 
 /// The original answers `RequestAgentStatePageUpdate` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_request_agent_state_page_update() {
@@ -3265,12 +3265,12 @@ fn the_original_answers_language_server_service_request_agent_state_page_update(
             .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
 /// The original answers `ResolveCommandPlugin` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_resolve_command_plugin() {
@@ -3278,27 +3278,27 @@ fn the_original_answers_language_server_service_resolve_command_plugin() {
         LanguageServerService::resolve_command_plugin(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
 /// The original answers `ResolveContextUri` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: provider_id is required"
+/// "provider_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_resolve_context_uri() {
     let error =
         LanguageServerService::resolve_context_uri(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: provider_id is required");
+    assert_eq!(error.message, "provider_id is required");
 }
 
 /// The original answers `ResolveFolder` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: folder_uri is required"
+/// "folder_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_resolve_folder() {
     let error = LanguageServerService::resolve_folder(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: folder_uri is required");
+    assert_eq!(error.message, "folder_uri is required");
 }
 
 /// The original answers `ResolveOutstandingSteps` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -3323,7 +3323,7 @@ fn the_original_answers_language_server_service_resolve_outstanding_steps() {
 }
 
 /// The original answers `ResolveWorkspaceUrlPreview` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: either URL or Document ID must be provided"
+/// "either URL or Document ID must be provided"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_resolve_workspace_url_preview() {
@@ -3331,7 +3331,7 @@ fn the_original_answers_language_server_service_resolve_workspace_url_preview() 
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: either URL or Document ID must be provided"
+        "either URL or Document ID must be provided"
     );
 }
 
@@ -3356,13 +3356,13 @@ fn the_original_answers_language_server_service_restart() {
 }
 
 /// The original answers `RetrieveUserQuotaSummary` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: failed to get load code assist response: error getting token source: You are not logged into Antigravity."
+/// "failed to get load code assist response: error getting token source: You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_retrieve_user_quota_summary() {
     let error = LanguageServerService::retrieve_user_quota_summary(&Original, Default::default())
         .unwrap_err();
-    assert_eq!(error.message, "internal: failed to get load code assist response: error getting token source: You are not logged into Antigravity.");
+    assert_eq!(error.message, "failed to get load code assist response: error getting token source: You are not logged into Antigravity.");
 }
 
 /// The original answers `RevertToCascadeStep` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -3416,7 +3416,7 @@ fn the_original_answers_language_server_service_save_screen_recording() {
 }
 
 /// The original answers `ScanSkillsConfigFile` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: ScanSkillsConfigFile is not available in this environment"
+/// "ScanSkillsConfigFile is not available in this environment"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_scan_skills_config_file() {
@@ -3424,7 +3424,7 @@ fn the_original_answers_language_server_service_scan_skills_config_file() {
         LanguageServerService::scan_skills_config_file(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "unimplemented: ScanSkillsConfigFile is not available in this environment"
+        "ScanSkillsConfigFile is not available in this environment"
     );
 }
 
@@ -3449,12 +3449,12 @@ fn the_original_answers_language_server_service_search_code() {
 }
 
 /// The original answers `SearchContext` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: provider_id is required"
+/// "provider_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_search_context() {
     let error = LanguageServerService::search_context(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: provider_id is required");
+    assert_eq!(error.message, "provider_id is required");
 }
 
 /// The original answers `SearchConversations` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -3479,7 +3479,7 @@ fn the_original_answers_language_server_service_search_conversations() {
 }
 
 /// The original answers `SearchDriveFiles` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "unimplemented: SearchDriveFiles is not supported in this environment"
+/// "SearchDriveFiles is not supported in this environment"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_search_drive_files() {
@@ -3487,7 +3487,7 @@ fn the_original_answers_language_server_service_search_drive_files() {
         LanguageServerService::search_drive_files(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "unimplemented: SearchDriveFiles is not supported in this environment"
+        "SearchDriveFiles is not supported in this environment"
     );
 }
 
@@ -3574,13 +3574,13 @@ fn the_original_answers_language_server_service_self_assign_license() {
 }
 
 /// The original answers `SendAgentMessage` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: content is required"
+/// "content is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_send_agent_message() {
     let error =
         LanguageServerService::send_agent_message(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: content is required");
+    assert_eq!(error.message, "content is required");
 }
 
 /// The original answers `SendInputCompletionFeedback` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -3606,7 +3606,7 @@ fn the_original_answers_language_server_service_send_input_completion_feedback()
 }
 
 /// The original answers `SendUserCascadeMessage` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_send_user_cascade_message() {
@@ -3614,7 +3614,7 @@ fn the_original_answers_language_server_service_send_user_cascade_message() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
@@ -3682,14 +3682,14 @@ fn the_original_answers_language_server_service_set_cloud_code_url() {
 }
 
 /// The original answers `SetUserInfo` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "internal: error getting token source: You are not logged into Antigravity."
+/// "error getting token source: You are not logged into Antigravity."
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_set_user_info() {
     let error = LanguageServerService::set_user_info(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "internal: error getting token source: You are not logged into Antigravity."
+        "error getting token source: You are not logged into Antigravity."
     );
 }
 
@@ -3746,13 +3746,13 @@ fn the_original_answers_language_server_service_should_enable_unleash() {
 }
 
 /// The original answers `SignalExecutableIdle` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: cascade_id is required"
+/// "cascade_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_signal_executable_idle() {
     let error =
         LanguageServerService::signal_executable_idle(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: cascade_id is required");
+    assert_eq!(error.message, "cascade_id is required");
 }
 
 /// The original answers `SimulateSegFault` of `exa.language_server_pb.LanguageServerService` with these bytes (0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855):
@@ -3807,24 +3807,24 @@ fn the_original_answers_language_server_service_smart_focus_conversation() {
 }
 
 /// The original answers `StartBattleMode` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: no arms requested"
+/// "no arms requested"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_start_battle_mode() {
     let error =
         LanguageServerService::start_battle_mode(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: no arms requested");
+    assert_eq!(error.message, "no arms requested");
 }
 
 /// The original answers `StartCascade` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: CortexTrajectorySource is unspecified"
+/// "CortexTrajectorySource is unspecified"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_start_cascade() {
     let error = LanguageServerService::start_cascade(&Original, Default::default()).unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: CortexTrajectorySource is unspecified"
+        "CortexTrajectorySource is unspecified"
     );
 }
 
@@ -3859,7 +3859,7 @@ fn the_original_answers_language_server_service_stat_uri() {
 }
 
 /// The original answers `StreamAgentStateUpdates` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation id is required"
+/// "conversation id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_stream_agent_state_updates() {
@@ -3867,7 +3867,7 @@ fn the_original_answers_language_server_service_stream_agent_state_updates() {
         .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation id is required"
+        "conversation id is required"
     );
 }
 
@@ -3902,13 +3902,13 @@ fn the_original_answers_language_server_service_stream_search_code() {
 }
 
 /// The original answers `StreamTerminalOutput` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "not_found: terminal  not found"
+/// "terminal  not found"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_stream_terminal_output() {
     let error =
         LanguageServerService::stream_terminal_output(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "not_found: terminal  not found");
+    assert_eq!(error.message, "terminal  not found");
 }
 
 /// The original answers `StreamTerminalShellCommand` of `exa.language_server_pb.LanguageServerService` with this message:
@@ -3996,7 +3996,7 @@ fn the_original_answers_language_server_service_toggle_mcp_server() {
 }
 
 /// The original answers `UpdateConversationAnnotations` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: cascade_id or cascade_ids is required"
+/// "cascade_id or cascade_ids is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_update_conversation_annotations() {
@@ -4005,7 +4005,7 @@ fn the_original_answers_language_server_service_update_conversation_annotations(
             .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: cascade_id or cascade_ids is required"
+        "cascade_id or cascade_ids is required"
     );
 }
 
@@ -4133,7 +4133,7 @@ fn the_original_answers_language_server_service_validate_terminal_setup_script()
 }
 
 /// The original answers `WaitForConversationFullyIdle` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: conversation_id is required"
+/// "conversation_id is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_wait_for_conversation_fully_idle() {
@@ -4142,27 +4142,27 @@ fn the_original_answers_language_server_service_wait_for_conversation_fully_idle
             .unwrap_err();
     assert_eq!(
         error.message,
-        "invalid_argument: conversation_id is required"
+        "conversation_id is required"
     );
 }
 
 /// The original answers `WatchDirectory` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: no URIs provided to watch"
+/// "no URIs provided to watch"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_watch_directory() {
     let error = LanguageServerService::watch_directory(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "invalid_argument: no URIs provided to watch");
+    assert_eq!(error.message, "no URIs provided to watch");
 }
 
 /// The original answers `WatchVersionControlState` of `exa.language_server_pb.LanguageServerService` with this message:
-/// "invalid_argument: workspace_uri is required"
+/// "workspace_uri is required"
 #[test]
 #[ignore = "the body of the port is pending"]
 fn the_original_answers_language_server_service_watch_version_control_state() {
     let error = LanguageServerService::watch_version_control_state(&Original, Default::default())
         .unwrap_err();
-    assert_eq!(error.message, "invalid_argument: workspace_uri is required");
+    assert_eq!(error.message, "workspace_uri is required");
 }
 
 /// The original answers `WellSupportedLanguages` of `exa.language_server_pb.LanguageServerService` with these bytes (30 bytes, sha256 d3b8bf62b654333b96821b8b0878ec952bbb0abc4a711feb820fcb9efb73f72f):
