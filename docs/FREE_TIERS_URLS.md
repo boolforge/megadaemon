@@ -148,3 +148,33 @@ deliberate nonsense, so the answer is about the route and not about the model):
 
 SO: the catalog is ALIVE end to end.  The keys are what is missing, and a
 missing key is not an error: the provider is skipped and the report says so.
+
+## 7. WHAT EACH KEY OF THE OWNER GIVES (MEASURED 2026-12-18, 22:0x UTC)
+
+The five keys of the owner were SEALED (the secrets of the repository) and
+MEASURED with a real request.  The answer of each one, verbatim:
+
+| tier | the key answers | the models of the account | what answers | latency | verdict |
+|---|---|---|---|---|---|
+| z.ai | HTTP 200 | 13 | **ONLY `glm-4.5-flash`** (the other twelve answer 429 "Insufficient balance or no resource package") | 0.4 s | the workhorse, but it answers 429 "Rate limit reached" when it is hammered: the parasite paces it (3 s) |
+| NVIDIA | HTTP 200 | 33 | `poolside/laguna-xs-2.1` (and `qwen/qwen4-35b-a3b`, `z-ai/glm-5.3-flash`) | 0.3 s / 0.5 s / 60 s | the biggest catalog: the id of the catalog (`meta/llama-3.1-70b-instruct`) was RETIRED (HTTP 410) |
+| Groq | HTTP 200 | 11 | `qwen/qwen3.8-27b` (the answer is Rust) | 0.3 s | the id of the catalog (`llama-3.3-70b-versatile`) was RETIRED (HTTP 404) |
+| Cerebras | HTTP 200 | 3 | `qwen-3.8-27b` and `gpt-oss-120b` | 0.2 s | the id of the catalog (`llama3.1-8b`) was RETIRED (HTTP 404) |
+| Google AI Studio | **HTTP 403** | 0 (the list is empty) | NOTHING: every model answers "Permission denied on the service" | - | the key is sealed but it does not serve: the API of the project has to be enabled for it |
+| Mistral | **HTTP 402** | 51 | NOTHING: every model answers "You need a subscription to access this API" | - | **NOT a free tier**: it leaves the rotation |
+
+THE THREE RULES THAT CAME OUT OF IT (all measured, all in the code):
+
+1. **THE MODEL ID OF THE CATALOG DIES.**  Three of the five keys answered
+   HTTP 404 or 410 to the id that the catalog carried.  The catalog now
+   carries the id that ANSWERS, and the parasite paces every tier with the
+   quota that was measured (z.ai 3 s, Groq 2 s, NVIDIA 2 s, Cerebras 1 s).
+2. **A KEY THAT IS REFUSED IS NOT A TIER.**  The AI Studio key answers 403 to
+   everything and Mistral answers 402: the parasite now EXHAUSTS a provider
+   whose key is refused (401 or 403) or has no quota (402), so the rotation
+   goes to the next tier instead of burning the retries of the run.
+3. **THE MODELS THAT THINK ANSWER IN reasoning_content.**  `gpt-oss-120b`
+   (of Groq and of Cerebras) and `qwen3.8` answer with the `content` EMPTY
+   and the text in `reasoning_content`: without the fallback the parasite
+   wrote an EMPTY body and the gate rejected every one of them.  The fallback
+   is in `llm.rs` now.

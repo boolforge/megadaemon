@@ -112,10 +112,16 @@ pub fn providers() -> &'static [Provider] {
             name: "groq",
             shape: Shape::OpenAi,
             base: "https://api.groq.com/openai/v1/chat/completions",
-            model: "llama-3.3-70b-versatile",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (llama-3.3-70b-versatile) is RETIRED: the endpoint
+            // answers HTTP 404 and the list of the account has 11 models.
+            // The one that answers AND writes Rust is qwen/qwen3.8-27b
+            // (HTTP 200 in 0.3 s).
+            model: "qwen/qwen3.8-27b",
             env: Some("GROQ_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // The free tier of Groq: 30 requests per minute.
+            pace_secs: 2,
             endpoint_env: None,
             model_env: None,
         },
@@ -134,10 +140,13 @@ pub fn providers() -> &'static [Provider] {
             name: "cerebras",
             shape: Shape::OpenAi,
             base: "https://api.cerebras.ai/v1/chat/completions",
-            model: "llama3.1-8b",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (llama3.1-8b) is RETIRED (HTTP 404).  The account
+            // has 3 models and two of them answer in 0.2 s.
+            model: "qwen-3.8-27b",
             env: Some("CEREBRAS_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 1,
             endpoint_env: None,
             model_env: None,
         },
@@ -145,6 +154,10 @@ pub fn providers() -> &'static [Provider] {
             name: "mistral",
             shape: Shape::OpenAi,
             base: "https://api.mistral.ai/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the key LISTS
+            // 51 models but EVERY one of them answers HTTP 402 "You need a
+            // subscription to access this API": Mistral is NOT a free tier
+            // and it is NOT in the rotation of the CI.
             model: "mistral-small-latest",
             env: Some("MISTRAL_API_KEY"),
             signup: true,
@@ -156,10 +169,15 @@ pub fn providers() -> &'static [Provider] {
             name: "nvidia",
             shape: Shape::OpenAi,
             base: "https://integrate.api.nvidia.com/v1/chat/completions",
-            model: "meta/llama-3.1-70b-instruct",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (meta/llama-3.1-70b-instruct) is RETIRED (the
+            // endpoint answered HTTP 410 "reached its end of life").  The
+            // account opens 33 models; the one that answers in 0.3 s and
+            // writes Rust is poolside/laguna-xs-2.1.
+            model: "poolside/laguna-xs-2.1",
             env: Some("NVIDIA_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 2,
             endpoint_env: None,
             model_env: None,
         },
@@ -213,7 +231,11 @@ pub fn providers() -> &'static [Provider] {
             model: "glm-4.5-flash",
             env: Some("ZAI_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // MEASURED (2026-12-18, with the key of the owner): the ONLY
+            // model of the account that is free is glm-4.5-flash (the other
+            // twelve answer 429 "Insufficient balance"), and hammering it
+            // answers 429 "Rate limit reached": the parasite paces it.
+            pace_secs: 3,
             endpoint_env: None,
             model_env: None,
         },
@@ -802,7 +824,13 @@ fn call_once(
         return Err(Failure {
             message: format!("HTTP {status}: {}", text.trim()),
             retry_after: wait,
-            quota: status == 429 || status == 402,
+            // MEASURED (2026-12-18, the key of AI Studio of the owner): the
+            // key answered HTTP 403 "Permission denied on the service" to
+            // EVERY model.  A key that is refused is not a transient
+            // failure: the parasite must not spend its retries on it, and it
+            // must not ask it again in this run (the quota of the OTHER tiers
+            // is more valuable than the retries of a dead one).
+            quota: status == 429 || status == 402 || status == 401 || status == 403,
         });
     }
     let answer = extract(provider, &text).map_err(Failure::fatal)?;
@@ -1144,10 +1172,22 @@ fn extract(provider: &Provider, text: &str) -> Result<String, String> {
                 .and_then(|v| v.as_array())
                 .and_then(|choices| choices.first())
                 .ok_or("the answer has no choices")?;
-            let content = choice
+            let message = choice
                 .get("message")
-                .and_then(|m| m.get("content"))
                 .ok_or("the answer has no message")?;
+            // MEASURED (2026-12-18): the models that THINK (gpt-oss-120b of
+            // Groq and of Cerebras, qwen3.8 of Groq) answer with the content
+            // EMPTY and the text in reasoning_content: without this fallback
+            // the parasite wrote an EMPTY body and the gate rejected all of
+            // them.
+            let content = match message.get("content") {
+                Some(Value::String(text)) if !text.trim().is_empty() => Value::String(text.clone()),
+                Some(Value::Array(parts)) => Value::Array(parts.clone()),
+                _ => message
+                    .get("reasoning_content")
+                    .cloned()
+                    .ok_or("the answer has no content")?,
+            };
             match content {
                 Value::String(text) => Ok(text.clone()),
                 Value::Array(parts) => {

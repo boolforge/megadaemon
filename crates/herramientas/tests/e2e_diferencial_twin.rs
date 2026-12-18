@@ -436,6 +436,11 @@ fn assert_diferencial(
             }
             (None, Some(_)) => panic!("{etiqueta}: the twin wrote '{k}' and the shell did not"),
             (Some(_), None) => panic!("{etiqueta}: the shell wrote '{k}' and the twin did not"),
+            // NEITHER wrote it: there is no difference to report (the file is
+            // in the union of the two sets because the key of one of them
+            // exists: when the other one did not write it, the behavior is
+            // the same only if the file was NEVER written).
+            (None, None) => {}
         }
     }
 }

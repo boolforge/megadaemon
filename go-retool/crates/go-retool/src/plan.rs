@@ -691,6 +691,16 @@ fn one(
                     counters
                         .quotas
                         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    // MEASURED (2026-12-18): a key that is refused (401 or
+                    // 403) or that has no quota (402 or 429) is a DEAD tier
+                    // for this run: the rotation goes to the next one
+                    // instead of burning the retries here.
+                    if failure.message.contains("HTTP 401")
+                        || failure.message.contains("HTTP 403")
+                        || failure.message.contains("HTTP 402")
+                    {
+                        gate.exhaust(provider.name);
+                    }
                 }
                 let transient = failure.retry_after.is_some()
                     || failure.quota
