@@ -22,6 +22,8 @@ from somebody else's catalog is not a model: it has to be PROBED.
 | Groq | https://console.groq.com/keys | `GROQ_API_KEY` | reachable, 401 without a key |
 | Cerebras | https://inference-docs.cerebras.ai/console/api-keys | `CEREBRAS_API_KEY` | reachable, 401 without a key |
 | Mistral | https://console.mistral.ai/api-keys | `MISTRAL_API_KEY` | reachable, 401 without a key |
+| OpenRouter | HTTP 200 for the list (477 models, 17 free) and HTTP 200 for the chat | 477 (17 free) | `nvidia/nemotron-3-ultra-550b-a55b:free` (200 in 2.8 s), `liquid/lfm-3-1.7b:free` (0.3 s), `recursive/flint-v1.1:free` (1.1 s), `openrouter/free` (0.7 s) | 0.3-2.8 s | the id of the catalog (the free of llama-3.3-70b) is GONE: HTTP 404 "This model is unavailable for free".  The key also has a budget of 100 dollars of its own |
+| Cohere | HTTP 200 | 20 | `command-a-03-2025` (and command-a-plus-05-2026, command-r-08-2024) | 0.35 s | the route of the catalog (`/v2/chat/completions`) answers HTTP **405** for this key: the one that answers is **`/v2/chat`**, and its answer is NOT the one of OpenAI (the text is in `message.content` as a LIST of parts).  The parasite learned that shape |
 | Cohere | https://dashboard.cohere.com/api-keys | `COHERE_API_KEY` | reachable, 401 without a key |
 | OpenRouter | https://openrouter.ai/keys | `OPENROUTER_API_KEY` | 0 of 76 requests answered (timeouts) in the CI: the tier is shared and slow |
 | Hugging Face | https://huggingface.co/settings/tokens | `HF_API_KEY` | the route is blocked by the egress filter of the sandbox; it may work from the CI |
@@ -162,6 +164,8 @@ MEASURED with a real request.  The answer of each one, verbatim:
 | Cerebras | HTTP 200 | 3 | `qwen-3.8-27b` and `gpt-oss-120b` | 0.2 s | the id of the catalog (`llama3.1-8b`) was RETIRED (HTTP 404) |
 | Google AI Studio | **HTTP 403** | 0 (the list is empty) | NOTHING: every model answers "Permission denied on the service" | - | the key is sealed but it does not serve: the API of the project has to be enabled for it |
 | Mistral | **HTTP 402** | 51 | NOTHING: every model answers "You need a subscription to access this API" | - | **NOT a free tier**: it leaves the rotation |
+| OpenRouter | HTTP 200 for the list (477 models, 17 free) and HTTP 200 for the chat | 477 (17 free) | `nvidia/nemotron-3-ultra-550b-a55b:free` (200 in 2.8 s), `liquid/lfm-3-1.7b:free` (0.3 s), `recursive/flint-v1.1:free` (1.1 s), `openrouter/free` (0.7 s) | 0.3-2.8 s | the id of the catalog (the free of llama-3.3-70b) is GONE: HTTP 404 "This model is unavailable for free".  The key also has a budget of 100 dollars of its own |
+| Cohere | HTTP 200 | 20 | `command-a-03-2025` (and command-a-plus-05-2026, command-r-08-2024) | 0.35 s | the route of the catalog (`/v2/chat/completions`) answers HTTP **405** for this key: the one that answers is **`/v2/chat`**, and its answer is NOT the one of OpenAI (the text is in `message.content` as a LIST of parts).  The parasite learned that shape |
 
 THE THREE RULES THAT CAME OUT OF IT (all measured, all in the code):
 
