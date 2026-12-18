@@ -119,3 +119,115 @@ backup of the owner has to leave the phone first.
 - **Do not expect the unknowns to behave**: the kernel in use has no public
   source, and the phone cannot even heal itself now - every change has to be
   one that leaves a way back.
+
+## 6. Why the manager grants nobody, and the door that opens today (MEASURED 2026-12-18)
+
+The phone is NOT waiting for an exploit. It is waiting for the manager that
+matches its kernel.
+
+**The numbers** (the first two measured on the phone, the last one read in the
+source of the manager itself):
+
+| what | value | where it comes from |
+|---|---|---|
+| the kernel | `5.4.293-VoidKernel-KSU-1.3+` | `uname -a` on the phone |
+| the KernelSU Next version of that kernel | **12603** | the value the kernel answers to the manager |
+| the manager installed on the phone | **v1.0.9 = 12797** | the APK of the phone |
+| the kernel that the v1.0.9 manager needs | **>= 12751** | the manager's own source: `Natives.kt`, `MINIMAL_SUPPORTED_MANAGER_UID = 12751` |
+
+The manager on the phone is **four releases newer** than the kernel it has to
+talk to: the kernel was built on 2025-06-06 and the v1.0.9 manager was
+published on 2025-07-14. The kernel answers it (that is why the manager says
+"working") but it does not implement the command that the manager needs to
+register itself as the manager of this kernel, so the grant never lands:
+**the phone is rooted and grants nobody**.
+
+**The release that matches this kernel is v1.0.7 = 12602**, published in the
+same month the kernel was built. Its own minimums (11071, 11648, 12404,
+12569) are all satisfied by 12603, and it has no manager-uid requirement.
+
+**The four steps (no computer, no exploit, no unlock):**
+
+1. Settings > Apps > KernelSU Next > **Uninstall** (the v1.0.9 one). Android
+   refuses to install an older build over the same signature.
+2. Download the manager of the kernel:
+   `https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v1.0.7/KernelSU_Next_v1.0.7_12602-release.apk`
+   (12,707,281 bytes; HTTP 200 measured on 2026-12-18).
+3. Open it (Files > Download, or `termux-open /sdcard/Download/KernelSU_Next_v1.0.7_12602-release.apk`).
+4. Open the manager: it must say **working**. Grant superuser to Termux and
+   run `sh /sdcard/Download/phone_repair.sh` again: with the root in hand the
+   script starts at its stage D (the whole repair).
+
+The script `artifacts/preserved/phone/phone_repair.sh` does the download of
+that APK and prints these steps by itself when it finds no root.
+
+### 6.1 The door that needs no manager at all (the plant)
+
+`deploy/antigravity-task-supervisor.sh` is a root boot hook. It reads the
+task list of the Antigravity app
+(`/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json`) and
+**runs the `command` of each task as root**. The app owns that file, so the
+app can ask for root without any manager and without any exploit. It only
+works if that supervisor is installed on the phone (it lives in
+`/data/adb/service.d/`, which the app cannot read to check), so this is the
+second door, not the first one.
+
+Paste this in the terminal OF THE ANTIGRAVITY APP (not in Termux: the app is
+the only one that can write its own private directory):
+
+```sh
+cd /data/user/0/com.agy/files/.gemini/antigravity-app/daemon || exit 1
+cp tasks.json tasks.json.bak 2>/dev/null
+python3 - <<'PY'
+import json
+p = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json"
+try:
+    data = json.load(open(p))
+except Exception:
+    data = []
+if isinstance(data, dict):
+    data = data.get("tasks", [])
+data = [t for t in data if t.get("id") != "megadaemon-repair"]
+data.append({
+    "id": "megadaemon-repair",
+    "name": "megadaemon repair",
+    "enabled": True,
+    "trigger_type": "interval",
+    "interval_sec": 900,
+    "command": "sh /sdcard/Download/phone_repair.sh || sh /data/local/tmp/phone_repair.sh",
+})
+json.dump(data, open(p, "w"), indent=2)
+print("the task is planted")
+PY
+```
+
+(`python3` is the one of the app: `/data/user/0/com.agy/files/usr/bin/python3`.)
+
+### 6.2 The exploits: the honest state (MEASURED 2026-12-18)
+
+CVE-2026-43499 (GhostLock, a use-after-free in `rtmutex remove_waiter()`)
+affects 2.6.39 to 7.0, so **5.4.293 IS in range**. But the published work is
+per firmware, not per kernel family:
+
+- `BuSung-dev/Root-My-Galaxy-Payloads` ships the ready payloads (`cve-2026-43499-app.so`)
+  and the KernelSU modules per FIRMWARE: A155F, A366W, A536E, A566E, S911U,
+  S916B, S918B, S921B, S926B, S928B, S928U, S721B, X710, X916, S9360, S9370,
+  F9360. **There is no G998B and no 5.4 entry.**
+- The only 5.4 port that exists (`qunbot/ghostlock54-OPPO-Reno7-5G`) is built
+  for `5.4.254-qgki` with fixed offsets; this kernel is 5.4.293-VoidKernel.
+- The generic builder (`woshimaniubi8/CVE-2026-43499-root-KernelSU`, 709 stars)
+  generates its `target.h` from the boot image of the exact firmware, which
+  needs the firmware file (or root) to read.
+
+⇒ A real exploit for THIS build is a porting job (the offsets of one build),
+not a tap. The manager of section 6 is the door that opens today.
+
+### 6.3 What the ladder still tries, and what it does not
+
+`artifacts/preserved/phone/phone_repair.sh` walks the doors in this order and
+stops at the first one that opens: every `su` of the phone, the KernelSU
+daemon (`ksud`), the root shell (`rish`), the public exploits (fetched with
+python3, no git needed), and then the whole repair. The script writes its log
+in its own work directory (`~/phone_repair_work`): `/data/local/tmp` is
+0771 root:shell and an app cannot write there, which is what broke the first
+run.
