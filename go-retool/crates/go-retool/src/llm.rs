@@ -470,10 +470,17 @@ pub fn providers() -> &'static [Provider] {
             name: "novita",
             shape: Shape::OpenAi,
             base: "https://api.novita.ai/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): EVERY route
+            // of Novita answers HTTP 503 Service Temporarily Unavailable from
+            // this sandbox (the list of the models too, four tries in a row),
+            // so the key could NOT be validated here: the service is down or
+            // it blocks this address.  It stays in the rotation because the CI
+            // has another egress, and the report of the parasite says what it
+            // answers there.
             model: "meta-llama/llama-3.3-70b-instruct",
             env: Some("NOVITA_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 5,
             endpoint_env: None,
             model_env: None,
         },

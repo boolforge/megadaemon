@@ -39,7 +39,7 @@ from somebody else's catalog is not a model: it has to be PROBED.
 | Together | HTTP 401 without a key (the route is the right one) | - | NOTHING for free | - | **there is NO free trial**: the billing of the provider asks a minimum credit of 15 dollars for the first purchase (5 for the later ones) and the platform is fully prepaid.  It leaves the rotation |
 | Fireworks | https://docs.fireworks.ai/getting-started/quickstart | `FIREWORKS_API_KEY` | 404/403 without a key |
 | Hyperbolic | https://www.hyperbolic.ai/docs/inference/overview | `HYPERBOLIC_API_KEY` | the old endpoint is DECOMMISSIONED (404) and the new one answers **HTTP 403 `inference_requires_pro`: inference is NOT included in the Free Tier**.  It leaves the rotation |
-| Novita | https://novita.ai/ | `NOVITA_API_KEY` | reachable, 401 without a key |
+| Novita | https://novita.ai/ | `NOVITA_API_KEY` | the key is sealed but EVERY route answers **HTTP 503 Service Temporarily Unavailable** from this sandbox (the list of the models too, four tries in a row): the service is down or it blocks this address, so the key could not be validated here.  It stays in the rotation (the CI has another egress) |
 | SiliconFlow | https://docs.siliconflow.com/cn/userguide/quickstart | `SILICONFLOW_API_KEY` | reachable, 401 without a key |
 | ModelScope | https://www.modelscope.cn/docs/model-service/API-Inference/intro.md | `MODELSCOPE_API_KEY` | reachable, 401 without a key |
 | Alibaba (DashScope / Bailian) | https://www.alibabacloud.com/help/zh/model-studio/get-api-key | `DASHSCOPE_API_KEY` | the console is https://bailian.console.aliyun.com/ |
