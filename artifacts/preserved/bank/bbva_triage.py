@@ -15,6 +15,7 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 import zipfile
 
@@ -54,12 +55,50 @@ INDICATORS = [
 
 
 def find_installed(pkg):
-    """The APK (and its splits) of an installed package."""
+    """The APK (and its splits) of an installed package.
+
+    /data/app is NOT listable by an app (0751 root:system), so the package
+    manager is the one that has to answer: "pm path <pkg>" prints the files.
+    The glob is only the fallback for a root shell.
+    """
     found = []
-    for base in sorted(glob.glob("/data/app/*/" + pkg + "-*")):
-        for apk in sorted(glob.glob(base + "/*.apk")):
-            found.append(apk)
+    pm = "/system/bin/pm"
+    if os.path.exists(pm):
+        try:
+            out = subprocess.run([pm, "path", pkg], stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, timeout=60).stdout.decode()
+            for line in out.splitlines():
+                if line.startswith("package:"):
+                    path = line.split(":", 1)[1].strip()
+                    if path and os.path.exists(path):
+                        found.append(path)
+        except Exception:
+            pass
+    if not found:
+        for base in sorted(glob.glob("/data/app/*/" + pkg + "-*")):
+            for apk in sorted(glob.glob(base + "/*.apk")):
+                found.append(apk)
     return found
+
+
+def installed_packages(needle=""):
+    """The packages of the phone, through the package manager."""
+    pm = "/system/bin/pm"
+    out = []
+    if not os.path.exists(pm):
+        return out
+    try:
+        res = subprocess.run([pm, "list", "packages"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, timeout=90).stdout.decode()
+        for line in res.splitlines():
+            line = line.strip()
+            if line.startswith("package:"):
+                name = line.split(":", 1)[1]
+                if not needle or needle.lower() in name.lower():
+                    out.append(name)
+    except Exception:
+        pass
+    return out
 
 
 def triage_strings(blob, name, findings):
@@ -102,10 +141,13 @@ def main():
         apks = find_installed(pkg)
         if not apks:
             print("no APK found for %s on this phone" % pkg)
-            print("the packages that look like a bank:")
-            for path in sorted(glob.glob("/data/app/*/*")):
-                if re.search(r"bbva|bank|caixa| Santander", path, re.I):
-                    print("   %s" % path)
+            if os.geteuid() != 0:
+                print("   (this shell is not root: /data/app is unreadable to an app)")
+                print("   run it as root:  su -c 'python3 %s'" % os.path.abspath(__file__))
+            print("   the packages that look like a bank:")
+            for name in installed_packages():
+                if re.search(r"bbva|banco|bank|caixa|santander|revo", name, re.I):
+                    print("      %s" % name)
             return 2
     else:
         for arg in args:
