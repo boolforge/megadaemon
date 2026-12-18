@@ -4,8 +4,8 @@ THE SUBJECT: the 154 bodies that the free external LLMs wrote
 (`rust-core/src/antigravity_port/llm_bodies.rs`) against the answer that the
 ORIGINAL engine gave, captured live (`artifacts/re/oracle/expected.json`).
 
-THE VERDICT: **90 of 154 reproduce the answer of the original VERBATIM** and
-63 do not (one of them cannot: the original panics).
+THE VERDICT: **89 of 154 reproduce the answer of the original VERBATIM** and
+64 do not (one of them cannot: the original panics).
 
 ## The method (independent of the one that wrote the bodies)
 
@@ -24,8 +24,8 @@ THE VERDICT: **90 of 154 reproduce the answer of the original VERBATIM** and
 | Metric | Value |
 |---|---|
 | Bodies audited | 154 |
-| Reproduce the original verbatim | 90 |
-| Do NOT reproduce it | 63 |
+| Reproduce the original verbatim | 89 |
+| Do NOT reproduce it | 64 |
 | No equivalence possible (the original panics) | 1 |
 | Reviewed by a free tier | 30 |
 | The reviewers said NO | 14 |
@@ -36,15 +36,15 @@ THE VERDICT: **90 of 154 reproduce the answer of the original VERBATIM** and
 | Class | Bodies | What it is |
 |---|---|---|
 | a-different-message | 23 | the message is NOT the message of the original |
+| different-fields | 15 | the fields of the answer are NOT the fields of the original |
 | answers-where-the-original-refuses | 14 | the body ANSWERS where the original REFUSES |
-| different-fields | 14 | the fields of the answer are NOT the fields of the original |
 | refuses-where-the-original-answers | 12 | the body REFUSES where the original ANSWERS |
 | the-original-panics | 1 | the original PANICS: there is no answer to reproduce |
 
 ## What the audit found about the BUILD (the port did NOT compile)
 
 The bodies were not only wrong in their answers: the file of the port did
-NOT compile at the commit that was audited (5c29d89b144b). The five errors:
+NOT compile at the commit that was audited (6c88a565b622). The five errors:
 
 | Error | Where | Cause |
 |---|---|---|
@@ -153,6 +153,54 @@ the defect of that body (the diff that fixes it is in the JSON report).
   - the original: {"type": "err", "message": "failed to update pull request: failed to get current branch: exit status 128"}
   - the port: "failed to update pull request"
 
+### different-fields (15)
+
+- `rust-core/src/antigravity_port/llm_bodies.rs:853` (llm_body_get_all_skills) — GetAllSkills
+  - the original: {"type": "ok", "value": {"skills": [{"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "name": "agy-customizations", "description": "Comprehensive guide and referenc
+  - the port: "{\"skills\": []}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:938` (llm_body_get_cascade_model_config_data) — GetCascadeModelConfigData
+  - the original: {"type": "ok", "value": {"errorMessage": "failed to get load code assist response: error getting token source: You are not logged into Antigravity."}}
+  - the port: "{\"battleModeModelConfigs\": [], \"battleModeModelSorts\": [], \"clientModelConfigs\": [], \"clientModelSorts\": [], \"defaultOverrideModelConfig\": null, \"errorMessage\": null}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1096` (llm_body_get_customization_states) — GetCustomizationStates
+  - the original: {"type": "ok", "value": {"states": [{"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "agy-customizations", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "sco
+  - the port: "{\"states\": []}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1112` (llm_body_get_debug_diagnostics) — GetDebugDiagnostics
+  - the original: {"type": "ok", "value": {"languageServerDiagnostics": {"logs": ["I1217 22:29:50.279881       1 server.go:1624] Starting language server process with pid 190604\n", "I1217 22:29:50.297944       1 server.go:477] Setting GO
+  - the port: "{\"languageServerDiagnostics\": null}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1207` (llm_body_get_mendel_flags) — GetMendelFlags
+  - the original: {"type": "ok", "value": {"experimentConfig": {}, "webrtcMeshReady": false}}
+  - the port: "{\"experimentConfig\": null, \"webrtcMeshReady\": null}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1286` (llm_body_get_remote_control_info) — GetRemoteControlInfo
+  - the original: {"type": "ok", "value": {"instanceId": "b2d85d38-a281-4401-b2e4-18fd5c4580ab-v1", "companionOrigin": "https://antigravity.google.com"}}
+  - the port: "{\"companionOrigin\": null, \"enabled\": null, \"instanceId\": null}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1432` (llm_body_get_status) — GetStatus
+  - the original: {"type": "ok", "value": {}}
+  - the port: "{\"status\": {\"status\": \"0\"}}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1597` (llm_body_get_version_control_state) — GetVersionControlState
+  - the original: {"type": "ok", "value": {}}
+  - the port: "{\"state\": {\"status\": \"0\"}}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1637` (llm_body_get_working_directories) — GetWorkingDirectories
+  - the original: {"type": "ok", "value": {}}
+  - the port: "{\"directories\": [\"@\"]}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1691` (llm_body_get_workspace_edit_state) — GetWorkspaceEditState
+  - the original: {"type": "ok", "value": {"workspaceEdits": [{}]}}
+  - the port: "{\"workspaceEdits\": []}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1774` (llm_body_heartbeat) — Heartbeat
+  - the original: {"type": "ok", "value": {"lastExtensionHeartbeat": "2026-12-17T22:31:53.604279098Z"}}
+  - the port: "{}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:1974` (llm_body_list_terminals) — ListTerminals
+  - the original: {"type": "ok", "value": {"terminals": [{"terminalId": "ada60ff0-e148-4c1c-b0ed-41962d912878", "pid": 191079, "title": "sh", "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/agyhome", "createdAt": 
+  - the port: "{\"terminals\": []}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:2046` (llm_body_migrate_api_key) — MigrateApiKey
+  - the original: {"type": "ok", "value": {}}
+  - the port: "{\"session_token\": \"8\"}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:2731` (llm_body_should_enable_unleash) — ShouldEnableUnleash
+  - the original: {"type": "ok", "value": {"shouldEnable": true}}
+  - the port: "{\"shouldEnable\": \"0\"}"
+- `rust-core/src/antigravity_port/llm_bodies.rs:3177` (llm_body_well_supported_languages) — WellSupportedLanguages
+  - the original: {"type": "ok", "value": {"languages": ["LANGUAGE_C", "LANGUAGE_COFFEESCRIPT", "LANGUAGE_CPP", "LANGUAGE_CSHARP", "LANGUAGE_CSS", "LANGUAGE_CUDACPP", "LANGUAGE_GO", "LANGUAGE_HCL", "LANGUAGE_HTML", "LANGUAGE_JAVA", "LANGU
+  - the port: "{\"languages\": []}"
+
 ### answers-where-the-original-refuses (14)
 
 - `rust-core/src/antigravity_port/llm_bodies.rs:176` (llm_body_acknowledge_code_action_step) — AcknowledgeCodeActionStep
@@ -202,51 +250,6 @@ the defect of that body (the diff that fixes it is in the JSON report).
 - `rust-core/src/antigravity_port/llm_bodies.rs:2828` (llm_body_start_battle_mode) — StartBattleMode
   - the original: {"type": "err", "message": "invalid_argument: no arms requested"}
   - the port: "OK {\"childrenConversationIds\": [], \"startStepIndex\": null}"
-
-### different-fields (14)
-
-- `rust-core/src/antigravity_port/llm_bodies.rs:853` (llm_body_get_all_skills) — GetAllSkills
-  - the original: {"type": "ok", "value": {"skills": [{"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "name": "agy-customizations", "description": "Comprehensive guide and referenc
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:938` (llm_body_get_cascade_model_config_data) — GetCascadeModelConfigData
-  - the original: {"type": "ok", "value": {"errorMessage": "failed to get load code assist response: error getting token source: You are not logged into Antigravity."}}
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1096` (llm_body_get_customization_states) — GetCustomizationStates
-  - the original: {"type": "ok", "value": {"states": [{"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "agy-customizations", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "sco
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1112` (llm_body_get_debug_diagnostics) — GetDebugDiagnostics
-  - the original: {"type": "ok", "value": {"languageServerDiagnostics": {"logs": ["I1217 22:29:50.279881       1 server.go:1624] Starting language server process with pid 190604\n", "I1217 22:29:50.297944       1 server.go:477] Setting GO
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1286` (llm_body_get_remote_control_info) — GetRemoteControlInfo
-  - the original: {"type": "ok", "value": {"instanceId": "b2d85d38-a281-4401-b2e4-18fd5c4580ab-v1", "companionOrigin": "https://antigravity.google.com"}}
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1432` (llm_body_get_status) — GetStatus
-  - the original: {"type": "ok", "value": {}}
-  - the port: "{\"status\": {\"status\": \"0\"}}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1597` (llm_body_get_version_control_state) — GetVersionControlState
-  - the original: {"type": "ok", "value": {}}
-  - the port: "{\"state\": {\"status\": \"0\"}}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1637` (llm_body_get_working_directories) — GetWorkingDirectories
-  - the original: {"type": "ok", "value": {}}
-  - the port: "{\"directories\": [\"@\"]}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1691` (llm_body_get_workspace_edit_state) — GetWorkspaceEditState
-  - the original: {"type": "ok", "value": {"workspaceEdits": [{}]}}
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1774` (llm_body_heartbeat) — Heartbeat
-  - the original: {"type": "ok", "value": {"lastExtensionHeartbeat": "2026-12-17T22:31:53.604279098Z"}}
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:1974` (llm_body_list_terminals) — ListTerminals
-  - the original: {"type": "ok", "value": {"terminals": [{"terminalId": "ada60ff0-e148-4c1c-b0ed-41962d912878", "pid": 191079, "title": "sh", "cwd": "/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/agyhome", "createdAt": 
-  - the port: "{}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:2046` (llm_body_migrate_api_key) — MigrateApiKey
-  - the original: {"type": "ok", "value": {}}
-  - the port: "{\"session_token\": \"8\"}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:2731` (llm_body_should_enable_unleash) — ShouldEnableUnleash
-  - the original: {"type": "ok", "value": {"shouldEnable": true}}
-  - the port: "{\"shouldEnable\": \"0\"}"
-- `rust-core/src/antigravity_port/llm_bodies.rs:3177` (llm_body_well_supported_languages) — WellSupportedLanguages
-  - the original: {"type": "ok", "value": {"languages": ["LANGUAGE_C", "LANGUAGE_COFFEESCRIPT", "LANGUAGE_CPP", "LANGUAGE_CSHARP", "LANGUAGE_CSS", "LANGUAGE_CUDACPP", "LANGUAGE_GO", "LANGUAGE_HCL", "LANGUAGE_HTML", "LANGUAGE_JAVA", "LANGU
-  - the port: "{}"
 
 ### refuses-where-the-original-answers (12)
 
