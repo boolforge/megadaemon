@@ -136,3 +136,26 @@ VERDICT: `1 admitted, 0 rejected, 0 pending`.
 * THE QUOTA IS THE BUDGET.  The free tier of AI Studio is 500 requests per
   day per model (`docs/FREE_LLM_TIERS.md`), so the wave is paced by the
   quota and not by the machine.
+
+## 7. THE BUDGET IS THE WALL (MEASURED 2026-12-18)
+
+MEASURED (the run `50285957947` of the CI): the job of the parasite ran 74
+minutes and died at its 75-minute timeout.  **EVERY body it had written was
+LOST**: the step that uploads the report comes AFTER the step that writes the
+bodies, and a canceled job does not run the steps that follow it.
+
+TWO CAUSES, MEASURED:
+
+* THE WAIT OF A PROVIDER HAD NO DEADLINE.  A provider that answers "wait N
+  seconds" parks the worker for N seconds (the gate of the rate limits).
+  With a budget of 30 minutes, the run reached 74: the budget was checked
+  BETWEEN the tasks, never during the wait.  The gate now carries the
+  deadline of the run (`Gate::deadline`): the wait is capped by the budget
+  that is left, the call of a model takes the smaller of its timeout and the
+  time that is left, and the retries stop when the budget is gone.
+* THE UPLOAD WAS SKIPPED WHEN THE JOB DIED.  Both uploads now run with
+  `if: always()`: a report that is not uploaded is a report that is lost.
+
+THE TEST (`go-retool`): `la_espera_del_proveedor_no_sobrevive_al_presupuesto`
+blocks a provider for an hour with a deadline of 200 ms and proves that the
+wait returns in seconds.  A gate that always passes is a broken gate.

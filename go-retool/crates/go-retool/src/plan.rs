@@ -115,14 +115,37 @@ struct Gate {
     /// Studio is 500 requests per day per model: the 429 says so and asks
     /// for a wait of hours).
     exhausted: Mutex<std::collections::HashSet<String>>,
+    /// The MOMENT the run has to stop (the budget of the parasite).
+    ///
+    /// MEASURED (2026-12-18, the run 50285957947 of the CI): the budget was
+    /// NOT the wall of the run.  A provider that answers 'wait N seconds'
+    /// parked a worker for N seconds (the wait of the gate had no
+    /// deadline), the job died at its 75-minute timeout and EVERY body was
+    /// LOST, because the step that uploads the report comes after the one
+    /// that writes the bodies.  The wait of a provider is now bounded by the
+    /// deadline of the run: the worker wakes up, sees that the budget is
+    /// gone and returns with the tasks it had.
+    deadline: Option<Instant>,
 }
 
 impl Gate {
-    fn new() -> Gate {
+    fn new(deadline: Option<Instant>) -> Gate {
         Gate {
             next: Mutex::new(HashMap::new()),
             exhausted: Mutex::new(std::collections::HashSet::new()),
+            deadline,
         }
+    }
+
+    /// Whether the budget of the run is GONE.
+    fn out_of_time(&self) -> bool {
+        self.deadline.map(|d| Instant::now() >= d).unwrap_or(false)
+    }
+
+    /// The seconds that are left (None when the run has no deadline).
+    fn left(&self) -> Option<u64> {
+        self.deadline
+            .map(|d| d.saturating_duration_since(Instant::now()).as_secs())
     }
 
     /// Whether the quota of the provider is gone (it answered that it needs
@@ -146,6 +169,13 @@ impl Gate {
     /// Waits until the provider may be asked again.
     fn wait(&self, provider: &str) {
         loop {
+            // MEASURED (2026-12-18): the wait of a provider is bounded by
+            // the budget of the run.  Without this, a provider that answers
+            // 'wait 3600 seconds' parked the worker for an hour and the CI
+            // lost every body it had written.
+            if self.out_of_time() {
+                return;
+            }
             let until = {
                 let map = self.next.lock().unwrap_or_else(|e| e.into_inner());
                 map.get(provider).copied()
@@ -157,7 +187,11 @@ impl Gate {
             if now >= until {
                 return;
             }
-            let left = until.saturating_duration_since(now);
+            let mut left = until.saturating_duration_since(now);
+            // The nap is never longer than the budget that is left.
+            if let Some(remain) = self.left() {
+                left = left.min(Duration::from_secs(remain.saturating_add(1)));
+            }
             std::thread::sleep(left.min(Duration::from_secs(5)));
         }
     }
@@ -294,12 +328,14 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
         )
     })?;
     let started = Instant::now();
-    let gate = Gate::new();
+    let budget = options.budget_secs.map(Duration::from_secs);
+    // MEASURED (2026-12-18): the deadline of the run: neither the wait of a
+    // provider nor the call of a model can outlive it.
+    let gate = Gate::new(budget.map(|b| started + b));
     let counters = Counters::default();
     let results: Mutex<Vec<(usize, Value)>> = Mutex::new(Vec::new());
     let queue: Mutex<VecDeque<usize>> =
         Mutex::new(order.iter().copied().take(total).collect());
-    let budget = options.budget_secs.map(Duration::from_secs);
     std::thread::scope(|scope| {
         for _ in 0..options.workers.max(1) {
             scope.spawn(|| loop {
@@ -557,17 +593,32 @@ fn one(
     // quota was spent.
     let mut attempt = 0usize;
     let answered = loop {
+        // MEASURED (2026-12-18): the budget of the run stops the retries
+        // too: a task that cannot be answered in the time that is left
+        // waits for the next run (the plan is resumable).
+        if gate.out_of_time() {
+            break Err(
+                "the budget of the run is gone: the task waits for the next run".to_string(),
+            );
+        }
         attempt += 1;
         // THE QUOTA OF EACH PROVIDER: the requests of a provider are paced
         // with its own quota (one provider does not eat the quota of the
         // others).
         gate.pace(provider.name, provider.pace_secs);
         gate.wait(provider.name);
+        // MEASURED (2026-12-18): the call cannot outlive the budget: the
+        // timeout of the request is the smaller of the one of the options
+        // and the one that is left.
+        let timeout = match gate.left() {
+            Some(remain) => options.timeout_secs.min(remain.max(1)),
+            None => options.timeout_secs,
+        };
         match llm::call_model(
             provider,
             options.model.as_deref().unwrap_or(provider.model),
             &prompt,
-            options.timeout_secs,
+            timeout,
         ) {
             Ok(answer) => {
                 // THE BODY: the reader of the port for the RPCs and the reader
@@ -963,5 +1014,37 @@ fn feedback_of(path: &Path) -> std::collections::BTreeMap<String, String> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MEASURED (2026-12-18, the run 50285957947 of the CI): the wait of a
+    /// provider parked the worker for the whole time that the provider asked
+    /// for (an hour), the job died at its 75-minute timeout and EVERY body
+    /// was lost.  The wait is now bounded by the deadline of the run.
+    #[test]
+    fn la_espera_del_proveedor_no_sobrevive_al_presupuesto() {
+        let gate = Gate::new(Some(Instant::now() + Duration::from_millis(200)));
+        gate.block("gemini", 3600);
+        let started = Instant::now();
+        gate.wait("gemini");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the wait of the provider did not respect the deadline of the run"
+        );
+    }
+
+    /// The gate says that the budget is GONE when the deadline passed, and
+    /// that a run without a deadline never runs out of time.
+    #[test]
+    fn el_presupuesto_se_acaba_con_el_tiempo() {
+        let gate = Gate::new(Some(Instant::now() - Duration::from_secs(1)));
+        assert!(gate.out_of_time());
+        let gate = Gate::new(None);
+        assert!(!gate.out_of_time());
+        assert_eq!(gate.left(), None);
+    }
 }
 
