@@ -78,6 +78,18 @@ pub struct Provider {
     /// The seconds between two requests of this provider (the quota of its
     /// free tier, MEASURED).  Zero when the quota is not known yet.
     pub pace_secs: u64,
+    /// The environment variable that OVERRIDES the endpoint of the provider.
+    ///
+    /// WHY: the free compute of the owner starts at a DIFFERENT address
+    /// every time (the URL of a Colab, of a Kaggle, of a Modal, of a
+    /// Lightning AI, of a RunPod, of a local Ollama or of a vLLM).  The
+    /// endpoint lives in the environment, so a new machine is a new value of
+    /// a variable and NOT a commit of the tree.
+    pub endpoint_env: Option<&'static str>,
+    /// The environment variable that OVERRIDES the model of the provider (the
+    /// model that the free compute serves changes with the image that the
+    /// owner starts).
+    pub model_env: Option<&'static str>,
 }
 
 /// The free providers that the parasite can use.
@@ -93,6 +105,8 @@ pub fn providers() -> &'static [Provider] {
             // MEASURED: the free tier of AI Studio is 15 requests per
             // MINUTE, so the requests are four seconds apart.
             pace_secs: 4,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "groq",
@@ -102,6 +116,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("GROQ_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "openrouter",
@@ -111,6 +127,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("OPENROUTER_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "cerebras",
@@ -120,6 +138,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("CEREBRAS_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "mistral",
@@ -129,6 +149,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("MISTRAL_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "nvidia",
@@ -138,6 +160,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("NVIDIA_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "pollinations",
@@ -149,6 +173,8 @@ pub fn providers() -> &'static [Provider] {
             // MEASURED: the free tier is ONE reply every 45 seconds per
             // network.
             pace_secs: 45,
+            endpoint_env: None,
+            model_env: None,
         },
         // THE PROVIDERS THAT ARE BEING SEALED (the secrets
         // MEGADAEMON_LLM_<PROVIDER> of the repository).
@@ -168,6 +194,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("GEMINI_API_KEY"),
             signup: true,
             pace_secs: 4,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "zai",
@@ -186,6 +214,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("ZAI_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "cohere",
@@ -195,6 +225,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("COHERE_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         // THE TIER THAT COSTS NOTHING AND NEEDS NO SIGNUP: the endpoint of
         // OVHcloud answers HTTP 200 with NO key (MEASURED by the main
@@ -208,6 +240,8 @@ pub fn providers() -> &'static [Provider] {
             env: None,
             signup: false,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         // THE TIER THAT IS PAID: the key of the vault answers (MEASURED
         // live, 2026-12-17: MiniMax-M3.1-Flash -> HTTP 200), but it spends
@@ -225,6 +259,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("MINIMAX_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "minimax-anthropic",
@@ -236,6 +272,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("MINIMAX_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "vertex",
@@ -247,6 +285,8 @@ pub fn providers() -> &'static [Provider] {
             env: Some("GOOGLE_CLOUD_ACCESS_TOKEN"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
         },
         Provider {
             name: "cloudflare",
@@ -258,6 +298,272 @@ pub fn providers() -> &'static [Provider] {
             env: Some("CLOUDFLARE_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+
+        // THE FREE TIERS THAT THE OWNER CAN SEAL (the secrets
+        // MEGADAEMON_LLM_<PROVIDER> of the repository).  MEASURED (2026-12-18):
+        // every one of them was REACHED by the fetcher or confirmed against
+        // the OFFICIAL DOCUMENTATION of its provider (docs/FREE_TIERS_URLS.md
+        // says which check each one passed).  The model id of each one is
+        // the DEFAULT: the truth is the answer of the endpoint, so the tool
+        // confirms it before the parasite uses it:
+        //
+        //   go2rust --llm-discover --provider <name> --endpoint <base> \
+        //           --key-env <THE_VARIABLE>
+        //
+        // A provider WITHOUT a key is skipped (the report says so), so a
+        // missing key is not an error: it is a tier that is not there yet.
+        Provider {
+            name: "huggingface",
+            shape: Shape::OpenAi,
+            // The router of Hugging Face speaks the OpenAI shape and serves
+            // the models of everybody.
+            base: "https://router.huggingface.co/v1/chat/completions",
+            model: "meta-llama/Llama-3.3-70B-Instruct",
+            env: Some("HF_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "chutes",
+            shape: Shape::OpenAi,
+            base: "https://api.chutes.ai/v1/chat/completions",
+            model: "chutes-ai/llama-3.3-70b",
+            env: Some("CHUTES_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "sambanova",
+            shape: Shape::OpenAi,
+            base: "https://api.sambanova.ai/v1/chat/completions",
+            model: "Meta-Llama-3.3-70B-Instruct",
+            env: Some("SAMBANOVA_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "deepinfra",
+            shape: Shape::OpenAi,
+            base: "https://api.deepinfra.com/v1/chat/completions",
+            model: "meta-llama/Llama-3.3-70B-Instruct",
+            env: Some("DEEPINFRA_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "together",
+            shape: Shape::OpenAi,
+            base: "https://api.together.xyz/v1/chat/completions",
+            model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+            env: Some("TOGETHER_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "fireworks",
+            shape: Shape::OpenAi,
+            base: "https://api.fireworks.ai/inference/v1/chat/completions",
+            model: "accounts/fireworks/models/llama-v3p3-70b-instruct",
+            env: Some("FIREWORKS_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "hyperbolic",
+            shape: Shape::OpenAi,
+            // MEASURED (2026-12-18): the OLD inference endpoint is
+            // DECOMMISSIONED: api.hyperbolic.xyz answers HTTP 404 "This
+            // inference endpoint has been decommissioned and is no longer
+            // available".  The address of the OWN documentation is
+            // api.hyperbolic.ai/inference/v1, the key is sk_live_ and the
+            // account needs a balance of 5 dollars.
+            base: "https://api.hyperbolic.ai/inference/v1/chat/completions",
+            model: "glm-5.3-flash",
+            env: Some("HYPERBOLIC_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "novita",
+            shape: Shape::OpenAi,
+            base: "https://api.novita.ai/v1/chat/completions",
+            model: "meta-llama/llama-3.3-70b-instruct",
+            env: Some("NOVITA_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "siliconflow",
+            shape: Shape::OpenAi,
+            base: "https://api.siliconflow.cn/v1/chat/completions",
+            model: "Qwen/Qwen2.5-Coder-32B-Instruct",
+            env: Some("SILICONFLOW_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "modelscope",
+            shape: Shape::OpenAi,
+            base: "https://api-inference.modelscope.cn/v1/chat/completions",
+            model: "Qwen/Qwen2.5-Coder-32B-Instruct",
+            env: Some("MODELSCOPE_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "dashscope",
+            shape: Shape::OpenAi,
+            // The mode compatible of Alibaba (the OpenAI shape).
+            base: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            model: "qwen2.5-coder-32b-instruct",
+            env: Some("DASHSCOPE_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "moonshot",
+            shape: Shape::OpenAi,
+            // MEASURED (2026-12-18): the address of the platform CHANGED:
+            // platform.moonshot.cn is now platform.kimi.ai.
+            base: "https://api.moonshot.cn/v1/chat/completions",
+            model: "moonshot-v1-32k",
+            env: Some("MOONSHOT_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "stepfun",
+            shape: Shape::OpenAi,
+            base: "https://api.stepfun.com/v1/chat/completions",
+            model: "step-1v8k",
+            env: Some("STEPFUN_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "deepseek",
+            shape: Shape::OpenAi,
+            base: "https://api.deepseek.com/chat/completions",
+            model: "deepseek-chat",
+            env: Some("DEEPSEEK_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "ai21",
+            shape: Shape::OpenAi,
+            base: "https://api.ai21.com/studio/v1/chat/completions",
+            model: "jamba-mini",
+            env: Some("AI21_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "llama",
+            shape: Shape::OpenAi,
+            base: "https://api.llama.com/compat/v1/chat/completions",
+            model: "Llama-4-Maverick-17B-128E-Instruct-FP8",
+            env: Some("LLAMA_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "perplexity",
+            shape: Shape::OpenAi,
+            base: "https://api.perplexity.ai/chat/completions",
+            model: "sonar",
+            env: Some("PERPLEXITY_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "hunyuan",
+            shape: Shape::OpenAi,
+            base: "https://api.hunyuan.cloud.tencent.com/v1/chat/completions",
+            model: "hunyuan-turbos",
+            env: Some("HUNYUAN_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+        },
+        Provider {
+            name: "bedrock",
+            shape: Shape::OpenAi,
+            // Amazon Bedrock speaks the OpenAI shape with a bearer, and the
+            // region is part of the address: the owner points it at his
+            // region with the variable of the environment.
+            base: "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/chat/completions",
+            model: "openai.gpt-oss-120b-1:0",
+            env: Some("BEDROCK_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: Some("MEGADAEMON_BEDROCK_ENDPOINT"),
+            model_env: None,
+        },
+        // THE FREE COMPUTE OF THE OWNER: the answer to the agent running out
+        // of tokens.  ANY endpoint that speaks the OpenAI shape becomes a
+        // tier of the parasite without ONE commit: a GPU of Colab, of
+        // Kaggle, of Modal, of Lightning AI, of Saturn Cloud, of RunPod, a
+        // local Ollama or a vLLM of the PC.
+        //
+        // MEASURED (2026-12-18): the session that wrote this ran OUT of its
+        // token plan (the four agents of the nativization died with "Token
+        // Plan usage limit reached"), so the free tiers and the free compute
+        // are not a nicety: they are the way the work continues.
+        //
+        // The endpoint, the model and the key come from the environment:
+        //   MEGADAEMON_FREEGPU_ENDPOINT  the URL of the machine
+        //   MEGADAEMON_FREEGPU_MODEL     the model that it serves
+        //   MEGADAEMON_FREEGPU_KEY       its key (it may be EMPTY: a local
+        //                                Ollama does not need one)
+        Provider {
+            name: "freegpu",
+            shape: Shape::OpenAi,
+            base: "",
+            model: "",
+            env: Some("MEGADAEMON_FREEGPU_KEY"),
+            signup: false,
+            pace_secs: 0,
+            endpoint_env: Some("MEGADAEMON_FREEGPU_ENDPOINT"),
+            model_env: Some("MEGADAEMON_FREEGPU_MODEL"),
         },
     ]
 }
@@ -270,6 +576,15 @@ pub const ACCOUNT_ENV: &str = "CLOUDFLARE_ACCOUNT_ID";
 pub fn available() -> Vec<&'static Provider> {
     providers()
         .iter()
+        // The provider whose endpoint comes from the environment is only
+        // available when that endpoint is there: the parasite must not waste
+        // the requests of the other tiers on a machine that is not there.
+        .filter(|provider| match provider.endpoint_env {
+            Some(var) => std::env::var(var)
+                .map(|value| !value.trim().is_empty())
+                .unwrap_or(false),
+            None => true,
+        })
         .filter(|provider| match provider.env {
             Some(var) => std::env::var(var)
                 .map(|value| !value.trim().is_empty())
@@ -511,6 +826,32 @@ fn temp_dir() -> PathBuf {
     dir
 }
 
+/// The endpoint of a provider: the one of the catalog, or the one of the
+/// environment when the provider carries one (the free compute of the owner
+/// starts at a different address every time).
+pub fn endpoint_of(provider: &Provider) -> String {
+    match provider.endpoint_env {
+        Some(var) => std::env::var(var)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| provider.base.to_string()),
+        None => provider.base.to_string(),
+    }
+}
+
+/// The model of a provider: the one of the catalog, or the one of the
+/// environment when the provider carries one (the image of the free compute
+/// serves another model).
+pub fn model_of(provider: &Provider, model: &str) -> String {
+    match provider.model_env {
+        Some(var) => std::env::var(var)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| model.to_string()),
+        None => model.to_string(),
+    }
+}
+
 /// The URL, the body and the headers of the call, for the shape of the
 /// provider.
 fn request_of(
@@ -526,8 +867,8 @@ fn request_of(
         Shape::Gemini => {
             let url = format!(
                 "{}/{}:generateContent?key={}",
-                provider.base,
-                model,
+                endpoint_of(provider),
+                model_of(provider, model),
                 key.unwrap_or_default()
             );
             let body = json!({
@@ -550,9 +891,9 @@ fn request_of(
             )
         }
         Shape::OpenAi => {
-            let url = provider.base.to_string();
+            let url = endpoint_of(provider);
             let body = json!({
-                "model": model,
+                "model": model_of(provider, model),
                 "messages": [
                     { "role": "system", "content": system },
                     { "role": "user", "content": user },
@@ -571,9 +912,9 @@ fn request_of(
             // reasoning APART from the answer (reasoning_details) and it
             // reports the hits of the prompt cache in the usage: the shim
             // OpenAI-shaped route throws all of that away.
-            let url = provider.base.to_string();
+            let url = endpoint_of(provider);
             let body = json!({
-                "model": model,
+                "model": model_of(provider, model),
                 "messages": [
                     { "role": "system", "content": system },
                     { "role": "user", "content": user },
@@ -1527,4 +1868,82 @@ pub fn counter_of(rows: &[Value]) -> HashMap<String, usize> {
         *out.entry(provider.to_string()).or_insert(0) += 1;
     }
     out
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// The rotation picks the providers BY NAME: two providers with the same
+    /// name would make the second one unreachable.
+    #[test]
+    fn el_catalogo_no_tiene_nombres_repetidos() {
+        let mut seen = BTreeSet::new();
+        for provider in providers() {
+            assert!(
+                seen.insert(provider.name),
+                "the provider {} is in the catalog twice",
+                provider.name
+            );
+        }
+    }
+
+    /// Every provider of the catalog has an endpoint (its own or one from
+    /// the environment) and a model.  A provider without them would answer
+    /// HTTP 404 to every request and would waste the quota of the rotation.
+    #[test]
+    fn cada_proveedor_tiene_endpoint_y_modelo() {
+        for provider in providers() {
+            // CONFIGURED is enough: the endpoint and the model may come from
+            // the environment (the free compute of the owner starts at a
+            // different address every time).  Whether the machine is THERE
+            // is the business of available().
+            let has_endpoint = !provider.base.trim().is_empty()
+                || provider.endpoint_env.is_some();
+            let has_model = !provider.model.trim().is_empty()
+                || provider.model_env.is_some();
+            assert!(has_endpoint, "the provider {} has no endpoint", provider.name);
+            assert!(has_model, "the provider {} has no model", provider.name);
+        }
+    }
+
+    /// The free compute is NOT available when its endpoint is not in the
+    /// environment: the parasite must not waste the requests of the other
+    /// tiers on a machine that is not there.
+    #[test]
+    fn el_espacio_libre_no_esta_disponible_sin_endpoint() {
+        let free = providers()
+            .iter()
+            .find(|provider| provider.name == "freegpu")
+            .expect("the free compute is in the catalog");
+        assert_eq!(free.endpoint_env, Some("MEGADAEMON_FREEGPU_ENDPOINT"));
+        assert_eq!(free.model_env, Some("MEGADAEMON_FREEGPU_MODEL"));
+        if std::env::var("MEGADAEMON_FREEGPU_ENDPOINT")
+            .map(|value| value.trim().is_empty())
+            .unwrap_or(true)
+        {
+            assert!(
+                !available().iter().any(|p| p.name == "freegpu"),
+                "the free compute was available without an endpoint"
+            );
+        }
+    }
+
+    /// The endpoint of the free compute comes from the environment: a new
+    /// machine is a new value of a variable and NOT a commit of the tree.
+    #[test]
+    fn el_endpoint_del_espacio_libre_viene_del_entorno() {
+        let free = providers()
+            .iter()
+            .find(|provider| provider.name == "freegpu")
+            .expect("the free compute is in the catalog");
+        assert_eq!(endpoint_of(free), "");
+        let other = providers()
+            .iter()
+            .find(|provider| provider.name == "groq")
+            .expect("groq is in the catalog");
+        assert_eq!(endpoint_of(other), other.base);
+    }
 }

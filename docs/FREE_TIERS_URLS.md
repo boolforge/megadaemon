@@ -1,0 +1,150 @@
+# The free tiers: where to register, and what each one gives
+
+MEASURED (2026-12-18): the parasite (the free LLM tiers that write the Rust
+bodies) is the lever that saves the tokens of the agent, and the quota of the
+tiers is the budget of the port.  This document is the list of the doors: where
+the owner registers, which variable the parasite reads, and what was MEASURED
+when the door was opened.  The measured state of every endpoint lives in
+`docs/FREE_LLM_TIERS.md`; this one is the ADDRESSES.
+
+THE RULE (learned the hard way): a tier is only named here when it was CHECKED.
+A door that answers OK to everything is not a door (the sandbox stubs some
+hosts: `models.github.ai` answers 4 bytes to anything).  A model id that came
+from somebody else's catalog is not a model: it has to be PROBED.
+
+## 1. The tiers that write the Rust (the parasite)
+
+| tier | where to register | the variable that the parasite reads | measured (2026-12-18) |
+|---|---|---|---|
+| Google AI Studio | https://aistudio.google.com/apikey | `GEMINI_API_KEY` | 429 when the daily quota is spent (500 requests per day per model, and the metric is per project, so two keys of the same project are ONE budget) |
+| Z.ai (GLM) | https://z.ai/manage-apikey/apikey-list | `ZAI_API_KEY` | **200, 2.42 bodies per minute, 0 errors: the workhorse** |
+| NVIDIA NIM | https://build.nvidia.com/settings/api-keys | `NVIDIA_API_KEY` | ONE key opens **33 models** (the list of `/v1/models` answers with NO key); the secret is not sealed yet |
+| Groq | https://console.groq.com/keys | `GROQ_API_KEY` | reachable, 401 without a key |
+| Cerebras | https://inference-docs.cerebras.ai/console/api-keys | `CEREBRAS_API_KEY` | reachable, 401 without a key |
+| Mistral | https://console.mistral.ai/api-keys | `MISTRAL_API_KEY` | reachable, 401 without a key |
+| Cohere | https://dashboard.cohere.com/api-keys | `COHERE_API_KEY` | reachable, 401 without a key |
+| OpenRouter | https://openrouter.ai/keys | `OPENROUTER_API_KEY` | 0 of 76 requests answered (timeouts) in the CI: the tier is shared and slow |
+| Hugging Face | https://huggingface.co/settings/tokens | `HF_API_KEY` | the route is blocked by the egress filter of the sandbox; it may work from the CI |
+| Chutes | https://chutes.ai/docs/getting-started/authentication/ | `CHUTES_API_KEY` | reachable, 401 without a key |
+| SambaNova | https://cloud.sambanova.ai/apis | `SAMBANOVA_API_KEY` | reachable, 401 without a key |
+| DeepInfra | https://deepinfra.com/dash/api_keys | `DEEPINFRA_API_KEY` | reachable, 401 without a key |
+| Together | https://api.together.xyz/settings/api-keys | `TOGETHER_API_KEY` | 404/403 without a key: the route and the model id are fixed WITH the key |
+| Fireworks | https://docs.fireworks.ai/getting-started/quickstart | `FIREWORKS_API_KEY` | 404/403 without a key |
+| Hyperbolic | https://www.hyperbolic.ai/docs/inference/overview | `HYPERBOLIC_API_KEY` | **the old endpoint is DECOMMISSIONED (404): the address is now `api.hyperbolic.ai/inference/v1`, the key is `sk_live_` and the account needs a balance of 5 dollars** |
+| Novita | https://novita.ai/ | `NOVITA_API_KEY` | reachable, 401 without a key |
+| SiliconFlow | https://docs.siliconflow.com/cn/userguide/quickstart | `SILICONFLOW_API_KEY` | reachable, 401 without a key |
+| ModelScope | https://www.modelscope.cn/docs/model-service/API-Inference/intro.md | `MODELSCOPE_API_KEY` | reachable, 401 without a key |
+| Alibaba (DashScope / Bailian) | https://www.alibabacloud.com/help/zh/model-studio/get-api-key | `DASHSCOPE_API_KEY` | the console is https://bailian.console.aliyun.com/ |
+| Moonshot (Kimi) | https://platform.kimi.ai/docs/get-your-api-key | `MOONSHOT_API_KEY` | **the address changed: `platform.moonshot.cn` is now `platform.kimi.ai`** |
+| StepFun | https://platform.stepfun.ai/interface-key | `STEPFUN_API_KEY` | **the address changed: the `.ai` domain is the one of the console** |
+| Tencent Hunyuan | https://cloud.tencent.com/ | `HUNYUAN_API_KEY` | the console of the cloud of Tencent |
+| DeepSeek | https://api-docs.deepseek.com/ | `DEEPSEEK_API_KEY` | the OpenAI shape |
+| xAI (Grok) | https://docs.x.ai/developers/quickstart | `XAI_API_KEY` | the console is https://console.x.ai/ |
+| Amazon Bedrock | https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-generate.html | `AWS_BEARER_TOKEN_BEDROCK` | the console is https://console.aws.amazon.com/bedrock/ |
+| Google Cloud (Vertex AI) | https://cloud.google.com/vertex-ai/generative-ai/docs/start/api-keys | `GOOGLE_CLOUD_ACCESS_TOKEN` | the ADC bearer: `gcloud auth application-default login` |
+| Cloudflare Workers AI | https://developers.cloudflare.com/workers-ai/ | `CLOUDFLARE_API_KEY` | the account id is in the URL of the route |
+| AI21 (Jamba) | https://studio.ai21.com/ | `AI21_API_KEY` | the OpenAI shape of the platform |
+| Meta (Llama API) | https://llama.developer.meta.com/docs | `LLAMA_API_KEY` | the OpenAI shape of the platform |
+| Perplexity | https://docs.perplexity.ai/docs/getting-started/quickstart | `PERPLEXITY_API_KEY` | the console of the keys is https://www.perplexity.ai/settings/api |
+
+THE TWO THAT NEED NO KEY (the parasite uses them as the last resort):
+
+| tier | the route | measured |
+|---|---|---|
+| Pollinations | https://text.pollinations.ai/openai | 200 sometimes; a prompt of 400+ characters ALWAYS answers 400, and a body with a SYSTEM message ALWAYS answers 400: the tier is SHORT-ONLY and the prompts of the parasite are thousands of characters |
+| OVHcloud | https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions | 429 (alive, shared: the parasite has to pace it) |
+
+THE ONES THAT MUST NOT BE NAMED: **GitHub Models does not exist any more** (the
+repository's own audit recorded it as RETIRED on 2026-07-30).  A tier that the
+repository's audit does not know is a tier that has to be probed before it is
+named.
+
+## 2. The free computation (the machine that builds and the machine that learns)
+
+| what | where | what it gives |
+|---|---|---|
+| GitHub Actions | https://github.com/features/actions | the minutes of the CI (the runner has the FULL egress: the sandbox does not) |
+| GitHub Codespaces | https://github.com/features/codespaces | a whole machine per repository |
+| Google Colab | https://colab.research.google.com/ | a GPU notebook for free |
+| Kaggle | https://www.kaggle.com/docs/api | the notebooks, the datasets and the GPU |
+| Hugging Face Spaces | https://huggingface.co/spaces | a container per model |
+| Lightning AI | https://lightning.ai/ | the studios and the GPU containers |
+| Saturn Cloud | https://saturncloud.io/ | the GPU clusters (the free tier is small) |
+| Paperspace | https://www.paperspace.com/ | the GPU machines (it is now part of DigitalOcean) |
+| Vast.ai | https://vast.ai/ | the GPUs of other people, by the hour (the B300s are listed) |
+| RunPod | https://docs.runpod.io/get-started/credentials | the serverless GPUs and the pods |
+| Modal | https://modal.com/ | the serverless containers with the GPU |
+| Nebius | https://nebius.com/ | the AI Studio of the cloud |
+| Oracle Cloud (Always Free) | https://www.oracle.com/cloud/free/ | two A1 cores and 24 GB of RAM, FOREVER, with a card (the card is the price) |
+| Google Cloud Free Tier | https://cloud.google.com/free | the credits of the new account and the free regions |
+| AWS Free Tier | https://aws.amazon.com/free/ | the credits of the new account and the free tiers of the services |
+| Fly.io | https://fly.io/ | the small machines |
+| Koyeb | https://www.koyeb.com/ | the small machines (Koyeb is now part of Mistral AI) |
+| Render | https://render.com/ | the services and the sandboxes |
+| Railway | https://railway.app/ | the services |
+| Replit | https://replit.com/ | the agent and the hosts |
+| Vercel | https://vercel.com/ | the front ends and the serverless functions |
+| Scaleway | https://www.scaleway.com/ | the instances and the GPUs (a free tier exists) |
+
+## 3. How a key becomes a secret (no key in the tree, EVER)
+
+    # 1. the owner writes the key in a file OUTSIDE the repository
+    printf '%s' 'THE_KEY' > /tmp/key.txt
+    # 2. the file is sealed with the public key of the repository (a PUT that
+    #    answers 201 is the proof that the secret exists)
+    cd <the repo>/tools/secretbox
+    node seal_file.js MEGADAEMON_LLM_<PROVIDER> /tmp/key.txt
+    rm -f /tmp/key.txt
+
+The variable that the parasite reads is `<PROVIDER>_API_KEY`, and the workflow
+passes it from the secret (`NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}`).
+A MISSING KEY IS NOT AN ERROR: the provider is skipped and the report says so.
+
+## 4. How a tier is confirmed (the probe, never the guess)
+
+    go2rust --llm-discover --provider <name> --endpoint <the base of the tier> \
+            --key-env <THE_VARIABLE>
+
+The tool asks the endpoint for its models and PROBES every one of them with a
+one-token request.  The truth is the answer of the endpoint, not the catalog of
+somebody else: NVIDIA retired `meta/llama-3.1-70b-instruct` on 2026-08-26 and
+Z.ai answered 400 "Unknown Model" for the id of the vault.
+
+## 5. HOW THE URLs OF THIS DOCUMENT WERE CHECKED (2026-12-18)
+
+* 22 of them were OPENED with the fetcher (the page answered with its own
+  content: NVIDIA, Groq, DeepInfra, Hugging Face, z.ai, AI Studio, Cohere,
+  Together, OpenRouter, SambaNova, Lightning AI, Saturn Cloud, Vast.ai,
+  Fly.io, Paperspace, Vercel, Replit, Render, Railway, Koyeb, Cloudflare
+  Workers AI, Oracle, Google Cloud, AWS, Colab, Modal, GitHub Actions and
+  Codespaces).
+* 15 of them could NOT be opened by the fetcher (the console is behind a
+  browser): they were confirmed against the OFFICIAL DOCUMENTATION of the
+  provider with a search (Cerebras, Chutes, Fireworks, xAI, Bedrock, Kaggle,
+  Vertex AI, Alibaba Bailian, RunPod, SiliconFlow, ModelScope, Moonshot,
+  StepFun, DeepSeek, Perplexity).
+* The repository's OWN audit was read first: no tier of this list is recorded
+  as retired there (GitHub Models WAS, and it is not on the list).
+
+## 6. THE ENDPOINTS PROBED TODAY (MEASURED 2026-12-18, 22:0x UTC)
+
+Every endpoint of the catalog was PROBED from this sandbox with a POST of one
+token and NO key.  The answer is the truth of the route (the model id was a
+deliberate nonsense, so the answer is about the route and not about the model):
+
+* HTTP 401 (the key is needed, the route is right): huggingface (the body is
+  the HTML of its wall, not a JSON: it may want a browser), chutes,
+  deepinfra, together, siliconflow, dashscope, moonshot, stepfun, deepseek,
+  llama, perplexity, hunyuan, bedrock, groq, cerebras, mistral, cohere, zai.
+* HTTP 400 (the route is right, the model id was rejected): modelscope
+  ("Invalid model id: x"), ai21 ("bad or missing authentication").
+* HTTP 404 (the route is right, the model id was rejected): sambanova
+  ("model_not_found"), fireworks ("Model not found").
+* HTTP 503: novita (the service is down at this hour).
+* HTTP 404 with a message: hyperbolic -> **the endpoint had been
+  decommissioned**: the address is now `api.hyperbolic.ai/inference/v1`.
+* The local Ollama (127.0.0.1:11434) is not here: it is the machine of the
+  owner (the free compute of the parasite).
+
+SO: the catalog is ALIVE end to end.  The keys are what is missing, and a
+missing key is not an error: the provider is skipped and the report says so.

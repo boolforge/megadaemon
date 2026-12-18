@@ -28,15 +28,25 @@ on:
     inputs:
       providers:
         description: 'The free providers, comma separated'
-        default: 'gemini,openrouter'
+        # MEASURED (2026-12-18, docs/FREE_LLM_TIERS.md): the rotation starts
+        # with the tier that ANSWERS: z.ai measured 200 at 2.42 bodies per
+        # minute with 0 errors, while the quota of AI Studio was spent (429)
+        # and OpenRouter answered 0 of 76 requests.  nvidia is in the list
+        # because ONE key opens 33 models; when the secret is not there, the
+        # provider is skipped and the report says so.
+        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,deepinfra,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,mistral,cohere,openrouter'
         required: false
       workers:
         description: 'How many LLM calls in parallel'
-        default: '4'
+        default: '6'
         required: false
       budget:
         description: 'How many seconds the parasite may run'
-        default: '1800'
+        # MEASURED (2026-12-18): the budget is the wall (the run 50285957947
+        # reached 74 minutes with a budget of 30 because the wait of a
+        # provider had no deadline).  The budget is now respected and the
+        # report is uploaded even when the job dies.
+        default: '2400'
         required: false
       core:
         description: 'Walk the CORE of the app (5,465 functions) instead of the surface'
@@ -73,13 +83,49 @@ jobs:
       #
       # MEASURED (2026-12-17): the key of Google AI Studio is the secret
       # MEGADAEMON_LLM_GEMINI (sealed with the public key of the repository,
-      # HTTP 201) and the key of OpenRouter was already there.  GitHub Models
+      # HTTP 201) and the key of OpenRouter was already there.
       GEMINI_API_KEY: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       # MEASURED (2026-12-18): the daily quota of AI Studio is 500 requests
       # per model, so Z.ai and OVHcloud carry the bulk when Gemini is spent.
       ZAI_API_KEY: ${{ secrets.MEGADAEMON_LLM_ZAI }}
       MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+      # MEASURED (2026-12-18): ONE NVIDIA key opens 33 models (the list of
+      # /v1/models answers with NO key).  The secret is not sealed yet: a
+      # missing key is not an error, the provider is skipped and the report
+      # says so.
+      NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
+      # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
+      # the repository).  MEASURED (2026-12-18): a MISSING key is not an
+      # error: the provider is skipped and the report says so.  Every one of
+      # these tiers gives a free key without a card (docs/FREE_TIERS_URLS.md).
+      HF_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUGGINGFACE }}
+      CHUTES_API_KEY: ${{ secrets.MEGADAEMON_LLM_CHUTES }}
+      SAMBANOVA_API_KEY: ${{ secrets.MEGADAEMON_LLM_SAMBANOVA }}
+      DEEPINFRA_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPINFRA }}
+      TOGETHER_API_KEY: ${{ secrets.MEGADAEMON_LLM_TOGETHER }}
+      FIREWORKS_API_KEY: ${{ secrets.MEGADAEMON_LLM_FIREWORKS }}
+      HYPERBOLIC_API_KEY: ${{ secrets.MEGADAEMON_LLM_HYPERBOLIC }}
+      NOVITA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NOVITA }}
+      SILICONFLOW_API_KEY: ${{ secrets.MEGADAEMON_LLM_SILICONFLOW }}
+      MODELSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_MODELSCOPE }}
+      DASHSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_DASHSCOPE }}
+      MOONSHOT_API_KEY: ${{ secrets.MEGADAEMON_LLM_MOONSHOT }}
+      STEPFUN_API_KEY: ${{ secrets.MEGADAEMON_LLM_STEPFUN }}
+      DEEPSEEK_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPSEEK }}
+      AI21_API_KEY: ${{ secrets.MEGADAEMON_LLM_AI21 }}
+      LLAMA_API_KEY: ${{ secrets.MEGADAEMON_LLM_LLAMA }}
+      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
+      HUNYUAN_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUNYUAN }}
+      BEDROCK_API_KEY: ${{ secrets.MEGADAEMON_LLM_BEDROCK }}
+      # THE FREE COMPUTE OF THE OWNER: the endpoint, the model and the key of
+      # the machine that the owner starts (a GPU of Colab, of Kaggle, of
+      # Modal, of Lightning AI, of RunPod, an Ollama or a vLLM).  MEASURED
+      # (2026-12-18): the session ran OUT of its token plan, so the free
+      # compute is the way the work continues.
+      MEGADAEMON_FREEGPU_ENDPOINT: ${{ secrets.MEGADAEMON_FREEGPU_ENDPOINT }}
+      MEGADAEMON_FREEGPU_MODEL: ${{ secrets.MEGADAEMON_FREEGPU_MODEL }}
+      MEGADAEMON_FREEGPU_KEY: ${{ secrets.MEGADAEMON_FREEGPU_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: 'the Rust toolchain (stable)'
@@ -120,9 +166,9 @@ jobs:
         run: |
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
-          PROVIDERS=${PROVIDERS:-gemini,openrouter}
+          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,deepinfra,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,mistral,cohere,openrouter}
           WORKERS=${WORKERS:-4}
-          BUDGET=${BUDGET:-1800}
+          BUDGET=${BUDGET:-2400}
           CORE_FLAG=${CORE:+--core}
           if [ -n "${CORE:-}" ]; then
             SPEC=artifacts/re/evidence/core_spec.json
@@ -197,6 +243,11 @@ jobs:
           DONE=$(grep -h -c -E 'super::llm_bodies::|Engine::' rust-core/src/antigravity_port/*.rs 2>/dev/null | paste -sd+ | bc 2>/dev/null || echo 0)
           echo "::notice::the port of the original: $DONE of $TOTAL RPC methods have the exact answer of the original, $PENDING are pending"
       - name: 'the report of the parasite port'
+        # MEASURED (2026-12-18, the run 50285957947): the job died at its
+        # 75-minute timeout and the step that uploads the report was SKIPPED:
+        # every body the parasite had written was LOST.  The upload runs even
+        # when the step before it failed or the job was cancelled.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: port-parasite-report
@@ -227,6 +278,38 @@ jobs:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       ZAI_API_KEY: ${{ secrets.MEGADAEMON_LLM_ZAI }}
       MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+      NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
+      # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
+      # the repository).  MEASURED (2026-12-18): a MISSING key is not an
+      # error: the provider is skipped and the report says so.  Every one of
+      # these tiers gives a free key without a card (docs/FREE_TIERS_URLS.md).
+      HF_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUGGINGFACE }}
+      CHUTES_API_KEY: ${{ secrets.MEGADAEMON_LLM_CHUTES }}
+      SAMBANOVA_API_KEY: ${{ secrets.MEGADAEMON_LLM_SAMBANOVA }}
+      DEEPINFRA_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPINFRA }}
+      TOGETHER_API_KEY: ${{ secrets.MEGADAEMON_LLM_TOGETHER }}
+      FIREWORKS_API_KEY: ${{ secrets.MEGADAEMON_LLM_FIREWORKS }}
+      HYPERBOLIC_API_KEY: ${{ secrets.MEGADAEMON_LLM_HYPERBOLIC }}
+      NOVITA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NOVITA }}
+      SILICONFLOW_API_KEY: ${{ secrets.MEGADAEMON_LLM_SILICONFLOW }}
+      MODELSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_MODELSCOPE }}
+      DASHSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_DASHSCOPE }}
+      MOONSHOT_API_KEY: ${{ secrets.MEGADAEMON_LLM_MOONSHOT }}
+      STEPFUN_API_KEY: ${{ secrets.MEGADAEMON_LLM_STEPFUN }}
+      DEEPSEEK_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPSEEK }}
+      AI21_API_KEY: ${{ secrets.MEGADAEMON_LLM_AI21 }}
+      LLAMA_API_KEY: ${{ secrets.MEGADAEMON_LLM_LLAMA }}
+      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
+      HUNYUAN_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUNYUAN }}
+      BEDROCK_API_KEY: ${{ secrets.MEGADAEMON_LLM_BEDROCK }}
+      # THE FREE COMPUTE OF THE OWNER: the endpoint, the model and the key of
+      # the machine that the owner starts (a GPU of Colab, of Kaggle, of
+      # Modal, of Lightning AI, of RunPod, an Ollama or a vLLM).  MEASURED
+      # (2026-12-18): the session ran OUT of its token plan, so the free
+      # compute is the way the work continues.
+      MEGADAEMON_FREEGPU_ENDPOINT: ${{ secrets.MEGADAEMON_FREEGPU_ENDPOINT }}
+      MEGADAEMON_FREEGPU_MODEL: ${{ secrets.MEGADAEMON_FREEGPU_MODEL }}
+      MEGADAEMON_FREEGPU_KEY: ${{ secrets.MEGADAEMON_FREEGPU_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: 'the Rust toolchain (stable)'
@@ -261,7 +344,7 @@ jobs:
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
           GATE=crates/gates/target/release/md-gates diferencial
-          PROVIDERS=${PROVIDERS:-gemini,gemini_flash}
+          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,deepinfra,together,fireworks,chutes,hyperbolic,novita,siliconflow,modelscope,dashscope,moonshot,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,mistral,cohere,openrouter}
           WORKERS=${WORKERS:-2}
           BUDGET=${BUDGET:-900}
           ATTEMPTS=${ATTEMPTS:-3}
@@ -294,6 +377,9 @@ jobs:
           set -u -o pipefail
           cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: 'the report of the nativization'
+        # MEASURED (2026-12-18): the upload runs even when the job was
+        # cancelled: a report that is not uploaded is a report that is lost.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nativizacion-parasite-report
