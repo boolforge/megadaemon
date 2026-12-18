@@ -158,16 +158,16 @@ Ya no hace falta orquestar nada a mano:
 |---|---|---|
 | **CLI** | `md-re compare <binario>` / `md-re fusion <binario> [--symbols TSV] [--anchors TSV] [--out DIR]` | comparativa + fusión |
 | **MCP** | tool `re_fusion` (`accion=compare|fusion|informe`) | lo mismo, desde cualquier agente de la flota |
-| **script** | `tools/reconstruir.sh <binario> [opciones]` | pipeline de punta a punta (import → símbolos → decompile → strings → fusión → informe) |
+| **binario** | `crates/herramientas/target/release/md-reconstruir <binario> [opciones]` | pipeline de punta a punta (import → símbolos → decompile → strings → fusión → informe) |
 
-El script **extrae el GhidraScript del propio módulo Rust**
-(`tools/extraer-ghidra-script.sh`) ⇒ la fuente única es `ghidra.rs`; el
+El binario **extrae el GhidraScript del propio módulo Rust**
+(`crates/herramientas/target/release/md-extraer-ghidra-script`) ⇒ la fuente única es `ghidra.rs`; el
 `.java` nunca se desincroniza del que usa `md-ghidra`.
 
 Ejemplo medido:
 
 ```bash
-tools/reconstruir.sh /workspace/agy-re/liblanguage_server.so \
+crates/herramientas/target/release/md-reconstruir /workspace/agy-re/liblanguage_server.so \
   --symbols /workspace/agy-re/tools-out/go.funcs.tsv \
   --anchors /workspace/agy-re/tools-out/anchors_gateway.tsv \
   --out /workspace/agy-re/tools-out/fusion

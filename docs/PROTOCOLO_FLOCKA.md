@@ -27,7 +27,7 @@ que fallaron, con lo medido:
 | Acción | Agente | Root |
 |---|---|---|
 | Escribir código | ✅ en **su** rama | ✅ en su worktree |
-| `cargo check` / `build` / `test` | ❌ **nunca** | ✅ (con `tools/build.sh`) |
+| `cargo check` / `build` / `test` | ❌ **nunca** | ✅ (con `md-build`) |
 | `git push` a `main` | ❌ **nunca** | ✅ |
 | Merge a `main` | ❌ | ✅ |
 | Publicar el SHA en el bus | ✅ | ✅ |
@@ -79,7 +79,7 @@ Ni en el repo, ni en el bus, ni en los prompts. Ficheros 0600 fuera del repo
 
 ```
 AGENTE:  escribe código -> commit pequeño -> tools/agente-entrega.sh -> sigue
-ROOT:    lee el bus -> merge --no-ff -> tools/build.sh -> push a main
+ROOT:    lee el bus -> merge --no-ff -> md-build -> push a main
 ```
 
 ## What the agent earns

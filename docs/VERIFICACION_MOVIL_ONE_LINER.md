@@ -556,7 +556,7 @@ Hay **dos** verificadores y no se confunden:
 
 | Script | Dónde corre | Para qué |
 |---|---|---|
-| `tools/verificar-movil.sh` | **desde el PC**, contra la URL del túnel | ¿volvió el móvil tras el reinicio? ¿qué build trae? |
+| `crates/herramientas/target/release/md-verificar-movil` | **desde el PC**, contra la URL del túnel | ¿volvió el móvil tras el reinicio? ¿qué build trae? |
 | `tools/verificar-movil-dentro.sh` | **dentro del móvil**, como root | ¿está el móvil sano AHORA? (duplicados, puertos, túnel, esquema, build) |
 
 El de dentro se descarga y ejecuta así:

@@ -59,7 +59,7 @@ def main() -> int:
 
     # The demangler must be STREAMING (line by line, with flush). MEASURED:
     # with a binary that reads the entire stdin (read_to_string) this crashes on
-    # deadlock; con el binario streaming (tools/compilar-demangle-rust.sh) el
+    # deadlock; con el binario streaming (md-compilar-demangle-rust) el
     # ida y vuelta linea a linea funciona.
     for linea in (proc.stdout if hasattr(proc, 'stdout') else proc):
         campos = linea.rstrip("\n").split(None, 3)
