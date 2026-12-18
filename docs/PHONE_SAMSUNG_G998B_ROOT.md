@@ -20,10 +20,9 @@ KernelSU-Next  "Funcionando"  BUILT-IN (GKI1)  SU COMPAT DESHABILITADO
 
 **The kernel is NOT the one this repository measured.** The kernel of the
 Dr.Ketan U08 VN-ROM was `5.4.242-28575149-abG998BXXSBGXED` (Samsung's, with
-Magisk inside the boot image). The running kernel is now
-`5.4.293-VoidKernel-KSU-1.3+`: a **custom VoidKernel build for pissarro**
-(the codename of the SM-G998B) that carries a **different root engine**
-(VoidSU 1.3).
+Magisk inside the boot image). The running kernel is
+`5.4.293-VoidKernel-KSU-1.3+`: a custom VoidKernel build that carries a
+root engine reporting `KSU-1.3`.
 
 ## 2. The chain of causes (each link measured)
 
@@ -41,34 +40,64 @@ Magisk inside the boot image). The running kernel is now
    the `-spoofed` APKs are OFFICIAL assets of the KernelSU-Next releases
    (`KernelSU_Next_v3.4.0-spoofed_33294-release.apk` and
    `KernelSU_Next_v3.4.0_33294-release.apk`), so "spoofed" is the official
-   build that hides the root from the apps - it is not a broken artifact. But
-   the kernel carries **VoidSU 1.3**, and the VoidSU project documents that
-   its kernel needs the **VoidSU Manager**, not the KernelSU-Next one. That is
-   the whole of "Actualizacion del Kernel necesaria" and "Error al conceder
-   root": the manager asks for a kernel that reports a version it does not
-   have, and refuses to work with the one it does.
-4. **The metamodule is not the answer either.** The screen of the installer
-   offers to patch `init_boot/vendor_boot`; that path writes to the boot
-   partitions of a **LOCKED** bootloader (`ro.boot.flash.locked=1`, measured)
-   and it would also replace the 21 Magisk modules of the VN-ROM.
+   build that hides the root from the apps - it is not a broken artifact. The
+   rule behind "Actualizacion del Kernel necesaria" is that **the manager
+   refuses when the kernel is older than it**: the manager is 3.4.2 and the
+   kernel announces 1.3, so it asks for a kernel update and then refuses to
+   grant root.
 
-## 3. The two ways to get a fixed root (pick one, do NOT mix)
+## 3. Which engine is inside the kernel (measured, and one thing NOT assumed)
 
-### Path A - keep the custom kernel, install ITS manager
+The banner names the engine's version, not its project. What the sources say:
 
-The kernel wants the **VoidSU Manager** of the project
-`heySaish/VoidSU` (the source of the manager is in its `manager/` directory
-and it is built with its `build.sh`; its README says the manager is taken
-from its releases, but **that repository publishes no release asset today**,
-and neither does `pissarro-development/VoidKernel-Releases`). So the manager
-has to be **built from the source of `heySaish/VoidSU`** and sideloaded, and
-it must be the build whose version matches the engine of the kernel (1.3).
+| candidate | project | state (measured) | prebuilt manager? | verdict for this phone |
+|---|---|---|---|---|
+| KernelSU-Next | `KernelSU-Next/KernelSU-Next` | 17 releases: `v3.4.2 ... v3.0.0` and `v1.1.1 ... v1.0.3`; the kernel side computes `KSU_VERSION = 30000 + git + 200` (the 3.x space) | YES, every release ships the manager (plain and `-spoofed`) | the installed manager is v3.4.2 (33355) → it wants a kernel of the 3.x space; the kernel says 1.3 → mismatch |
+| FinaSU | `LyraVoid/FinaSU` | 528 stars, pushed 2026-12-16, 4 releases; the manager APK (v2.0.6, 33434), the kernel bundle, ksuinit and 18 `.ko` modules | YES (published 2026-12-16) | **RULED OUT as the engine of the kernel**: its modules cover android12-5.10 up to android17-6.18 and **none for 5.4**, and the phone runs 5.4.293 |
+| VoidSU | `heySaish/VoidSU` | 1 star, last push 2026-10-08, **0 releases**; its kernel IS KernelSU-Next based (the same `KSU_VERSION` arithmetic in its `kernel/Kbuild`) | **NO** (no release asset at all) | plausible but NOT proven: the "VoidKernel" naming is theirs, and a fork can carry its own numbering (1.3) |
+| YukiSU | `Anatdx/YukiSU` | cited by FinaSU as the "dynamic manager reference" | - | another KernelSU-Next fork |
+| Magisk 27.2-kitsune | the phone | the file system of the fleet (21 systemless modules) | the app is installed | was the root; its userspace died with the kernel swap |
+| APatch | - | a different mechanism (not a KernelSU fork) | - | not applicable |
 
-- Cost: a build on a PC (or on the phone with its Termux toolchain).
-- Risk: LOW for the data, but the phone keeps a custom kernel that this
-  repository never measured.
-- Result: root works again, the boot hooks run again, the daemon and the
-  connector come back, the beacon is published, and the fleet is unblinded.
+**A correction to a previous version of this document:** the repository
+`pissarro-development/VoidKernel-Releases` is **NOT** the source of this
+kernel. Its own README says it is for the **Redmi Note 11 Pro+ 5G**
+(pissarro, MediaTek Dimensity 920), a different device from the SM-G998B
+(Exynos 2100). The searches for a VoidKernel build for the SM-G998B, for
+`exynos2100` and for `SM-G998` return **zero** repositories, so the kernel of
+this phone comes from a distribution that is not a public GitHub repository
+(the same SourceForge / Telegram channels that carry the Redmi builds).
+
+**So the engine is identified EMPIRICALLY, by trying a manager whose version
+is not newer than the kernel's 1.3.** The newest official manager of that era
+is **KernelSU-Next v1.1.1** (version code 12851):
+
+```
+https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v1.1.1/KernelSU_Next_v1.1.1-spoofed_12851-release.apk
+```
+
+(the `-spoofed` one, 17.7 MB: it is the official build that hides the root
+from the apps. The plain `KernelSU_Next_v1.1.1_12851-release.apk` is the same
+without the hiding.) Open it in the browser of the phone, allow the install,
+open the manager: if it says "Funcionando" and grants `su`, the root is fixed
+and the boot hooks bring the daemon and the connector back by themselves.
+
+If that manager does not talk to the kernel, the exact manager has to be
+BUILT: the source is `heySaish/VoidSU` (the manager lives in its
+`manager/` directory with a `build.sh`) and it is being built in the CI of
+the fork `boolforge/VoidSU`, published as a public release asset that the
+phone downloads from its browser.
+
+## 4. The two ways to get a fixed root (pick one, do NOT mix)
+
+### Path A - keep the custom kernel, install a manager that speaks it
+
+- The instant candidate is the official KernelSU-Next **v1.1.1** above (a
+  download and a tap; no build, no CI, no PC).
+- The exact one (the VoidSU manager of the 1.3 lineage) has to be built; the
+  CI of the fork does that and publishes the APK as a public release asset.
+- Cost: low. Risk: LOW for the data, but the phone keeps a custom kernel
+  that this repository never measured, and the hiccups may come from it.
 
 ### Path B - restore the known-good state of the repository
 
@@ -91,20 +120,18 @@ BEFORE the flash. That restores the patched `boot.img` of the ROM, with
   (the memory exhaustion, the ANR loop, the cleanup), so it is the state that
   is KNOWN to work.
 
-**Recommendation:** Path B, with Path A as the fallback if the custom kernel
-must stay for a reason the owner knows. Path B also removes the unknown (a
-custom kernel from a small project is the most plausible source of the
-"hiccups" that the owner reports).
+**Recommendation:** Path A with the v1.1.1 manager first (it costs one tap
+and it keeps the custom kernel), and Path B if the phone still hiccups or the
+manager does not speak the kernel.
 
-## 4. The verification (one paste, in the Termux of the phone)
+## 5. The verification (one paste, in the Termux of the phone)
 
 ```bash
 su -c "echo == KERNEL; head -1 /proc/version; echo == SU; ls -la /system/bin/su /system/xbin/su 2>/dev/null; echo == ROOT; id; echo == MAGISK; magisk -v; magisk -V; echo == MANAGERS; pm list packages | grep -iE 'magisk|kernelsu'; echo == MODULES; ls /data/adb/modules 2>/dev/null; echo == BOOT_HOOKS; ls /data/adb/service.d/ 2>/dev/null; echo == MEMORY; grep -E 'MemFree|MemAvailable|SwapFree' /proc/meminfo; echo == LOAD; cat /proc/loadavg; echo == ANR; ls /data/anr 2>/dev/null | wc -l" 2>&1 | head -70
 ```
 
 - `ROOT` must answer `uid=0(root)`.
-- `KERNEL` must be the kernel of the path that was chosen (the VN-ROM's
-  `5.4.242-28575149-abG998BXXSBGXED` on Path B, the VoidKernel on Path A).
+- `KERNEL` must be the kernel of the path that was chosen.
 - `BOOT_HOOKS` must list `99-agy-bridge.sh` and `99-megadaemon.sh`: those
   are what bring the bridge and the connector back after a reboot.
 - `MEMORY` and `LOAD` are the numbers of the freezes: the measured cause was
@@ -112,7 +139,7 @@ su -c "echo == KERNEL; head -1 /proc/version; echo == SU; ls -la /system/bin/su 
   major faults) and the ANR loop of Samsung's `HeavyFaceService` (that one is
   fixed: 65 traces and zero new ones in 62+ minutes).
 
-## 5. The revert of everything that is in place now
+## 6. The revert of everything that is in place now
 
 - The cleanup of the phone (the 68 proven leftovers, the appops restrictions,
   the seven disabled KDE clients, the deleted files with their manifest) is in
@@ -120,17 +147,20 @@ su -c "echo == KERNEL; head -1 /proc/version; echo == SU; ls -la /system/bin/su 
   `phone_backup/restore.sh`, which reverts **each** change, including the
   reinstall of the removed packages (`pm install --user 0 <apk>`, with the
   APKs saved in `phone_backup/apks/`).
-- The two managers are applications, not partitions: `pm uninstall --user 0`
+- The managers are applications, not partitions: `pm uninstall --user 0`
   of the package removes them and leaves the data alone.
 - Nothing of this document changes a partition: only Path B does, and its
   pre-flight (`rom_migration::preflight`) is the gate that decides whether
   the flash may happen.
 
-## 6. What the owner has to know to avoid the next dead end
+## 7. What the owner has to know to avoid the next dead end
 
 The KernelSU-Next manager of the screenshot is not a broken app and not a
 hack: it is the official "spoofed" flavour of a **different** root engine
 than the one inside the kernel. The kernel announces its engine in its own
-banner (`VoidKernel-KSU-1.3+`), and **the manager must be the one of that
-engine**. A manager that asks for "a kernel update" is telling the truth:
-the kernel is not the one it was built for.
+banner (`VoidKernel-KSU-1.3+`), and **the manager must not be newer than the
+engine of the kernel**. A manager that asks for "a kernel update" is telling
+the truth: the kernel is not the one it was built for. And the name of the
+kernel is not the name of the engine: the repositories that build
+"VoidKernel" for the other devices of that family do not build the one of
+this phone, so the engine has to be found by trying, not by reading a name.
