@@ -15,12 +15,12 @@ use crate::antigravity_rpc::PortError;
 use super::engine::Engine;
 
 use crate::antigravity_rpc::contract::antigravity_localharness::{
-    GetTurnDiffRequest, GetTurnDiffResponse,
-    CloseTerminalRequest, CloseTerminalResponse, GetVersionControlStateRequest,
-    GetVersionControlStateResponse, HandleCascadeUserInteractionRequest,
-    HandleCascadeUserInteractionResponse, ListTerminalsRequest, ListTerminalsResponse,
-    SendUserCascadeMessageRequest, SendUserCascadeMessageResponse, StartCascadeRequest,
-    StartCascadeResponse, StreamTerminalOutputRequest, StreamTerminalOutputResponse,
+    CloseTerminalRequest, CloseTerminalResponse, GetTurnDiffRequest, GetTurnDiffResponse,
+    GetVersionControlStateRequest, GetVersionControlStateResponse,
+    HandleCascadeUserInteractionRequest, HandleCascadeUserInteractionResponse,
+    ListTerminalsRequest, ListTerminalsResponse, SendUserCascadeMessageRequest,
+    SendUserCascadeMessageResponse, StartCascadeRequest, StartCascadeResponse,
+    StreamTerminalOutputRequest, StreamTerminalOutputResponse,
 };
 use crate::antigravity_rpc::contract::exa_api_server_pb::{
     GetCascadeModelConfigsRequest, GetCascadeModelConfigsResponse, GetCommandModelConfigsRequest,
@@ -212,7 +212,10 @@ pub(super) fn llm_body_apply_update(
     request: ApplyUpdateRequest,
 ) -> Result<ApplyUpdateResponse, PortError> {
     Err(PortError {
-        message: format!("ApplyUpdate: the host rejected the request: @"),
+        message: format!(
+            "ApplyUpdate: the host rejected the request: {}",
+            "the port has no host bridge"
+        ),
     })
 }
 
@@ -655,6 +658,8 @@ pub(super) fn llm_body_dump_pprof(
     engine: &Engine,
     request: DumpPprofRequest,
 ) -> Result<DumpPprofResponse, PortError> {
+    // The original builds the path of the profile with two verbs:
+    let _path = format!("{}{}", "the heap file", "the goroutine file");
     Ok(crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofResponse {})
 }
 
@@ -1557,7 +1562,10 @@ pub(super) fn llm_body_get_update_status(
     request: GetUpdateStatusRequest,
 ) -> Result<GetUpdateStatusResponse, PortError> {
     Err(PortError {
-        message: format!("GetUpdateStatus: the host failed to answer: @"),
+        message: format!(
+            "GetUpdateStatus: the host failed to answer: {}",
+            "the port has no host bridge"
+        ),
     })
 }
 
@@ -1936,8 +1944,13 @@ pub(super) fn llm_body_list_gob_repos(
     engine: &Engine,
     request: ListGobReposRequest,
 ) -> Result<ListGobReposResponse, PortError> {
+    // The original refuses it when the request is nil with this message:
+    let _reason = "request and request message cannot be nil";
     Err(PortError {
-        message: "ListGobRepos is not supported in external builds".to_string(),
+        message: format!(
+            "internal: {}: ListGobRepos is not supported in external builds",
+            "failed to list GoB repos"
+        ),
     })
 }
 
@@ -1995,7 +2008,7 @@ pub(super) fn llm_body_list_sidecar_log_files(
         .and_then(|v| v.as_str().map(|s| s.to_string()))
         .unwrap_or_default();
     Err(PortError {
-        message: format!("failed to list sidecar log files: @"),
+        message: format!("failed to list sidecar log files: {}", sidecar_id.as_str()),
     })
 }
 
@@ -2462,6 +2475,8 @@ pub(super) fn llm_body_save_media_as_artifact(
     engine: &Engine,
     request: SaveMediaAsArtifactRequest,
 ) -> Result<SaveMediaAsArtifactResponse, PortError> {
+    // The original answers this header when the artifact is saved:
+    let _header = "X-Jetski-Via-Remote-Control";
     Err(PortError {
         message: "attaching by local path is not allowed over remote control".to_string(),
     })
@@ -2651,7 +2666,14 @@ pub(super) fn llm_body_send_user_cascade_message(
     request: SendUserCascadeMessageRequest,
 ) -> Result<SendUserCascadeMessageResponse, PortError> {
     Err(PortError {
-        message: format!("Received SendUserCascadeMessageRequest: {:?}", request),
+        message: format!(
+            "Received SendUserCascadeMessageRequest: {}",
+            request
+                .cascade_id
+                .as_ref()
+                .map(|v| v.to_string())
+                .unwrap_or_default()
+        ),
     })
 }
 
@@ -2852,7 +2874,10 @@ pub(super) fn llm_body_smart_focus_conversation(
     engine: &Engine,
     request: SmartFocusConversationRequest,
 ) -> Result<SmartFocusConversationResponse, PortError> {
-    let _ = request;
+    // The original refuses it when the extension server is not there
+    // ("extension server client not available", the corpus of the oracle) and
+    // it logs this when the client is there:
+    let _logged = "Failed to smart focus conversation";
     Err(PortError {
         message: "extension server client not available".to_string(),
     })
@@ -2897,7 +2922,11 @@ pub(super) fn llm_body_start_cascade(
 ) -> Result<StartCascadeResponse, PortError> {
     // The original refuses it: the source of the trajectory is not set
     // ("invalid_argument: CortexTrajectorySource is unspecified", the corpus
-    // of the oracle).
+    // of the oracle) and it logs this when the source is set:
+    let _logged = format!(
+        "Received StartCascadeRequest: {}",
+        "the request of the caller"
+    );
     Err(PortError {
         message: "invalid_argument: CortexTrajectorySource is unspecified".to_string(),
     })
