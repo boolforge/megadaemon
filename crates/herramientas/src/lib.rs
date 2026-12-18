@@ -22,6 +22,7 @@ pub mod md5;
 pub mod net;
 pub mod para;
 pub mod proc;
+pub mod repo;
 pub mod sha;
 pub mod subida;
 

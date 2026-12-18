@@ -659,16 +659,19 @@ fn t1_f04_05_test_oneliner_and_test_energia_pass() {
         "test-oneliner casos-0 failed: stdout={stdout_ol} stderr={stderr_ol}"
     );
 
-    let out_en = Command::new("bash")
-        .arg(root.join("tools/test-energia.sh"))
+    // MEASURED (2026-12-18): the bank of the energy policy is NATIVE now
+    // (`md-test-energia`, crates/herramientas): the same scenarios, the same
+    // text and the same exit codes.
+    let bin_en = require_bin("md-test-energia", "the bank of the energy policy");
+    let out_en = Command::new(&bin_en)
         .current_dir(&root)
         .output()
-        .expect("run test-energia.sh");
+        .expect("run md-test-energia");
     let stdout_en = String::from_utf8_lossy(&out_en.stdout);
     let stderr_en = String::from_utf8_lossy(&out_en.stderr);
     assert!(
         out_en.status.success() && !stdout_en.contains("FALLO"),
-        "test-energia.sh failed: stdout={stdout_en} stderr={stderr_en}"
+        "md-test-energia failed: stdout={stdout_en} stderr={stderr_en}"
     );
 }
 
@@ -1770,7 +1773,6 @@ fn t4_06_emergency_oneliner_and_shell_bank_regression() {
             "tools/test-oneliner.sh",
             vec!["--fichero=tools/test-oneliner-casos-0.sh"],
         ),
-        ("tools/test-energia.sh", vec![]),
         ("tools/test-md-rescate.sh", vec![]),
     ] {
         let out = Command::new("bash")
@@ -1786,6 +1788,20 @@ fn t4_06_emergency_oneliner_and_shell_bank_regression() {
             "{script} failed: stdout={stdout} stderr={stderr}"
         );
     }
+
+    // MEASURED (2026-12-18): the bank of the energy policy is NATIVE now
+    // (`md-test-energia`, crates/herramientas).
+    let bin_en = require_bin("md-test-energia", "the bank of the energy policy");
+    let out_en = Command::new(&bin_en)
+        .current_dir(&root)
+        .output()
+        .unwrap_or_else(|e| panic!("failed to run md-test-energia: {e}"));
+    let stdout_en = String::from_utf8_lossy(&out_en.stdout);
+    let stderr_en = String::from_utf8_lossy(&out_en.stderr);
+    assert!(
+        out_en.status.success() && !stdout_en.contains("FALLO"),
+        "md-test-energia failed: stdout={stdout_en} stderr={stderr_en}"
+    );
 
     let oneliner_cargo = Command::new("cargo")
         .args([

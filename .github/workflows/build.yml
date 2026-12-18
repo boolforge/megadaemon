@@ -269,7 +269,10 @@ jobs:
       - name: banco del instalador (one-liner) y politica de energia
         run: |
           bash tools/test-oneliner.sh
-          bash tools/test-energia.sh
+          # MEASURED (2026-12-18): the bank of the energy policy is NATIVE
+          # now (`md-test-energia`, crates/herramientas): the same scenarios,
+          # the same text and the same exit codes.
+          crates/herramientas/target/release/md-test-energia
       # El token de Drive REVOCADO (MEASURED 2026-11-30: `invalid_grant`) se
       # renew ON MOBILE, because ADB is blocked and the boss cannot
       # push a file from outside.
@@ -565,6 +568,11 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
       - name: "build the quality binary (Rust, no dependencies)"
         run: cargo build --release --offline --manifest-path crates/quality/Cargo.toml
+      # MEASURED (2026-12-18): the suite of rust-core calls the native tools
+      # of the flow (the bank of the energy policy is `md-test-energia`), so
+      # they are built here too (no dependencies: it builds in seconds).
+      - name: "build the native tools of the flow (no dependencies)"
+        run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: "the whole suite of rust-core"
         run: crates/quality/target/release/md-quality suite
 

@@ -14,7 +14,8 @@ license = "MIT"
 # MEASURED (2026-12-07): the policy lived in TWO copies with NO test that
 # covered both: the shell of the Magisk service (deploy/99-megadaemon.sh)
 # and the daemon (rust-core/src/mobile/supervisor.rs).  The bank of the shell
-# (tools/test-energia.sh) proved ONLY the shell copy: the daemon could drift
+# (tools/test-energia.sh, now the native `md-test-energia`) proved ONLY the
+# shell copy: the daemon could drift
 # and nobody would ever know.  This crate is the CANONICAL policy and its
 # bank proves that the three copies agree.
 #
