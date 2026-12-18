@@ -452,12 +452,12 @@ pub fn providers() -> &'static [Provider] {
         Provider {
             name: "hyperbolic",
             shape: Shape::OpenAi,
-            // MEASURED (2026-12-18): the OLD inference endpoint is
-            // DECOMMISSIONED: api.hyperbolic.xyz answers HTTP 404 "This
-            // inference endpoint has been decommissioned and is no longer
-            // available".  The address of the OWN documentation is
-            // api.hyperbolic.ai/inference/v1, the key is sk_live_ and the
-            // account needs a balance of 5 dollars.
+            // MEASURED (2026-12-18, with the key of the owner): the OLD
+            // inference endpoint is DECOMMISSIONED (api.hyperbolic.xyz
+            // answers HTTP 404) and the NEW one answers HTTP 403
+            // "inference_requires_pro: Inference is not included in the Free
+            // Tier" to EVERY model.  Hyperbolic is NOT a free tier for the
+            // inference, so it leaves the rotation of the CI.
             base: "https://api.hyperbolic.ai/inference/v1/chat/completions",
             model: "glm-5.3-flash",
             env: Some("HYPERBOLIC_API_KEY"),
