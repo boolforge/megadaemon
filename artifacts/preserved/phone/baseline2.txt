@@ -1,0 +1,106 @@
+================================================================
+BASELINE2 - the state of the boss's phone BEFORE the cleaning
+Samsung SM-G998B (Android 14, rooted) - measured 2026-12-18 01:11..01:19 CET
+================================================================
+
+--- UPTIME / LOAD (01:11:35 CET) ---
+ 4200.97 18687.56      (/proc/uptime: 1 h 10 min)
+ load average: 19.55, 19.62, 20.15      (later, 01:19: 22.00 / 21.47 / 20.77)
+
+--- MEMORY (01:11:35 CET) ---
+ MemTotal:       10829472 kB
+ MemFree:          969936 kB   (947 MB)
+ MemAvailable:    3183776 kB   (3.03 GB)
+ Buffers:             2992 kB
+ Cached:           2753440 kB
+ SwapTotal:       4194300 kB
+ SwapFree:        2723068 kB   (2.60 GB)
+ Slab:              714716 kB
+ SReclaimable:      197908 kB
+
+--- ANR / TOMBSTONES ---
+ anr_count = 65          (the same 65 traces of the previous session)
+ newest_anr = anr_2026-12-18-00-06-27-606
+ tombstones = 12 at 00:00 CET -> 14 at 01:11 CET  (2 new crashes in the window)
+
+--- PACKAGES ---
+ total            = 1787
+ third_party      = 1336
+ system           = 451
+ disabled         = 112   (of them 105 third-party)
+ enabled 3rd-party= 1231
+
+--- DISK ---
+ /dev/block/dm-0    7.8G  7.1G  641M  92%  /system        (the SYSTEM partition)
+ /dev/block/sda34  225G  182G   43G  81%  /data          (the app data: on the SD card)
+ free: 43 GB.  The disk is NOT the problem.
+
+--- BATTERY (01:11) ---
+ level 87%  status=charging (AC)  temperature 34.3 C  current 1946 mA
+
+--- PROCESSES ---
+ 904 live processes (01:11), 861 in the CPU sample (01:17)
+
+--- CPU: 20 SECOND DELTA OF /proc/*/stat (01:17, 861 processes) ---
+ 2000 ticks = 100% of one core (USER_HZ=100)
+
+  %CPU   RSS(KB)  process
+ 100.25%   16319   surfaceflinger                (the screen is ON: mScreenState=ON)
+  93.95%  156962   app.morphe.android.youtube    (FOREGROUND app, 702 MB RSS in dumpsys)
+  44.80%  140918   system_server
+  33.65%   69537   org.chromium.thorium:...SandboxedProcessService0:3
+  32.35%   97550   com.samsung.android.honeyboard
+  31.25%    3928   audioserver
+  25.95%    2908   vendor.samsung.hardware...composer
+  20.70%  118858   org.chromium.thorium:...SandboxedProcessService0:5
+  18.05%    1680   vendor.samsung.hardware...composer@2.4-service
+  14.05%   27199   main
+  13.45%    3764   binder
+  10.70%   94918   com.android.systemui
+   7.45%  130420   org.chromium.thorium
+   6.90%     782   sh
+   6.10%    1156   SbwcDecompService
+   5.80%    3535   logd
+   5.05%        0   decon0
+   4.65%   50221   libloader.so                  (the Antigravity engine: the oracle sweep)
+   4.25%     790   logcat
+   4.00%        0   kzerod
+  TOTAL: 554.9% of CPU over 861 processes, 4310 MB of RSS in total
+
+--- TOP 25 PROCESSES BY RSS (dumpsys meminfo, 01:11) ---
+  714,994K  app.morphe.android.youtube   (pid 15004 / activities)  <- YouTube CLONE, in the foreground
+  647,112K  system                       (pid 6223)
+  576,232K  com.sec.android.app.launcher (pid 25286 / activities)   [system]
+  504,048K  org.chromium.thorium         (pid 17181 / activities)   [PROTECTED]
+  430,703K  com.android.systemui         (pid 8577)               [system]
+  418,184K  com.samsung.android.honeyboard (pid 12849)             [system]
+  368,880K  com.whatsapp                 (pid 16843)              [PROTECTED]
+  336,392K  com.google.android.gms       (pid 8980)
+  315,200K  org.chromium.thorium:sandboxed_process0:...Service0:5   [PROTECTED]
+  288,104K  vendor.samsung.hardware.camera.provider@4.0-service_64
+  282,700K  org.chromium.thorium:sandboxed_process0:...Service0:3   [PROTECTED]
+  253,892K  com.google.android.googlequicksearchbox:googleapp (pid 28502)
+  238,388K  tv.twitch.android.app        (pid 18086)
+  236,268K  org.chromium.thorium:privileged_process0               [PROTECTED]
+  228,316K  com.android.vending          (pid 14450)
+  221,616K  com.google.android.apps.messaging (pid 24015)
+  211,400K  libloader.so                 (pid 15681)              [the engine, PROTECTED]
+  ... 255 processes in the table
+
+--- FOREGROUND / DISPLAY ---
+ mCurrentFocus = com.sec.android.app.launcher/.LauncherActivity
+ topResumedActivity = app.morphe.android.youtube/.morphe_black_1
+ mScreenState = ON      mWakefulness = Awake
+
+--- THE CHANNEL (why the execution stopped) ---
+ 00:11:37Z  the phone published the beacon for the last time (tunnel alive)
+ ~00:20Z    the bridge answered 200 with an EMPTY envelope ("{}"): the phone
+            could not execute (the bridge asks the Magisk manager app through
+            a content provider for the root, and that app no longer answers)
+ ~00:25Z    the connector's origin (the MegaDaemon cockpit, 127.0.0.1:9090)
+            stopped answering => Cloudflare 502 "origin_bad_gateway"
+ every direct route is blocked by the egress filter of this sandbox:
+            adb (100.73.87.10:5555 / 192.168.1.124:5555) -> reset
+            ssh (8022) -> reset, the phone's public IP (90.167.55.75:8787) -> swallowed
+ The phone needs a reboot (or a manual relaunch of
+ /data/adb/service.d/99-megadaemon.sh) to bring the cockpit back.
