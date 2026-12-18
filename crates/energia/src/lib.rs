@@ -8,7 +8,8 @@
 //! (`deploy/99-megadaemon.sh`, the `energy_classify` function) and
 //! the daemon (`rust-core/src/mobile/supervisor.rs`, the
 //! `energy_classify` function).  The bank of the shell
-//! (`tools/test-energia.sh`) proved ONLY the shell copy: the daemon
+//! (`tools/test-energia.sh`, now the native `md-test-energia`) proved ONLY
+//! the shell copy: the daemon
 //! could drift and nobody would ever know.
 //!
 //! This crate is the CANONICAL policy and the bank proves that the three
@@ -211,7 +212,8 @@ pub struct Escenario {
 
 /// The scenarios of the bank.
 ///
-/// They are the ones of the old shell bank (`tools/test-energia.sh`,
+/// They are the ones of the old shell bank (`tools/test-energia.sh`, now the
+/// native `md-test-energia`),
 /// MEASURED 2026-11-27) and they are the MEASURED case: 45 C -> 44 C must
 /// NOT go back to "normal" (that was the flicker of the brightness).
 pub const ESCENARIOS: &[Escenario] = &[

@@ -19,6 +19,7 @@ pub mod json;
 pub mod net;
 pub mod para;
 pub mod proc;
+pub mod repo;
 pub mod sha;
 
 // / The version of the tools (printed by the tools that report it).

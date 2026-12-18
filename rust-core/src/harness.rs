@@ -59,10 +59,13 @@ pub fn bancos() -> Vec<(&'static str, Vec<Paso>)> {
                     args: &["tools/test-md-rescate.sh"],
                     timeout_s: 600,
                 },
+                // MEASURED (2026-12-18): the bank of the energy policy
+                // is NATIVE now (`md-test-energia`, crates/herramientas): the
+                // same scenarios, the same text and the same exit codes.
                 Paso {
-                    nombre: "the bank of the energy policy",
-                    programa: "bash",
-                    args: &["tools/test-energia.sh"],
+                    nombre: "the bank of the energy policy (native: md-test-energia)",
+                    programa: "crates/herramientas/target/release/md-test-energia",
+                    args: &[],
                     timeout_s: 300,
                 },
             ],

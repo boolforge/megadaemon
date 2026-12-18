@@ -208,9 +208,283 @@ fn numero(n: f64) -> String {
     }
 }
 
+// ---------------------------------------------------------------------------
+// THE READER (the order of the keys is the order of the text)
+// ---------------------------------------------------------------------------
+
+/// The JSON of a text, with the keys in the order they appear.
+///
+/// This is the counterpart of the writer above: the objects of the daemon
+/// (and the dictionaries of Python) keep the order of their insertion, so a
+/// tool that reprints an answer must NOT sort its keys.  The parser of the
+/// gates crate (json_lite) uses a BTreeMap and loses that order: it is fine
+/// for measuring, not for reprinting.
+pub fn parse(texto: &str) -> Result<Json, String> {
+    let c: Vec<char> = texto.chars().collect();
+    let mut p = Lector { c, i: 0 };
+    p.saltar();
+    let v = p.valor()?;
+    p.saltar();
+    if p.i != p.c.len() {
+        return Err(format!("sobra texto en la posicion {}", p.i));
+    }
+    Ok(v)
+}
+
+/// The state of the reader.
+struct Lector {
+    c: Vec<char>,
+    i: usize,
+}
+
+impl Lector {
+    /// Skips the white space.
+    fn saltar(&mut self) {
+        while self.i < self.c.len() && self.c[self.i].is_whitespace() {
+            self.i += 1;
+        }
+    }
+
+    /// The character at the cursor.
+    fn ver(&self) -> Option<char> {
+        self.c.get(self.i).copied()
+    }
+
+    /// One value.
+    fn valor(&mut self) -> Result<Json, String> {
+        self.saltar();
+        match self.ver() {
+            None => Err("el JSON esta vacio".to_string()),
+            Some('{') => self.objeto(),
+            Some('[') => self.lista(),
+            Some('"') => Ok(Json::Str(self.texto()?)),
+            Some('t') => self.literal("true", Json::Bool(true)),
+            Some('f') => self.literal("false", Json::Bool(false)),
+            Some('n') => self.literal("null", Json::Null),
+            Some(_) => self.numero(),
+        }
+    }
+
+    /// A literal (true, false, null).
+    fn literal(&mut self, l: &str, v: Json) -> Result<Json, String> {
+        for ch in l.chars() {
+            if self.ver() != Some(ch) {
+                return Err(format!("se esperaba {}", l));
+            }
+            self.i += 1;
+        }
+        Ok(v)
+    }
+
+    /// A number (a whole one stays whole: the Python prints 1 and not 1.0).
+    fn numero(&mut self) -> Result<Json, String> {
+        let ini = self.i;
+        while let Some(ch) = self.ver() {
+            if ch.is_ascii_digit() || "+-.eE".contains(ch) {
+                self.i += 1;
+            } else {
+                break;
+            }
+        }
+        let s: String = self.c[ini..self.i].iter().collect();
+        if !s.contains('.') && !s.contains('e') && !s.contains('E') {
+            if let Ok(i) = s.parse::<i64>() {
+                return Ok(Json::Int(i));
+            }
+        }
+        s.parse::<f64>()
+            .map(Json::Num)
+            .map_err(|_| format!("numero invalido: {:?}", s))
+    }
+
+    /// A text (with the escapes of the JSON).
+    fn texto(&mut self) -> Result<String, String> {
+        self.i += 1; // the opening quote
+        let mut out = String::new();
+        while let Some(ch) = self.ver() {
+            self.i += 1;
+            match ch {
+                '"' => return Ok(out),
+                '\\' => {
+                    let e = self.ver().ok_or_else(|| "escape sin cerrar".to_string())?;
+                    self.i += 1;
+                    match e {
+                        'n' => out.push('\n'),
+                        't' => out.push('\t'),
+                        'r' => out.push('\r'),
+                        'b' => out.push('\u{8}'),
+                        'f' => out.push('\u{c}'),
+                        '"' => out.push('"'),
+                        '\\' => out.push('\\'),
+                        '/' => out.push('/'),
+                        'u' => {
+                            let hex: String = self.c[self.i..(self.i + 4).min(self.c.len())]
+                                .iter()
+                                .collect();
+                            self.i += 4;
+                            let n = u32::from_str_radix(&hex, 16)
+                                .map_err(|_| format!("escape unicode invalido: {:?}", hex))?;
+                            // A surrogate pair is two escapes.
+                            if (0xD800..0xDC00).contains(&n) {
+                                if self.ver() == Some('\\') {
+                                    self.i += 1;
+                                    if self.ver() == Some('u') {
+                                        self.i += 1;
+                                        let hex2: String =
+                                            self.c[self.i..(self.i + 4).min(self.c.len())]
+                                                .iter()
+                                                .collect();
+                                        self.i += 4;
+                                        let n2 = u32::from_str_radix(&hex2, 16).unwrap_or(0);
+                                        let punto = 0x10000 + ((n - 0xD800) << 10) + (n2 - 0xDC00);
+                                        out.push(char::from_u32(punto).unwrap_or('\u{fffd}'));
+                                        continue;
+                                    }
+                                }
+                                out.push('\u{fffd}');
+                            } else {
+                                out.push(char::from_u32(n).unwrap_or('\u{fffd}'));
+                            }
+                        }
+                        otro => out.push(otro),
+                    }
+                }
+                otro => out.push(otro),
+            }
+        }
+        Err("cadena sin cerrar".to_string())
+    }
+
+    /// An object (the keys keep the order of the text).
+    fn objeto(&mut self) -> Result<Json, String> {
+        self.i += 1; // the brace
+        let mut m: Vec<(String, Json)> = Vec::new();
+        self.saltar();
+        if self.ver() == Some('}') {
+            self.i += 1;
+            return Ok(Json::Obj(m));
+        }
+        loop {
+            self.saltar();
+            if self.ver() != Some('"') {
+                return Err(format!("se esperaba una clave en la posicion {}", self.i));
+            }
+            let k = self.texto()?;
+            self.saltar();
+            if self.ver() != Some(':') {
+                return Err(format!("se esperaba ':' en la posicion {}", self.i));
+            }
+            self.i += 1;
+            let v = self.valor()?;
+            // A repeated key keeps its place and takes the last value.
+            match m.iter_mut().find(|(clave, _)| *clave == k) {
+                Some(slot) => slot.1 = v,
+                None => m.push((k, v)),
+            }
+            self.saltar();
+            match self.ver() {
+                Some(',') => self.i += 1,
+                Some('}') => {
+                    self.i += 1;
+                    return Ok(Json::Obj(m));
+                }
+                _ => return Err(format!("se esperaba ',' o '}}' en la posicion {}", self.i)),
+            }
+        }
+    }
+
+    /// A list.
+    fn lista(&mut self) -> Result<Json, String> {
+        self.i += 1; // the bracket
+        let mut v = Vec::new();
+        self.saltar();
+        if self.ver() == Some(']') {
+            self.i += 1;
+            return Ok(Json::Arr(v));
+        }
+        loop {
+            v.push(self.valor()?);
+            self.saltar();
+            match self.ver() {
+                Some(',') => self.i += 1,
+                Some(']') => {
+                    self.i += 1;
+                    return Ok(Json::Arr(v));
+                }
+                _ => return Err(format!("se esperaba ',' o ']' en la posicion {}", self.i)),
+            }
+        }
+    }
+}
+
+/// The value of a key of an object (None when the key is not there).
+pub fn campo<'a>(v: &'a Json, clave: &str) -> Option<&'a Json> {
+    match v {
+        Json::Obj(m) => m.iter().find(|(k, _)| k == clave).map(|(_, v)| v),
+        _ => None,
+    }
+}
+
+/// The text of a value, the way the Python prints it (the `%s`).
+///
+/// The Python prints `None` for a value that is not there and the number as
+/// it is: the reports of the tools of the flow show that text.
+pub fn como_python(v: Option<&Json>) -> String {
+    match v {
+        None => "None".to_string(),
+        Some(Json::Str(s)) => s.clone(),
+        Some(Json::Int(i)) => i.to_string(),
+        Some(Json::Num(n)) => numero(*n),
+        Some(Json::Bool(true)) => "True".to_string(),
+        Some(Json::Bool(false)) => "False".to_string(),
+        Some(Json::Null) => "None".to_string(),
+        Some(Json::Arr(_)) | Some(Json::Obj(_)) => v.map(|x| x.plano()).unwrap_or_default(),
+    }
+}
+
+/// The text of a key of an object (empty when it is not there).
+pub fn texto_de(v: &Json, clave: &str) -> String {
+    match campo(v, clave) {
+        Some(Json::Str(s)) => s.clone(),
+        _ => String::new(),
+    }
+}
+
 # [cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn el_lector_conserva_el_orden_de_las_claves() {
+        let j = parse("{\"z\": 1, \"a\": 2, \"m\": [1, 2]}").expect("json");
+        assert_eq!(j.plano(), "{\"z\": 1, \"a\": 2, \"m\": [1, 2]}");
+    }
+
+    #[test]
+    fn el_lector_distingue_los_enteros_de_los_decimales() {
+        assert_eq!(parse("1").unwrap().plano(), "1");
+        assert_eq!(parse("1.5").unwrap().plano(), "1.5");
+        assert_eq!(parse("-3").unwrap().plano(), "-3");
+    }
+
+    #[test]
+    fn el_lector_entiende_las_escapes() {
+        let j = parse(r#"{"a":"a\n b\u00e9"}"#).expect("json");
+        assert_eq!(texto_de(&j, "a"), "a\n bé");
+    }
+
+    #[test]
+    fn el_lector_rechaza_el_texto_sobrante() {
+        assert!(parse("{} extra").is_err());
+        assert!(parse("").is_err());
+    }
+
+    #[test]
+    fn el_lector_de_los_campos() {
+        let j = parse("{\"a\": {\"b\": \"c\"}}").expect("json");
+        assert_eq!(texto_de(campo(&j, "a").unwrap(), "b"), "c");
+        assert!(campo(&j, "no").is_none());
+    }
 
     #[test]
     fn el_texto_se_escapa() {
