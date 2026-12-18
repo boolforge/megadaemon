@@ -330,58 +330,47 @@ pub fn call_model(
     )
 }
 
-/// The free tier of Pollinations answers a GET with the prompt in the path,
-/// and the path is limited (MEASURED: a URL of 8 KB answers, one of 16 KB gets
-/// HTTP 431), so a long prompt travels in the body of a POST.
+/// The free tier of Pollinations answers ONE reply every 45 seconds and it
+/// has TWO shapes: the GET (the prompt in the path) and the POST of /openai
+/// (the prompt in the body, with NO model: the router of the free pool picks
+/// one).
 ///
-/// The POST of the anonymous tier is NOT always up (MEASURED: it answers
-/// HTTP 400 "Invalid model or alias: openai/gpt-6-luna:classic" while the
-/// GET of the same moment answers), so the GET of a COMPACT prompt is the
-/// last resort: the answer is worse, but it is an answer.
+/// MEASURED (2026-12-18): the GET only answers for a SHORT prompt (the router
+/// answers HTTP 400 "Invalid model or alias: openai/gpt-6-luna:classic" for
+/// a path of 3,000 characters) and the POST answers HTTP 200 for the same
+/// prompt.  So the POST is the first attempt and the GET of a COMPACT prompt
+/// is the fallback.
 fn call_pollinations(
     provider: &Provider,
     model: &str,
     prompt: &Prompt,
     timeout_secs: u64,
 ) -> Result<Answer, Failure> {
-    let flat = format!("{}\n\n{}", prompt.system, prompt.user);
-    if encode(&flat).len() <= 3_800 {
-        return call_once(
-            provider,
-            model,
-            prompt,
-            timeout_secs,
-            &prompt.system,
-            &prompt.user,
-            true,
-        );
-    }
-    // The prompt does not fit in the path: the GET of a COMPACT prompt is
-    // tried first (one request), and the POST of the whole prompt is the
-    // last resort (the anonymous tier of the POST is not always up).
-    let compact_prompt = compact(&prompt.user, 3_400);
     match call_once(
         provider,
         model,
         prompt,
         timeout_secs,
-        "You port one Go function of the original to Rust, with the same behavior.",
-        &compact_prompt,
-        true,
+        &prompt.system,
+        &prompt.user,
+        false,
     ) {
         Ok(answer) => Ok(answer),
-        Err(get_error) => match call_once(
-            provider,
-            model,
-            prompt,
-            timeout_secs,
-            &prompt.system,
-            &prompt.user,
-            false,
-        ) {
-            Ok(answer) => Ok(answer),
-            Err(_) => Err(get_error),
-        },
+        Err(post_error) => {
+            let compact_prompt = compact(&prompt.user, 3_400);
+            match call_once(
+                provider,
+                model,
+                prompt,
+                timeout_secs,
+                "You port one Go function of the original to Rust, with the same behavior.",
+                &compact_prompt,
+                true,
+            ) {
+                Ok(answer) => Ok(answer),
+                Err(_) => Err(post_error),
+            }
+        }
     }
 }
 
