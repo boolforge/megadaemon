@@ -545,6 +545,10 @@ fn request_of(
             // of the API.
             if pollinations_get {
                 let flat = format!("{system}\n\n{user}");
+                // MEASURED (2026-12-17): the GET without a model answers
+                // (the router picks the model of the pool); with a model in
+                // the path the router answers HTTP 404 (the model of the
+                // vault is not on the Classic API).
                 (format!("{}/{}", provider.base, encode(&flat)), None, vec![])
             } else {
                 let body = json!({

@@ -294,6 +294,13 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                     }
                 }
                 let row = &rows[index];
+                // THE EXPECTED ANSWER OF THE CORPUS for this RPC (the
+                // prompt carries it and the admission checks it).
+                let expect = corpus.get(
+                    row.get("method")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default(),
+                );
                 // THE PROVIDER: the round-robin starts at the index of the
                 // task and skips the providers whose quota is gone.
                 let provider = match (0..selected.len())
@@ -304,7 +311,16 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                     None => {
                         // Every provider is spent: the task waits for the
                         // next run (the plan is resumable).
-                        let outcome = one(row, selected[0], &bodies, options, &gate, &counters, kind);
+                        let outcome = one(
+                            row,
+                            selected[0],
+                            &bodies,
+                            options,
+                            &gate,
+                            &counters,
+                            kind,
+                            expect,
+                        );
                         results
                             .lock()
                             .unwrap_or_else(|e| e.into_inner())
@@ -312,7 +328,7 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                         continue;
                     }
                 };
-                let outcome = one(row, provider, &bodies, options, &gate, &counters, kind);
+                let outcome = one(row, provider, &bodies, options, &gate, &counters, kind, expect);
                 results
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -385,7 +401,7 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
             examples_dir.display()
         )
     })?;
-    for (name, text, _) in examples_of(&rows, options.examples) {
+    for (name, text, _) in examples_of(&rows, options.examples, &corpus) {
         let target = free_path(&examples_dir.join(&name))?;
         std::fs::write(&target, text.as_bytes())
             .map_err(|e| format!("the example {} could not be written: {e}", target.display()))?;
@@ -482,7 +498,7 @@ fn one(
             return record;
         }
     };
-    let prompt = llm::prompt_of(row);
+    let prompt = llm::prompt_of(row, expect);
     // The answer of a provider that is busy, that rotates its model or that
     // is down is worth another try: the parasite waits and asks again.
     //
@@ -744,7 +760,11 @@ fn queue_order(queue: &Path, rows: &[Value]) -> Vec<usize> {
 /// They are chosen by the shape of the spec (the first one, the one with the
 /// most literals and the biggest one), so the choice is the same in every
 /// run.
-pub fn examples_of(rows: &[Value], count: usize) -> Vec<(String, String, String)> {
+pub fn examples_of(
+    rows: &[Value],
+    count: usize,
+    corpus: &std::collections::BTreeMap<String, llm::Expect>,
+) -> Vec<(String, String, String)> {
     let mut picked: Vec<usize> = Vec::new();
     if !rows.is_empty() {
         picked.push(0);
@@ -788,7 +808,12 @@ pub fn examples_of(rows: &[Value], count: usize) -> Vec<(String, String, String)
         let row = &rows[index];
         let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
         let name = format!("{}_{}.txt", text("service"), text("method"));
-        let prompt = llm::prompt_of(row, None);
+        let expect = corpus.get(
+            row.get("method")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default(),
+        );
+        let prompt = llm::prompt_of(row, expect);
         let full = format!(
             "=== THE SYSTEM PROMPT ===\n{}\n=== THE USER PROMPT ===\n{}",
             prompt.system, prompt.user
