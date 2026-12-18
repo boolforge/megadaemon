@@ -15,11 +15,15 @@
 // ! either): a tool that the CI runs has to build in seconds and offline, in
 // ! a job with no registry cache.
 
+pub mod base64;
 pub mod json;
+pub mod mcp;
+pub mod md5;
 pub mod net;
 pub mod para;
 pub mod proc;
 pub mod sha;
+pub mod subida;
 
 // / The version of the tools (printed by the tools that report it).
 pub const VERSION: &str = "1.0.0";
