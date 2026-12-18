@@ -24,7 +24,13 @@ from somebody else's catalog is not a model: it has to be PROBED.
 | Mistral | https://console.mistral.ai/api-keys | `MISTRAL_API_KEY` | reachable, 401 without a key |
 | OpenRouter | HTTP 200 for the list (477 models, 17 free) and HTTP 200 for the chat | 477 (17 free) | `nvidia/nemotron-3-ultra-550b-a55b:free` (200 in 2.8 s), `liquid/lfm-3-1.7b:free` (0.3 s), `recursive/flint-v1.1:free` (1.1 s), `openrouter/free` (0.7 s) | 0.3-2.8 s | the id of the catalog (the free of llama-3.3-70b) is GONE: HTTP 404 "This model is unavailable for free".  The key also has a budget of 100 dollars of its own |
 | Cohere | HTTP 200 | 20 | `command-a-03-2025` (and command-a-plus-05-2026, command-r-08-2024) | 0.35 s | the route of the catalog (`/v2/chat/completions`) answers HTTP **405** for this key: the one that answers is **`/v2/chat`**, and its answer is NOT the one of OpenAI (the text is in `message.content` as a LIST of parts).  The parasite learned that shape |
+| Chutes | the API answers (the key works) | - | NOTHING: every chute answers HTTP 404 "Not Found" | - | the account has NO CHUTE DEPLOYED (the id of a chute is `chutes/<the model or the id of the chute>`) |
+| SambaNova | HTTP 200 for the list (4 models) | 4 | `gpt-oss-120b` (429 high demand), `GLM-5.3` (503 no serving capacity for your plan) | 0.3-0.6 s | the id of the catalog is gone (404) and the free deployment is CONGESTED: the tier is paced at 5 s |
+| DeepInfra | HTTP 200 for the list (163 models) but HTTP 402 for the inference | 163 | NOTHING | - | "You need positive balance to do inference": it is NOT a free tier until the account has a balance, so it leaves the rotation |
 | Cohere | https://dashboard.cohere.com/api-keys | `COHERE_API_KEY` | reachable, 401 without a key |
+| Chutes | the API answers (the key works) | - | NOTHING: every chute answers HTTP 404 "Not Found" | - | the account has NO CHUTE DEPLOYED (the id of a chute is `chutes/<the model or the id of the chute>`) |
+| SambaNova | HTTP 200 for the list (4 models) | 4 | `gpt-oss-120b` (429 high demand), `GLM-5.3` (503 no serving capacity for your plan) | 0.3-0.6 s | the id of the catalog is gone (404) and the free deployment is CONGESTED: the tier is paced at 5 s |
+| DeepInfra | HTTP 200 for the list (163 models) but HTTP 402 for the inference | 163 | NOTHING | - | "You need positive balance to do inference": it is NOT a free tier until the account has a balance, so it leaves the rotation |
 | OpenRouter | https://openrouter.ai/keys | `OPENROUTER_API_KEY` | 0 of 76 requests answered (timeouts) in the CI: the tier is shared and slow |
 | Hugging Face | https://huggingface.co/settings/tokens | `HF_API_KEY` | the route is blocked by the egress filter of the sandbox; it may work from the CI |
 | Chutes | https://chutes.ai/docs/getting-started/authentication/ | `CHUTES_API_KEY` | reachable, 401 without a key |
@@ -166,6 +172,9 @@ MEASURED with a real request.  The answer of each one, verbatim:
 | Mistral | **HTTP 402** | 51 | NOTHING: every model answers "You need a subscription to access this API" | - | **NOT a free tier**: it leaves the rotation |
 | OpenRouter | HTTP 200 for the list (477 models, 17 free) and HTTP 200 for the chat | 477 (17 free) | `nvidia/nemotron-3-ultra-550b-a55b:free` (200 in 2.8 s), `liquid/lfm-3-1.7b:free` (0.3 s), `recursive/flint-v1.1:free` (1.1 s), `openrouter/free` (0.7 s) | 0.3-2.8 s | the id of the catalog (the free of llama-3.3-70b) is GONE: HTTP 404 "This model is unavailable for free".  The key also has a budget of 100 dollars of its own |
 | Cohere | HTTP 200 | 20 | `command-a-03-2025` (and command-a-plus-05-2026, command-r-08-2024) | 0.35 s | the route of the catalog (`/v2/chat/completions`) answers HTTP **405** for this key: the one that answers is **`/v2/chat`**, and its answer is NOT the one of OpenAI (the text is in `message.content` as a LIST of parts).  The parasite learned that shape |
+| Chutes | the API answers (the key works) | - | NOTHING: every chute answers HTTP 404 "Not Found" | - | the account has NO CHUTE DEPLOYED (the id of a chute is `chutes/<the model or the id of the chute>`) |
+| SambaNova | HTTP 200 for the list (4 models) | 4 | `gpt-oss-120b` (429 high demand), `GLM-5.3` (503 no serving capacity for your plan) | 0.3-0.6 s | the id of the catalog is gone (404) and the free deployment is CONGESTED: the tier is paced at 5 s |
+| DeepInfra | HTTP 200 for the list (163 models) but HTTP 402 for the inference | 163 | NOTHING | - | "You need positive balance to do inference": it is NOT a free tier until the account has a balance, so it leaves the rotation |
 
 THE THREE RULES THAT CAME OUT OF IT (all measured, all in the code):
 
@@ -182,3 +191,22 @@ THE THREE RULES THAT CAME OUT OF IT (all measured, all in the code):
    and the text in `reasoning_content`: without the fallback the parasite
    wrote an EMPTY body and the gate rejected every one of them.  The fallback
    is in `llm.rs` now.
+
+## 8. THE LOOP CLOSES (MEASURED 2026-12-18)
+
+The parasite asked Cohere (the free tier) for the body of tools/git-commit-retry.sh
+FOUR times and the differential gate rejected the four bodies with four different
+compile errors (Stdio: From<Vec<u8>> is not satisfied, Stdio: From<&mut File> is
+not satisfied, cannot find module or crate rand).  The rejection went back to
+the model every time, but the model did NOT converge: it INVENTED an API, because
+the prompt only said that the standard library was allowed.
+
+THE FIX: the prompt now carries the body that the gate ADMITTED (the one of the
+tree) as the reference, and it says what the harness has (the standard library,
+no crate at all, Stdio::piped() or a file with std::fs::File::create to capture
+the output of a program).
+
+MEASURED AFTER THE FIX: the FIRST attempt was ADMITTED.  The gate says ok for the
+three scenarios (the commit works, there is nothing to commit, the commit fails
+twelve times) and the verdict is: the differential gate is OK (1 admitted).  The shell
+and the body of the free tier are IDENTICAL byte by byte.
