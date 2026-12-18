@@ -250,7 +250,9 @@ if [ -n "$RC" ]; then
   if [ -n "$URL" ]; then
     $RC "echo '$URL' > $H/agy-bridge/tunnel_url"
     say "the connector is up: $URL"
-    $RC "cat > $H/agy-bridge/beacon.json </dev/null 2>&1 && [ -s $H/agy-bridge/beacon_gist_id ] && gh gist edit \"\$(cat $H/agy-bridge/beacon_gist_id)\" $H/agy-bridge/beacon.json && echo published" 2>&1 | tail -2
+    $RC "printf '{\"updated_at\":\"%s\",\"tunnel_url\":\"%s\",\"lan_ip\":\"%s\",\"mcp_port\":8787,\"ssh_port\":8022,\"adb_port\":5555,\"ssh_user\":\"root\"}\n' \"\$(date -u +%Y-%m-%dT%H:%M:%SZ)\" '$URL' \"\$(ip -4 addr show wlan0 2>/dev/null | awk '/inet /{print \\\$2}' | cut -d/ -f1)\" > $H/agy-bridge/beacon.json"
+    say "the beacon of the phone is in $H/agy-bridge/beacon.json (with the url)"
+    $RC "[ -s $H/agy-bridge/beacon_gist_id ] && cd $H/agy-bridge && gh gist edit \"\$(cat beacon_gist_id)\" beacon.json && echo published" 2>&1 | tail -2
   else
     say "the connector did not answer yet ($T/megadaemon/tunnel.log)"
   fi
