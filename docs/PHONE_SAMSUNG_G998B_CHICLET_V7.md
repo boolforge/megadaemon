@@ -80,6 +80,31 @@ from it, or let the "KSUNext App Kernel Flasher" of the KernelSU-Next app do
 it. The AnyKernel3 script (`anykernel.sh`) is what installs the images and
 the modules of the flavour.
 
+## 3.3 The state that must not go stale after the flash (measured in the inventory)
+
+The phone carries **24 Magisk modules** (the inventory of the device: LSPosed,
+playintegrityfix, tricky_store, the NPU, the Wi-Fi, the RAM and the CSC ones)
+and **Vecotr**, the modern LSPosed fork, is one of them: it hooks the apps of
+the phone through **Zygisk**.
+
+A kernel flash replaces Magisk (the kernel image carries KernelSU-Next and the
+zip has no ramdisk to patch), so after the flash, without any other change:
+
+- **Magisk is dead** (its daemon lived in the ramdisk): the app and the modules
+  are inert files in /data.
+- **Vecotr stops hooking** (no Zygisk backend) and every app that depended on
+  its hooks is a normal app again.
+- The bank app sees the new engine (and complains about the integrity, since
+  playintegrityfix needs Zygisk too).
+
+So the order after the flash is: install a **Zygisk provider** as a module of
+the new engine (the **FinaSU metamodule**, which brings the built-in
+FolkZygisk, or **ZygiskNext**), then re-install **Vecotr** and the Zygisk
+modules (playintegrityfix, tricky_store) as modules of the new engine, then
+add the bank app to the hidden list of the manager and to the denylist. The
+modules that are not Zygisk (the NPU, the Wi-Fi, the RAM, the CSC) are read by
+the new engine as well: the format in /data/adb/modules is the same.
+
 ## 4. After the flash
 
 - The manager of the phone (`v3.4.2-spoofed`, 33355) must stop complaining:
