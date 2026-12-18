@@ -326,7 +326,7 @@ fn texto_del_contenido(respuesta: &str) -> Option<String> {
     let r = json::valor_de(&v, "result")?;
     let lista = json::lista_de(r, "content")?;
     let primero = lista.first()?;
-    json::texto_de(primero, "text")
+    json::texto_opcional(primero, "text")
 }
 
 /// The text of a value that IS a string.
@@ -355,10 +355,10 @@ fn descubrir_lan() -> Option<String> {
         let Some(v) = json::leer(&texto) else {
             continue;
         };
-        if json::texto_de(&v, "kind").as_deref() != Some(KIND_BEACON) {
+        if json::texto_opcional(&v, "kind").as_deref() != Some(KIND_BEACON) {
             continue;
         }
-        let url = json::texto_de(&v, "url").unwrap_or_default();
+        let url = json::texto_opcional(&v, "url").unwrap_or_default();
         if !url.is_empty() {
             return Some(url);
         }

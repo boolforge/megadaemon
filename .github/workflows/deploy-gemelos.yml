@@ -1,0 +1,112 @@
+# THE PROOF OF THE TWINS OF deploy/ (the differential harness).
+#
+# WHAT THIS JOB IS
+# ----------------
+# The product becomes 100 % Rust, and the proof is BEHAVIORAL: the native
+# twin of a script has to BEHAVE like the original (the same arguments, the
+# same stdout, the same stderr, the same exit code and the same files
+# written, byte by byte).
+#
+# The harness is `crates/herramientas/tests/diferencial_deploy.rs` (with
+# `crates/herramientas/tests/common/mod.rs`): it runs the script and the
+# twin with the SAME fake inputs (a temporary directory, a fake PATH with
+# the stubs of the programs that the script runs, a fake HOME and a fake
+# TMPDIR) and compares the bytes.
+#
+# THE JOB FAILS WHEN A DIFFERENCE APPEARS.  A green that verified nothing
+# is a failure: the last step counts the comparisons of the report and
+# fails when the count is zero.
+#
+# NO SECRET IS NEEDED: the job only builds and compares.
+
+name: megadaemon-deploy-gemelos
+
+on:
+  push:
+    paths-ignore:
+      - 'state/channel.json'
+    branches: [main, agent/deploy]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gemelos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gemelos:
+    name: the twins of deploy/ are the same program (byte for byte)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      # The report of the verdicts (the last step reads it and fails when
+      # it is empty: a green that verified nothing is a failure).
+      MD_DEPLOY_REPORT: ${{ runner.temp }}/diferencial-deploy.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: 'the Rust toolchain (stable)'
+        uses: dtolnay/rust-toolchain@stable
+      - name: 'cache of cargo'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-core/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
+      # The twins that live in this crate (the tools of the flow).
+      - name: 'the native tools of the flow'
+        run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
+      # The twins that live in rust-core (the daemon that the phone runs).
+      # MEASURED: that crate does NOT build on a small machine (it asks for
+      # more RAM than the box of the developer has), so the proof of those
+      # twins can only run HERE, on the runner.
+      - name: 'the daemon (the twins that live in rust-core)'
+        run: cargo build --release --offline --manifest-path rust-core/Cargo.toml --bin megadaemon-core
+      # The comparison: the verdict of every script.
+      - name: 'the comparison (the verdict of every script)'
+        env:
+          MD_CORE_BIN: ${{ github.workspace }}/rust-core/target/release/megadaemon-core
+        run: |
+          set -u -o pipefail
+          cargo test --release --offline --manifest-path crates/herramientas/Cargo.toml \
+            --test diferencial_deploy -- --nocapture --test-threads=1
+      # The report: it fails when there were NO comparisons (the green that
+      # verified nothing) and it prints the verdict of every script.
+      - name: 'the report of the verdicts'
+        if: always()
+        run: |
+          set -u -o pipefail
+          python3 - <<'PYEOF'
+          import json, os, sys
+
+          report = os.environ.get("MD_DEPLOY_REPORT", "")
+          if not report or not os.path.exists(report):
+              print("::error::the differential harness did not write its report: the job verified NOTHING")
+              sys.exit(1)
+          with open(report, encoding="utf-8") as f:
+              data = json.load(f)
+          rows = data.get("comparaciones", [])
+          print(f"::notice::the harness compared {len(rows)} scenario(s)")
+          if not rows:
+              print("::error::zero comparisons: a green that verified nothing is a failure")
+              sys.exit(1)
+          bad = [r for r in rows if not r.get("igual")]
+          lines = ["| script | scenario | verdict |", "|---|---|---|"]
+          for r in rows:
+              lines.append(f"| `{r['guion']}` | {r['escenario']} | {'IDENTICAL' if r.get('igual') else 'DIFFERENT'} |")
+          with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a", encoding="utf-8") as f:
+              f.write("### The twins of deploy/ (the differential harness)\n\n")
+              f.write("\n".join(lines) + "\n")
+          for r in bad:
+              print(f"::error::{r['guion']} [{r['escenario']}]: {r.get('diferencia', '')[:1500]}")
+          if bad:
+              print(f"::error::{len(bad)} difference(s): the native twin is NOT the original")
+              sys.exit(1)
+          print("::notice::every twin is byte for byte the original")
+          PYEOF

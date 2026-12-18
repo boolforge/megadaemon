@@ -167,8 +167,8 @@ pub fn valor_de<'a>(v: &'a Valor, clave: &str) -> Option<&'a Valor> {
     }
 }
 
-// / The text of a key of an object.
-pub fn texto_de(v: &Valor, clave: &str) -> Option<String> {
+// / The text of a key of an object (None when the key is not there).
+pub fn texto_opcional(v: &Valor, clave: &str) -> Option<String> {
     match valor_de(v, clave) {
         Some(Valor::Texto(s)) => Some(s.clone()),
         _ => None,

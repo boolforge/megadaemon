@@ -25,6 +25,7 @@ pub mod para;
 pub mod proc;
 pub mod repo;
 pub mod sha;
+pub mod shell;
 pub mod subida;
 
 // / The version of the tools (printed by the tools that report it).

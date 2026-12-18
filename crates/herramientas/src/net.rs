@@ -228,6 +228,10 @@ pub fn curl_silencioso(
     timeout_s: u64,
     seguir: bool,
 ) -> Crull {
+    let cuerpo = match cuerpo {
+        Some(b) => Body::Text(b),
+        None => Body::Empty,
+    };
     match correr(metodo, url, cuerpo, headers, timeout_s, seguir, false, true) {
         Some((_, salida)) => Crull {
             codigo: salida.status.code().unwrap_or(-1),
@@ -421,7 +425,7 @@ fn recortar(mut r: Reply) -> Reply {
 fn correr(
     metodo: &str,
     url: &str,
-    cuerpo: Option<&str>,
+    cuerpo: Body<'_>,
     headers: &[(String, String)],
     timeout_s: u64,
     seguir: bool,
@@ -448,10 +452,21 @@ fn correr(
     if let Some(c) = &cfg {
         cmd.arg("-K").arg(c);
     }
-    if metodo == "POST" {
-        cmd.arg("-X").arg("POST");
-        if let Some(b) = cuerpo {
-            cmd.arg("--data-binary").arg(b);
+    if metodo == "POST" || metodo == "PUT" {
+        cmd.arg("-X").arg(metodo);
+        match cuerpo {
+            Body::Empty => {}
+            Body::Text(b) => {
+                cmd.arg("--data-binary").arg(b);
+            }
+            Body::File(ruta) => {
+                cmd.arg("--data-binary").arg(format!("@{}", ruta.display()));
+            }
+            Body::Form(campos) => {
+                for (clave, valor) in campos {
+                    cmd.arg("--data-urlencode").arg(format!("{clave}={valor}"));
+                }
+            }
         }
     }
     cmd.arg("--").arg(url);
