@@ -42,6 +42,14 @@ on:
         description: 'Walk the CORE of the app (5,465 functions) instead of the surface'
         default: 'no'
         required: false
+      scripts:
+        description: 'The scripts that have to become native (comma separated)'
+        default: 'tools/git-commit-retry.sh'
+        required: false
+      attempts:
+        description: 'How many times the parasite may try (the gate says what was wrong)'
+        default: '3'
+        required: false
   schedule:
     # Nightly: the quota of the free tiers is the budget of the port.
     - cron: '17 3 * * *'
@@ -194,3 +202,103 @@ jobs:
           name: port-parasite-report
           path: /tmp/parasite
           if-no-files-found: warn
+
+  # =========================================================================
+  # THE PARASITE OF THE NATIVIZATION
+  # =========================================================================
+  # The free LLMs write the Rust bodies of the scripts that have to become
+  # native.  The difference with the port of the original is the ADMISSION:
+  # there the bank of the exactness compares the answer of the original and
+  # here the DIFFERENTIAL GATE runs the original script and the Rust body
+  # with the same fake inputs (a temporary directory, a fake PATH, a fake
+  # HOME) and compares their stdout, their stderr and their exit code byte
+  # by byte.
+  #
+  # THE PARASITE IS A LOOP: when the gate rejects a body, the exact
+  # difference goes back to the model with the next attempt (that is the
+  # feedback of --feedback: the report of the gate is the input of the
+  # prompt).
+  nativizacion:
+    name: the free LLMs write the bodies of the scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GEMINI_API_KEY: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      ZAI_API_KEY: ${{ secrets.MEGADAEMON_LLM_ZAI }}
+      MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 'the Rust toolchain (stable)'
+        uses: dtolnay/rust-toolchain@stable
+      - name: 'the native tool (go2rust)'
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
+      - name: 'the gates (the admission of the bodies)'
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+          crates/gates/target/release/md-gates diferencial --self-test
+      - name: 'the spec of the scripts (the machine-readable contract)'
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          set -u -o pipefail
+          BIN=go-retool/target/release/go2rust
+          if [ -z "${SCRIPTS:-}" ]; then
+            echo '::notice::there are no scripts in this run'
+            exit 0
+          fi
+          "$BIN" --nativo-spec --script "$SCRIPTS" --scenarios-dir nativizacion/spec --out nativizacion/spec/scripts.json
+      - name: 'the free LLMs write the bodies and the gate admits them (the loop)'
+        env:
+          PROVIDERS: ${{ inputs.providers }}
+          WORKERS: ${{ inputs.workers }}
+          BUDGET: ${{ inputs.budget }}
+          ATTEMPTS: ${{ inputs.attempts }}
+        run: |
+          set -u -o pipefail
+          BIN=go-retool/target/release/go2rust
+          GATE=crates/gates/target/release/md-gates diferencial
+          PROVIDERS=${PROVIDERS:-gemini,gemini_flash}
+          WORKERS=${WORKERS:-2}
+          BUDGET=${BUDGET:-900}
+          ATTEMPTS=${ATTEMPTS:-3}
+          rm -rf /tmp/parasite-nat
+          mkdir -p /tmp/parasite-nat
+          ADMITTED=0
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            echo "::notice::the attempt ${attempt} of ${ATTEMPTS}"
+            "$BIN" --llm-plan --spec nativizacion/spec/scripts.json \
+              --out-dir /tmp/parasite-nat \
+              --provider "$PROVIDERS" --workers "$WORKERS" --budget-seconds "$BUDGET" \
+              --force --feedback nativizacion/report/diferencial.json \
+              --report /tmp/parasite-nat/llm.json || true
+            if "$GATE" --spec nativizacion/spec/scripts.json \
+              --bodies-dir /tmp/parasite-nat/script_bodies \
+              --report nativizacion/report/diferencial.json \
+              --admit-to crates/herramientas/bodies --min-admitted 1; then
+              ADMITTED=1
+              echo "::notice::the bodies are admitted in the attempt ${attempt}"
+              break
+            fi
+            echo "::notice::the attempt ${attempt} was rejected: the difference goes back to the model"
+          done
+          if [ "$ADMITTED" -ne 1 ]; then
+            echo '::error::no body of this wave was admitted by the differential gate'
+            exit 1
+          fi
+      - name: 'the admitted bodies build (the crate of the tools)'
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
+      - name: 'the report of the nativization'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nativizacion-parasite-report
+          path: |
+            nativizacion/report
+            /tmp/parasite-nat
+          if-no-files-found: warn
+

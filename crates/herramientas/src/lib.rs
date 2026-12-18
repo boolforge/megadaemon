@@ -18,7 +18,8 @@
 pub mod base64;
 pub mod json;
 pub mod mcp;
-pub mod md5;
+pub mod md5;// The native bodies of the scripts that the parasite wrote.
+pub mod nativo;
 pub mod net;
 pub mod para;
 pub mod proc;

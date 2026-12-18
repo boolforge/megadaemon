@@ -18,6 +18,9 @@ pub mod handlers;
 pub mod inflate;
 pub mod llm;
 pub mod llmspec;
+// The spec of a script that has to become native (the input of the parasite
+// of the nativization).
+pub mod nativespec;
 pub mod model;
 pub mod moduledata;
 pub mod module_chain;

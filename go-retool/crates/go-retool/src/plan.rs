@@ -45,6 +45,9 @@ pub struct Options {
     /// The corpus of the oracle: the expected answer of the original for
     /// every RPC (the prompt carries it and the admission checks it).
     pub corpus: Option<PathBuf>,
+    /// The report of the differential gate: the bodies that it rejected and
+    /// the exact difference (the prompt carries it and the model fixes it).
+    pub feedback: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -61,6 +64,7 @@ impl Default for Options {
             retries: 5,
             queue: None,
             corpus: None,
+            feedback: None,
         }
     }
 }
@@ -74,6 +78,8 @@ pub enum Kind {
     Rpc,
     /// The functions of the core of the app (free functions).
     Core,
+    /// The scripts that have to become native (the wave of the nativization).
+    Script,
 }
 
 /// The counters of the run: the retries, the quotas and the bodies that
@@ -237,9 +243,18 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
         return Err("no provider can answer: no key is in the environment".to_string());
     }
     let total = options.limit.unwrap_or(rows.len()).min(rows.len());
-    // THE KIND: the RPCs of the surface or the functions of the core (the
-    // bundle of the core has another shape and another prompt).
+    // THE KIND: the RPCs of the surface, the functions of the core (the
+    // bundle of the core has another shape and another prompt) or the scripts
+    // of the nativization (the bundle of the scripts has its own prompt).
     let kind = if rows
+        .first()
+        .and_then(|row| row.get("kind"))
+        .and_then(|v| v.as_str())
+        .map(|kind| kind == "shell" || kind == "python")
+        .unwrap_or(false)
+    {
+        Kind::Script
+    } else if rows
         .first()
         .and_then(|row| row.get("service"))
         .is_some()
@@ -264,7 +279,14 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
     let bodies = out_dir.join(match kind {
         Kind::Rpc => "llm_bodies",
         Kind::Core => "core_bodies",
+        Kind::Script => "script_bodies",
     });
+    // THE FEEDBACK OF THE DIFFERENTIAL GATE: the bodies that it rejected and
+    // the exact difference (the parasite is a loop).
+    let feedback: std::collections::BTreeMap<String, String> = match &options.feedback {
+        Some(path) => feedback_of(path),
+        None => std::collections::BTreeMap::new(),
+    };
     std::fs::create_dir_all(&bodies).map_err(|e| {
         format!(
             "the directory {} could not be created: {e}",
@@ -320,6 +342,7 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                             &counters,
                             kind,
                             expect,
+                            &feedback,
                         );
                         results
                             .lock()
@@ -328,7 +351,17 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                         continue;
                     }
                 };
-                let outcome = one(row, provider, &bodies, options, &gate, &counters, kind, expect);
+                let outcome = one(
+                    row,
+                    provider,
+                    &bodies,
+                    options,
+                    &gate,
+                    &counters,
+                    kind,
+                    expect,
+                    &feedback,
+                );
                 results
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -445,9 +478,11 @@ fn one(
     counters: &Counters,
     kind: Kind,
     expect: Option<&llm::Expect>,
+    feedback: &std::collections::BTreeMap<String, String>,
 ) -> Value {
     let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-    // THE RPC of the surface or the function of the core.
+    // THE RPC of the surface, the function of the core or the script of the
+    // nativization.
     let (service, method, fn_name, signature, stub): (String, String, String, String, String) = match kind {
         Kind::Rpc => (
             text("service").to_string(),
@@ -466,11 +501,19 @@ fn one(
                 String::new(),
             )
         }
+        Kind::Script => (
+            "script".to_string(),
+            text("path").to_string(),
+            crate::nativespec::FN_NAME.to_string(),
+            crate::nativespec::FN_SIGNATURE.to_string(),
+            String::new(),
+        ),
     };
     let rpc = format!("{service}/{method}");
     let name = match kind {
         Kind::Rpc => format!("{service}_{method}"),
         Kind::Core => fn_name.clone(),
+        Kind::Script => crate::nativespec::stem_of(&method),
     };
     let path = bodies.join(format!("{name}.rs"));
     let mut record = json!({
@@ -498,7 +541,14 @@ fn one(
             return record;
         }
     };
-    let prompt = llm::prompt_of(row, expect);
+    // THE PROMPT: the one of the port or the one of the nativization.
+    let prompt = match kind {
+        Kind::Script => {
+            let rechazo = feedback.get(&method).map(|texto| texto.as_str());
+            crate::nativespec::script_prompt_of_with_feedback(row, rechazo)
+        }
+        _ => llm::prompt_of(row, expect),
+    };
     // The answer of a provider that is busy, that rotates its model or that
     // is down is worth another try: the parasite waits and asks again.
     //
@@ -520,7 +570,13 @@ fn one(
             options.timeout_secs,
         ) {
             Ok(answer) => {
-                let body = llm::sanitize(&answer.text, &fn_name);
+                // THE BODY: the reader of the port for the RPCs and the reader
+                // of the nativization for the scripts (the answer of a model
+                // may carry the whole function or miss a brace).
+                let body = match kind {
+                    Kind::Script => crate::nativespec::sanitize_script_body(&answer.text, &fn_name),
+                    _ => llm::sanitize(&answer.text, &fn_name),
+                };
                 // THE POST-CHECK: a body that calls ITSELF is not a body: the
                 // delegation of the port would call itself (an infinite
                 // recursion).  MEASURED (the CI of the parasite, the run
@@ -611,6 +667,7 @@ fn one(
             let text = match kind {
                 Kind::Rpc => llm::body_file(&fn_name, &signature, &body),
                 Kind::Core => body.clone(),
+                Kind::Script => crate::nativespec::script_body_file(&fn_name, &signature, &body),
             };
             let written = std::fs::write(&target, &text);
             record["status"] = json!("ok");
@@ -804,16 +861,32 @@ pub fn examples_of(
         }
     }
     let mut out: Vec<(String, String, String)> = Vec::new();
+    // THE KIND: the examples of the nativization show the prompt of the
+    // scripts (the one of the port would be a lie).
+    let es_script = rows
+        .first()
+        .and_then(|row| row.get("kind"))
+        .and_then(|v| v.as_str())
+        .map(|kind| kind == "shell" || kind == "python")
+        .unwrap_or(false);
     for index in picked.into_iter().take(count.max(1)) {
         let row = &rows[index];
         let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-        let name = format!("{}_{}.txt", text("service"), text("method"));
+        let name = if es_script {
+            format!("script_{}.txt", crate::nativespec::stem_of(text("path")))
+        } else {
+            format!("{}_{}.txt", text("service"), text("method"))
+        };
         let expect = corpus.get(
             row.get("method")
                 .and_then(|v| v.as_str())
                 .unwrap_or_default(),
         );
-        let prompt = llm::prompt_of(row, expect);
+        let prompt = if es_script {
+            crate::nativespec::script_prompt_of(row)
+        } else {
+            llm::prompt_of(row, expect)
+        };
         let full = format!(
             "=== THE SYSTEM PROMPT ===\n{}\n=== THE USER PROMPT ===\n{}",
             prompt.system, prompt.user
@@ -826,3 +899,69 @@ pub fn examples_of(
     }
     out
 }
+
+/// THE FEEDBACK OF THE DIFFERENTIAL GATE: the report of the gate, read as
+/// the rejections of the bodies.
+///
+/// The report of the gate is JSON (the same one that the CI keeps): every
+/// script that was rejected carries the exact differences that the gate
+/// found.  They go back to the model with the next attempt.
+fn feedback_of(path: &Path) -> std::collections::BTreeMap<String, String> {
+    let mut out: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return out;
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return out;
+    };
+    let Some(rows) = value.get("scripts").and_then(|v| v.as_array()) else {
+        return out;
+    };
+    for row in rows {
+        if row
+            .get("admitted")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let guion = row
+            .get("path")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        if guion.is_empty() {
+            continue;
+        }
+        let mut lineas: Vec<String> = Vec::new();
+        if let Some(error) = row.get("error").and_then(|v| v.as_str()) {
+            lineas.push(format!("- the body does not compile: {error}"));
+        }
+        for escenario in row
+            .get("scenarios")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+        {
+            let nombre = escenario
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            for diferencia in escenario
+                .get("differences")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default()
+            {
+                if let Some(texto) = diferencia.as_str() {
+                    lineas.push(format!("- in the scenario {nombre}: {texto}"));
+                }
+            }
+        }
+        if !lineas.is_empty() {
+            out.insert(guion, lineas.join("\n"));
+        }
+    }
+    out
+}
+

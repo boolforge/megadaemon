@@ -66,6 +66,20 @@ mod sys;
 pub const DEFAULT_STATE_DIR: &str = "/data/adb/megadaemon/state";
 /// The cloudflared binary that the daemon installs in its own prefix.
 pub const DEFAULT_CLOUDFLARED_BIN: &str = "/data/adb/megadaemon/cloudflared";
+
+/// The file where mb-bridge publishes the URL of ITS connector.
+///
+/// ONE OWNER PER FUNCTION (measured 2026-12-18 on the SM-G998B): the
+/// connector of the phone belongs to mb-bridge, the general Android root
+/// bridge.  With two stacks (the keeper, the supervisor and the connector of
+/// MegaDaemon, and the bridge) the phone carried FOUR supervisors, FIVE
+/// cloudflared and FOUR watchdogs: the load went to 58 and the phone froze.
+/// Worse, each side KILLS the connectors of the other, so the hostname
+/// changed and the fleet went blind.
+///
+/// So this watchdog ADOPTS the URL of the bridge (when its connector is
+/// alive) and it NEVER starts a second cloudflared.
+pub const BRIDGE_TUNNEL_URL_FILE: &str = "/data/adb/mb-bridge/state/tunnel_url";
 /// The local origin of the tunnel (the cockpit of the daemon).
 pub const DEFAULT_TUNNEL_TARGET: &str = "http://127.0.0.1:9090";
 /// How many consecutive failures relaunch the tunnel.
@@ -704,6 +718,9 @@ pub struct Config {
     pub dry_run: bool,
     /// The cloudflared binary.
     pub cloudflared_bin: PathBuf,
+    /// The file where mb-bridge publishes the URL of ITS connector (the
+    /// bridge owns the connector of the phone: this watchdog adopts it).
+    pub bridge_url_file: PathBuf,
     /// The local origin of the tunnel.
     pub tunnel_target: String,
     /// How long we wait for the new URL after the relaunch (seconds).
@@ -732,6 +749,7 @@ impl Default for Config {
             json: false,
             dry_run: false,
             cloudflared_bin: PathBuf::from(DEFAULT_CLOUDFLARED_BIN),
+            bridge_url_file: PathBuf::from(BRIDGE_TUNNEL_URL_FILE),
             tunnel_target: DEFAULT_TUNNEL_TARGET.to_string(),
             url_wait_s: WAIT_FOR_URL_S,
             grace_s: GRACE_S,
@@ -1006,12 +1024,49 @@ impl Watchdog {
         }
     }
 
+    /// The connector of mb-bridge, when it is ALIVE.
+    ///
+    /// The file alone is not enough: a stale URL must never be adopted (the
+    /// connector of the bridge can be down while its file is still there).
+    fn bridge_connector(&self) -> Option<String> {
+        let texto = match fs::read_to_string(&self.config.bridge_url_file) {
+            Ok(t) => t,
+            Err(_) => return None,
+        };
+        let url = texto.trim().to_string();
+        if !url.starts_with("https://") || !url.ends_with(TUNNEL_HOST_SUFFIX) {
+            return None;
+        }
+        let vivos = self.system.cloudflared_processes();
+        let alive = vivos
+            .iter()
+            .any(|p| p.argv.iter().any(|a| a.contains(&url)));
+        if alive {
+            Some(url)
+        } else {
+            None
+        }
+    }
+
     /// Stops the cloudflared that is alive (by PID) and starts a new one.
     ///
     /// It takes the latch of the tunnel first: the supervisor and the shell
     /// use the SAME file, and two actors relaunching at the same time would
     /// leave two cloudflareds fighting for the origin (the fleet goes blind).
     fn relaunch(&self, decision: &mut Decision) {
+        // ONE OWNER: the connector of the phone belongs to mb-bridge.  When
+        // its connector is alive this watchdog adopts the URL and starts
+        // NOTHING: a second cloudflared would fight for the origin and the
+        // hostname would change under the fleet.
+        if let Some(url) = self.bridge_connector() {
+            decision.url = Some(url.clone());
+            decision.action = "adopt".to_string();
+            decision.detail = format!(
+                "the connector of mb-bridge is alive ({}): the URL is adopted and NO second cloudflared is started",
+                url
+            );
+            return;
+        }
         // MEASURED (2026-12-07): if the LOCAL ORIGIN (the daemon of the phone)
         // is not listening, the tunnel is not the culprit: relaunching the
         // cloudflared fixes nothing and only changes the hostname (the fleet

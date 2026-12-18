@@ -132,5 +132,4 @@ impl Rng {
         x ^= x << 17;
         self.estado = x;
         (x >> 33) as u32
-    }
-}
+    }}
