@@ -6,6 +6,6 @@ fn force_background_research_refresh(
     PortError,
 > {
     Err(PortError {
-        message: "background research not implemented".to_string(),
+        message: "unimplemented: background research not implemented".to_string(),
     })
 }

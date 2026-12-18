@@ -6,6 +6,6 @@ fn stream_cascade_panel_reactive_updates(
     PortError,
 > {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }

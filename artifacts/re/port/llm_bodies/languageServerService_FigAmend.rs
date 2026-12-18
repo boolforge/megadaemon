@@ -3,6 +3,6 @@ fn fig_amend(
     request: crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendRequest,
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendResponse, PortError> {
     Err(PortError {
-        message: "Fig is not supported on this platform".to_string(),
+        message: "unimplemented: Fig is not supported on this platform".to_string(),
     })
 }

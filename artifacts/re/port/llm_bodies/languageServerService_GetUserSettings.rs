@@ -3,6 +3,6 @@ fn get_user_settings(
     request: crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest,
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserSettingsResponse, PortError> {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }

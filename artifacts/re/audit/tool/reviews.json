@@ -1,0 +1,1063 @@
+[
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/AcknowledgeCascadeCodeEdit",
+  "provider": "gemini",
+  "raw": "VERDICT: YES",
+  "errors": []
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/AddTrackedWorkspace",
+  "provider": "gemini",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: The read operation timed out"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/AcceptTermsOfService",
+  "provider": "gemini",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: The read operation timed out"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/AcknowledgeCodeActionStep",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE:     Ok(Acknowledge",
+  "errors": [
+   "gemini: The read operation timed out"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CancelCascadeInvocation",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE:     Ok(crate::ant",
+  "errors": []
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CheckDevToolsActivePort",
+  "provider": "gemini",
+  "raw": "/gRPC:\nIf `exists` is `None`, Rust protobuf",
+  "errors": []
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/ApplyUpdate",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE:     Ok(ApplyUpdateResponse",
+  "errors": [
+   "gemini: The read operation timed out"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CheckoutWorktree",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE:         None => { return Err(PortError",
+  "errors": []
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CheckoutCommit",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE:     let commit_id = request; ->",
+  "errors": []
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CogCommit",
+  "provider": "gemini",
+  "raw": "Request,`\nLine 4: `) -> Result<CogCommitResponse",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CloseTerminal",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CogUpload",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE: message: \"Cog is not supported",
+  "errors": []
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CogSync",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE:         message: \"Cog",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CompleteMcpOAuth",
+  "provider": "gemini",
+  "raw": "VERDICT: NO\nLINE:         message: \"server  not found\".",
+  "errors": []
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CopyBuiltinWorkflowToWorkspace",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CreateCitcWorkspace",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"CreateCitcWorkspace is not available in external builds\".to_string(),\n\u2192\n        message: \"unimplemented: CreateCitcWorkspace is not available in external builds\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CogSquash",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"unimplemented: Cog is not supported on this platform\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: The read operation timed out",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/CreateWorktree",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 503: Service Unavailable",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/DeleteCascadeMemory",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/DeleteCascadeTrajectory",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/DeleteQueuedUserInputStep",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/DetectBattleModeAutoTrigger",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/DisconnectMcpOAuth",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"server  not found\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/DumpFlightRecorder",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"failed to dump flight recorder: flight recorder not initialized\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/DumpPprof",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/Exit",
+  "provider": "gemini",
+  "raw": " struct `ExitResponse {}` in Rust.\n\nLet's double",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/EliminateBattleModeArm",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/FigAmend",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/FigSync",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"unimplemented: Fig is not supported on this platform\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/FigCommit",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"unimplemented: Fig is not supported on this platform\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/ForceBackgroundResearchRefresh",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"unimplemented: background research not implemented\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/FigUpload",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"Fig is not supported on this platform\".to_string(), ->         message: \"unimplemented: Fig is not supported on this platform\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/ForceStopCascadeTree",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GenerateSkillInstallationCL",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE: message: \"GenerateSkillInstallationCL is only available in Google environments\".to_string(), \u2192 message: \"unimplemented: GenerateSkillInstallationCL is only available in Google environments\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetAllCustomAgentConfigs",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetAllSkills",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetAllWorkflows",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetBattleWorktreeDiff",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetCascadeMemories",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetCascadeModelConfigs",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE: message: \"@\".to_string(), \u2192 message: \"trajectory not found\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetCascadeModelConfigData",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetChangelistStatus",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetCodeValidationStates",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetCommandModelConfigs",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"unimplemented\".to_string(), ->         message: \"unimplemented: unimplemented\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetDebugDiagnostics",
+  "provider": "minimax",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetConversationMetadata",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetCustomizationStates",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetJJWorktrees",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"unimplemented: GetJJWorktrees is not available in external builds\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetKnowledgeItems",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE: `        message: \"GetKnowledgeItems is deprecated\".to_string(),` -> `        message: \"unimplemented: GetKnowledgeItems is",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetMcpServerStates",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetMcpServerTemplates",
+  "provider": "minimax",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetMendelFlags",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetModelStatuses",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetModelResponse",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetProfileData",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetRemoteControlInfo",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetRepoInfos",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetRevertPreview",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE: `message: \"cascade_id is required\".to_string(),` -> `message: \"invalid_argument: cascade_id is required\".to_string(),`",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetSidecarEvents",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetSidecarLogs",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetSidecars",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetSkillMarketplaceLink",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: \"unimplemented: GetSkillMarketplaceLink is only available in Google environments\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetStatus",
+  "provider": "minimax",
+  "raw": "VERDICT",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetTermsOfService",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetTrajectoryFileDiffs",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:         message: format!(\"trajectory not found for conversation {}\", conversation_id), \u2192         message: \"invalid_argument: conversation_id is required\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetTurnDiff",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetUserAnalyticsSummary",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetUpdateStatus",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetUserMemories",
+  "provider": "minimax",
+  "raw": "VERDICT: YES",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetUserSettings",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE: message: \"unimplemented: unimplemented\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetUserTrajectoryDebug",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetVersionControlState",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetWebDocsOptions",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetWorkingDirectories",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetWorkspaceChangelists",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GetWorkspaceEditState",
+  "provider": "none",
+  "raw": "",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GitDiscard",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE: message: \"uris list",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests"
+  ]
+ },
+ {
+  "rpc": "exa.language_server_pb.LanguageServerService/GitCommit",
+  "provider": "minimax",
+  "raw": "VERDICT: NO\nLINE:             message: \"message is required\".to_string(), ->             message: \"invalid_argument: workspace_uri is required\".to_string(),",
+  "errors": [
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "gemini: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "ovhcloud: HTTP Error 429: Too Many Requests",
+   "minimax: 'content'",
+   "minimax: 'content'"
+  ]
+ }
+]

@@ -6,6 +6,6 @@ fn set_or_verify_static_config(
     PortError,
 > {
     Err(PortError {
-        message: "SetOrVerifyStaticConfig is deprecated and unimplemented".to_string(),
+        message: "unimplemented: SetOrVerifyStaticConfig is deprecated and unimplemented".to_string(),
     })
 }

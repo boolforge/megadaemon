@@ -7,7 +7,7 @@ fn signal_executable_idle(
         Some(serde_json::Value::String(s)) if !s.is_empty() => s,
         _ => {
             return Err(PortError {
-                message: "cascade_id is required".to_string(),
+                message: "invalid_argument: cascade_id is required".to_string(),
             })
         }
     };

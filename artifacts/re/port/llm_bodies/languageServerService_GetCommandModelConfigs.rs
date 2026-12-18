@@ -6,6 +6,6 @@ fn get_command_model_configs(
     PortError,
 > {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }

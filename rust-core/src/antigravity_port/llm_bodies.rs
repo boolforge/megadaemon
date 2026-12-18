@@ -15,12 +15,11 @@ use crate::antigravity_rpc::PortError;
 use super::engine::Engine;
 
 use crate::antigravity_rpc::contract::antigravity_localharness::{
-    CloseTerminalRequest, CloseTerminalResponse, GetTurnDiffRequest, GetTurnDiffResponse,
-    GetVersionControlStateRequest, GetVersionControlStateResponse,
-    HandleCascadeUserInteractionRequest, HandleCascadeUserInteractionResponse,
-    ListTerminalsRequest, ListTerminalsResponse, SendUserCascadeMessageRequest,
-    SendUserCascadeMessageResponse, StartCascadeRequest, StartCascadeResponse,
-    StreamTerminalOutputRequest, StreamTerminalOutputResponse,
+    CloseTerminalRequest, CloseTerminalResponse, GetVersionControlStateRequest,
+    GetVersionControlStateResponse, HandleCascadeUserInteractionRequest,
+    HandleCascadeUserInteractionResponse, ListTerminalsRequest, ListTerminalsResponse,
+    SendUserCascadeMessageRequest, SendUserCascadeMessageResponse, StartCascadeRequest,
+    StartCascadeResponse, StreamTerminalOutputRequest, StreamTerminalOutputResponse,
 };
 use crate::antigravity_rpc::contract::exa_api_server_pb::{
     GetCascadeModelConfigsRequest, GetCascadeModelConfigsResponse, GetCommandModelConfigsRequest,
@@ -41,16 +40,16 @@ use crate::antigravity_rpc::contract::exa_cortex_pb::{
     CogSquashRequest, CogSquashResponse, CogSyncRequest, CogSyncResponse, CogUploadRequest,
     CogUploadResponse, CompleteMcpOAuthRequest, CompleteMcpOAuthResponse,
     CopyBuiltinWorkflowToWorkspaceRequest, CopyBuiltinWorkflowToWorkspaceResponse,
-    CreateCitcWorkspaceRequest, CreateCitcWorkspaceResponse, CreateDebugBundleRequest,
-    CreateDebugBundleResponse, CreateWorktreeRequest, CreateWorktreeResponse,
-    DeleteCascadeMemoryRequest, DeleteCascadeMemoryResponse, DeleteCascadeTrajectoryRequest,
-    DeleteCascadeTrajectoryResponse, DeleteQueuedUserInputStepRequest,
-    DeleteQueuedUserInputStepResponse, DetectBattleModeAutoTriggerRequest,
-    DetectBattleModeAutoTriggerResponse, DisconnectMcpOAuthRequest, DisconnectMcpOAuthResponse,
-    DumpFlightRecorderRequest, DumpFlightRecorderResponse, DumpPprofRequest, DumpPprofResponse,
-    EliminateBattleModeArmRequest, EliminateBattleModeArmResponse, ExitRequest, ExitResponse,
-    FigAmendRequest, FigAmendResponse, FigCommitRequest, FigCommitResponse, FigSyncRequest,
-    FigSyncResponse, FigUploadRequest, FigUploadResponse, ForceBackgroundResearchRefreshRequest,
+    CreateCitcWorkspaceRequest, CreateCitcWorkspaceResponse, CreateWorktreeRequest,
+    CreateWorktreeResponse, DeleteCascadeMemoryRequest, DeleteCascadeMemoryResponse,
+    DeleteCascadeTrajectoryRequest, DeleteCascadeTrajectoryResponse,
+    DeleteQueuedUserInputStepRequest, DeleteQueuedUserInputStepResponse,
+    DetectBattleModeAutoTriggerRequest, DetectBattleModeAutoTriggerResponse,
+    DisconnectMcpOAuthRequest, DisconnectMcpOAuthResponse, DumpFlightRecorderRequest,
+    DumpFlightRecorderResponse, DumpPprofRequest, DumpPprofResponse, EliminateBattleModeArmRequest,
+    EliminateBattleModeArmResponse, ExitRequest, ExitResponse, FigAmendRequest, FigAmendResponse,
+    FigCommitRequest, FigCommitResponse, FigSyncRequest, FigSyncResponse, FigUploadRequest,
+    FigUploadResponse, ForceBackgroundResearchRefreshRequest,
     ForceBackgroundResearchRefreshResponse, ForceStopCascadeTreeRequest,
     ForceStopCascadeTreeResponse, GenerateSkillInstallationCLRequest,
     GenerateSkillInstallationCLResponse, GetAllCascadeTrajectoriesRequest,
@@ -70,29 +69,29 @@ use crate::antigravity_rpc::contract::exa_cortex_pb::{
     GetRepoInfosRequest, GetRepoInfosResponse, GetRevertPreviewRequest, GetRevertPreviewResponse,
     GetSidecarEventsRequest, GetSidecarEventsResponse, GetSidecarLogsRequest,
     GetSidecarLogsResponse, GetSidecarsRequest, GetSidecarsResponse,
-    GetSkillMarketplaceLinkRequest, GetSkillMarketplaceLinkResponse, GetStandaloneDirRequest,
-    GetStandaloneDirResponse, GetTrajectoryFileDiffsRequest, GetTrajectoryFileDiffsResponse,
-    GetUserAnalyticsSummaryRequest, GetUserAnalyticsSummaryResponse, GetUserMemoriesRequest,
-    GetUserMemoriesResponse, GetUserSettingsResponse, GetUserTrajectoryDebugRequest,
-    GetUserTrajectoryDebugResponse, GetWorkingDirectoriesRequest, GetWorkingDirectoriesResponse,
-    GetWorkspaceChangelistsRequest, GetWorkspaceChangelistsResponse, GetWorkspaceEditStateRequest,
-    GetWorkspaceEditStateResponse, GitCommitRequest, GitCommitResponse, GitDiscardRequest,
-    GitDiscardResponse, InitializeCascadePanelStateRequest, InitializeCascadePanelStateResponse,
-    JjAbandonRequest, JjAbandonResponse, JjCommitRequest, JjCommitResponse, JjSquashRequest,
-    JjSquashResponse, JjSyncRequest, JjSyncResponse, JjUploadRequest, JjUploadResponse,
-    ListGobReposRequest, ListGobReposResponse, ListLicensesRequest, ListLicensesResponse,
-    ListMcpPromptsRequest, ListMcpPromptsResponse, ListSidecarLogFilesRequest,
-    ListSidecarLogFilesResponse, LoadSharedTrajectoryRequest, LoadSharedTrajectoryResponse,
-    ManageSidecarRequest, ManageSidecarResponse, ProvideCompletionFeedbackRequest,
-    ProvideCompletionFeedbackResponse, RecordSidecarEventRequest, RecordSidecarEventResponse,
-    RecordUserStepSnapshotRequest, RecordUserStepSnapshotResponse, RefreshMcpServersRequest,
-    RefreshMcpServersResponse, RemoveTrackedWorkspaceRequest, RemoveTrackedWorkspaceResponse,
-    RepoAmendRequest, RepoAmendResponse, RepoCommitRequest, RepoCommitResponse, RepoSyncRequest,
-    RepoSyncResponse, RepoUploadRequest, RepoUploadResponse, ResetOnboardingRequest,
-    ResetOnboardingResponse, ResolveContextUriRequest, ResolveContextUriResponse,
-    ResolveOutstandingStepsRequest, ResolveOutstandingStepsResponse,
-    ResolveWorkspaceUrlPreviewRequest, ResolveWorkspaceUrlPreviewResponse, RestartRequest,
-    RestartResponse, SaveMediaAsArtifactRequest, SaveMediaAsArtifactResponse, SearchContextRequest,
+    GetSkillMarketplaceLinkRequest, GetSkillMarketplaceLinkResponse, GetTrajectoryFileDiffsRequest,
+    GetTrajectoryFileDiffsResponse, GetUserAnalyticsSummaryRequest,
+    GetUserAnalyticsSummaryResponse, GetUserMemoriesRequest, GetUserMemoriesResponse,
+    GetUserSettingsResponse, GetUserTrajectoryDebugRequest, GetUserTrajectoryDebugResponse,
+    GetWorkingDirectoriesRequest, GetWorkingDirectoriesResponse, GetWorkspaceChangelistsRequest,
+    GetWorkspaceChangelistsResponse, GetWorkspaceEditStateRequest, GetWorkspaceEditStateResponse,
+    GitCommitRequest, GitCommitResponse, GitDiscardRequest, GitDiscardResponse,
+    InitializeCascadePanelStateRequest, InitializeCascadePanelStateResponse, JjAbandonRequest,
+    JjAbandonResponse, JjCommitRequest, JjCommitResponse, JjSquashRequest, JjSquashResponse,
+    JjSyncRequest, JjSyncResponse, JjUploadRequest, JjUploadResponse, ListGobReposRequest,
+    ListGobReposResponse, ListLicensesRequest, ListLicensesResponse, ListMcpPromptsRequest,
+    ListMcpPromptsResponse, ListSidecarLogFilesRequest, ListSidecarLogFilesResponse,
+    LoadSharedTrajectoryRequest, LoadSharedTrajectoryResponse, ManageSidecarRequest,
+    ManageSidecarResponse, ProvideCompletionFeedbackRequest, ProvideCompletionFeedbackResponse,
+    RecordSidecarEventRequest, RecordSidecarEventResponse, RecordUserStepSnapshotRequest,
+    RecordUserStepSnapshotResponse, RefreshMcpServersRequest, RefreshMcpServersResponse,
+    RemoveTrackedWorkspaceRequest, RemoveTrackedWorkspaceResponse, RepoAmendRequest,
+    RepoAmendResponse, RepoCommitRequest, RepoCommitResponse, RepoSyncRequest, RepoSyncResponse,
+    RepoUploadRequest, RepoUploadResponse, ResetOnboardingRequest, ResetOnboardingResponse,
+    ResolveContextUriRequest, ResolveContextUriResponse, ResolveOutstandingStepsRequest,
+    ResolveOutstandingStepsResponse, ResolveWorkspaceUrlPreviewRequest,
+    ResolveWorkspaceUrlPreviewResponse, RestartRequest, RestartResponse,
+    SaveMediaAsArtifactRequest, SaveMediaAsArtifactResponse, SearchContextRequest,
     SearchContextResponse, SearchDriveFilesRequest, SearchDriveFilesResponse,
     SearchMarketplaceCustomizationsRequest, SearchMarketplaceCustomizationsResponse,
     SelectLicenseRequest, SelectLicenseResponse, SendActionToChatPanelRequest,
@@ -105,15 +104,14 @@ use crate::antigravity_rpc::contract::exa_cortex_pb::{
     ShouldEnableUnleashResponse, SignalExecutableIdleRequest, SignalExecutableIdleResponse,
     SkipBrowserSubagentRequest, SkipBrowserSubagentResponse, SkipOnboardingRequest,
     SkipOnboardingResponse, SmartFocusConversationRequest, SmartFocusConversationResponse,
-    StartBattleModeRequest, StartBattleModeResponse, StatUriRequest, StatUriResponse,
-    SubscribeToMcpServerStatesRequest, SubscribeToMcpServerStatesResponse,
-    SubscribeToSidecarsRequest, SubscribeToSidecarsResponse, ToggleMcpServerRequest,
-    ToggleMcpServerResponse, UpdateCascadeMemoryRequest, UpdateCascadeMemoryResponse,
-    UpdateConversationAnnotationsRequest, UpdateConversationAnnotationsResponse,
-    UpdateDevExperimentsRequest, UpdateDevExperimentsResponse, UpdatePRForWorktreeRequest,
-    UpdatePRForWorktreeResponse, UploadToDriveRequest, UploadToDriveResponse,
-    WaitForConversationFullyIdleRequest, WaitForConversationFullyIdleResponse,
-    WatchDirectoryRequest, WatchDirectoryResponse, WatchVersionControlStateRequest,
+    StartBattleModeRequest, StartBattleModeResponse, SubscribeToMcpServerStatesRequest,
+    SubscribeToMcpServerStatesResponse, SubscribeToSidecarsRequest, SubscribeToSidecarsResponse,
+    ToggleMcpServerRequest, ToggleMcpServerResponse, UpdateCascadeMemoryRequest,
+    UpdateCascadeMemoryResponse, UpdateConversationAnnotationsRequest,
+    UpdateConversationAnnotationsResponse, UpdateDevExperimentsRequest,
+    UpdateDevExperimentsResponse, UpdatePRForWorktreeRequest, UpdatePRForWorktreeResponse,
+    UploadToDriveRequest, UploadToDriveResponse, WaitForConversationFullyIdleRequest,
+    WaitForConversationFullyIdleResponse, WatchVersionControlStateRequest,
     WatchVersionControlStateResponse, WellSupportedLanguagesRequest,
     WellSupportedLanguagesResponse,
 };
@@ -129,7 +127,7 @@ use crate::antigravity_rpc::contract::google_cloud_aiplatform_master::{
     AcceptTermsOfServiceRequest, AcceptTermsOfServiceResponse, ApplyUpdateRequest,
     ApplyUpdateResponse, GetProfileDataRequest, GetProfileDataResponse, GetTermsOfServiceRequest,
     GetTermsOfServiceResponse, GetUpdateStatusRequest, GetUpdateStatusResponse,
-    GetUserStatusRequest, GetUserStatusResponse, MigrateApiKeyRequest, MigrateApiKeyResponse,
+    MigrateApiKeyRequest, MigrateApiKeyResponse,
 };
 
 /// The RPC `AcceptTermsOfService` of the original (languageServerService).
@@ -395,7 +393,7 @@ pub(super) fn llm_body_cog_commit(
     request: CogCommitRequest,
 ) -> Result<CogCommitResponse, PortError> {
     Err(PortError {
-        message: "Cog is not supported on this platform".to_string(),
+        message: "unimplemented: Cog is not supported on this platform".to_string(),
     })
 }
 
@@ -413,7 +411,7 @@ pub(super) fn llm_body_cog_squash(
     request: CogSquashRequest,
 ) -> Result<CogSquashResponse, PortError> {
     Err(PortError {
-        message: "Cog is not supported on this platform".to_string(),
+        message: "unimplemented: Cog is not supported on this platform".to_string(),
     })
 }
 
@@ -431,7 +429,7 @@ pub(super) fn llm_body_cog_sync(
     request: CogSyncRequest,
 ) -> Result<CogSyncResponse, PortError> {
     Err(PortError {
-        message: "Cog is not supported on this platform".to_string(),
+        message: "unimplemented: Cog is not supported on this platform".to_string(),
     })
 }
 
@@ -449,7 +447,7 @@ pub(super) fn llm_body_cog_upload(
     request: CogUploadRequest,
 ) -> Result<CogUploadResponse, PortError> {
     Err(PortError {
-        message: "Cog is not supported on this platform".to_string(),
+        message: "unimplemented: Cog is not supported on this platform".to_string(),
     })
 }
 
@@ -503,7 +501,8 @@ pub(super) fn llm_body_create_citc_workspace(
     request: CreateCitcWorkspaceRequest,
 ) -> Result<CreateCitcWorkspaceResponse, PortError> {
     Err(PortError {
-        message: "CreateCitcWorkspace is not available in external builds".to_string(),
+        message: "unimplemented: CreateCitcWorkspace is not available in external builds"
+            .to_string(),
     })
 }
 
@@ -713,7 +712,7 @@ pub(super) fn llm_body_fig_amend(
     request: FigAmendRequest,
 ) -> Result<FigAmendResponse, PortError> {
     Err(PortError {
-        message: "Fig is not supported on this platform".to_string(),
+        message: "unimplemented: Fig is not supported on this platform".to_string(),
     })
 }
 
@@ -731,7 +730,7 @@ pub(super) fn llm_body_fig_commit(
     request: FigCommitRequest,
 ) -> Result<FigCommitResponse, PortError> {
     Err(PortError {
-        message: "Fig is not supported on this platform".to_string(),
+        message: "unimplemented: Fig is not supported on this platform".to_string(),
     })
 }
 
@@ -749,7 +748,7 @@ pub(super) fn llm_body_fig_sync(
     request: FigSyncRequest,
 ) -> Result<FigSyncResponse, PortError> {
     Err(PortError {
-        message: "Fig is not supported on this platform".to_string(),
+        message: "unimplemented: Fig is not supported on this platform".to_string(),
     })
 }
 
@@ -767,7 +766,7 @@ pub(super) fn llm_body_fig_upload(
     request: FigUploadRequest,
 ) -> Result<FigUploadResponse, PortError> {
     Err(PortError {
-        message: "Fig is not supported on this platform".to_string(),
+        message: "unimplemented: Fig is not supported on this platform".to_string(),
     })
 }
 
@@ -785,7 +784,7 @@ pub(super) fn llm_body_force_background_research_refresh(
     request: ForceBackgroundResearchRefreshRequest,
 ) -> Result<ForceBackgroundResearchRefreshResponse, PortError> {
     Err(PortError {
-        message: "background research not implemented".to_string(),
+        message: "unimplemented: background research not implemented".to_string(),
     })
 }
 
@@ -821,7 +820,9 @@ pub(super) fn llm_body_generate_skill_installation_c_l(
     request: GenerateSkillInstallationCLRequest,
 ) -> Result<GenerateSkillInstallationCLResponse, PortError> {
     Err(PortError {
-        message: "GenerateSkillInstallationCL is only available in Google environments".to_string(),
+        message:
+            "unimplemented: GenerateSkillInstallationCL is only available in Google environments"
+                .to_string(),
     })
 }
 
@@ -1069,7 +1070,7 @@ pub(super) fn llm_body_get_command_model_configs(
     request: GetCommandModelConfigsRequest,
 ) -> Result<GetCommandModelConfigsResponse, PortError> {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }
 
@@ -1090,7 +1091,7 @@ pub(super) fn llm_body_get_conversation_metadata(
         Some(serde_json::Value::String(s)) => s,
         _ => {
             return Err(PortError {
-                message: "conversation_id is required".to_string(),
+                message: "invalid_argument: conversation_id is required".to_string(),
             })
         }
     };
@@ -1152,7 +1153,7 @@ pub(super) fn llm_body_get_j_j_worktrees(
     request: GetJJWorktreesRequest,
 ) -> Result<GetJJWorktreesResponse, PortError> {
     Err(PortError {
-        message: "GetJJWorktrees is not available in external builds".to_string(),
+        message: "unimplemented: GetJJWorktrees is not available in external builds".to_string(),
     })
 }
 
@@ -1170,7 +1171,7 @@ pub(super) fn llm_body_get_knowledge_items(
     request: GetKnowledgeItemsRequest,
 ) -> Result<GetKnowledgeItemsResponse, PortError> {
     Err(PortError {
-        message: "GetKnowledgeItems is deprecated".to_string(),
+        message: "unimplemented: GetKnowledgeItems is deprecated".to_string(),
     })
 }
 
@@ -1359,7 +1360,7 @@ pub(super) fn llm_body_get_revert_preview(
         .and_then(|v| v.as_str().map(|s| s.to_string()))
         .filter(|s| !s.is_empty())
         .ok_or_else(|| PortError {
-            message: "cascade_id is required".to_string(),
+            message: "invalid_argument: cascade_id is required".to_string(),
         })?;
 
     Err(PortError {
@@ -1435,7 +1436,8 @@ pub(super) fn llm_body_get_skill_marketplace_link(
     request: GetSkillMarketplaceLinkRequest,
 ) -> Result<GetSkillMarketplaceLinkResponse, PortError> {
     Err(PortError {
-        message: "GetSkillMarketplaceLink is only available in Google environments".to_string(),
+        message: "unimplemented: GetSkillMarketplaceLink is only available in Google environments"
+            .to_string(),
     })
 }
 
@@ -1613,7 +1615,7 @@ pub(super) fn llm_body_get_user_settings(
     request: GetUserSettingsRequest,
 ) -> Result<GetUserSettingsResponse, PortError> {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }
 
@@ -1796,6 +1798,22 @@ pub(super) fn llm_body_git_discard(
     Ok(crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse {})
 }
 
+/// The RPC `HandleCascadeUserInteraction` of the original (languageServerService).
+///
+/// The body was written by a free external LLM from the machine code
+/// of the original (the spec of the handler).
+///
+/// It is a FREE FUNCTION (not a method of the engine): the name
+/// cannot collide with the one of a method and a body that calls
+/// itself is impossible by construction.
+
+pub(super) fn llm_body_handle_cascade_user_interaction(
+    engine: &Engine,
+    request: HandleCascadeUserInteractionRequest,
+) -> Result<HandleCascadeUserInteractionResponse, PortError> {
+    Ok(crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse {})
+}
+
 /// The RPC `Heartbeat` of the original (languageServerService).
 ///
 /// The body was written by a free external LLM from the machine code
@@ -1826,7 +1844,7 @@ pub(super) fn llm_body_initialize_cascade_panel_state(
     request: InitializeCascadePanelStateRequest,
 ) -> Result<InitializeCascadePanelStateResponse, PortError> {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }
 
@@ -1844,7 +1862,7 @@ pub(super) fn llm_body_jj_abandon(
     request: JjAbandonRequest,
 ) -> Result<JjAbandonResponse, PortError> {
     Err(PortError {
-        message: "jj is not supported on this platform".to_string(),
+        message: "unimplemented: jj is not supported on this platform".to_string(),
     })
 }
 
@@ -1862,7 +1880,7 @@ pub(super) fn llm_body_jj_commit(
     request: JjCommitRequest,
 ) -> Result<JjCommitResponse, PortError> {
     Err(PortError {
-        message: "jj is not supported on this platform".to_string(),
+        message: "unimplemented: jj is not supported on this platform".to_string(),
     })
 }
 
@@ -1880,7 +1898,7 @@ pub(super) fn llm_body_jj_squash(
     request: JjSquashRequest,
 ) -> Result<JjSquashResponse, PortError> {
     Err(PortError {
-        message: "jj is not supported on this platform".to_string(),
+        message: "unimplemented: jj is not supported on this platform".to_string(),
     })
 }
 
@@ -1898,7 +1916,7 @@ pub(super) fn llm_body_jj_sync(
     request: JjSyncRequest,
 ) -> Result<JjSyncResponse, PortError> {
     Err(PortError {
-        message: "jj is not supported on this platform".to_string(),
+        message: "unimplemented: jj is not supported on this platform".to_string(),
     })
 }
 
@@ -1916,7 +1934,7 @@ pub(super) fn llm_body_jj_upload(
     request: JjUploadRequest,
 ) -> Result<JjUploadResponse, PortError> {
     Err(PortError {
-        message: "jj is not supported on this platform".to_string(),
+        message: "unimplemented: jj is not supported on this platform".to_string(),
     })
 }
 
@@ -2034,7 +2052,7 @@ pub(super) fn llm_body_load_shared_trajectory(
         .path
         .and_then(|v| v.as_str().map(|s| s.to_string()))
         .ok_or_else(|| PortError {
-            message: "path is required".to_string(),
+            message: "invalid_argument: path is required".to_string(),
         })?;
 
     if path.is_empty() {
@@ -2264,7 +2282,7 @@ pub(super) fn llm_body_repo_amend(
     request: RepoAmendRequest,
 ) -> Result<RepoAmendResponse, PortError> {
     Err(PortError {
-        message: "Repo is not supported on this platform".to_string(),
+        message: "unimplemented: Repo is not supported on this platform".to_string(),
     })
 }
 
@@ -2282,7 +2300,7 @@ pub(super) fn llm_body_repo_commit(
     request: RepoCommitRequest,
 ) -> Result<RepoCommitResponse, PortError> {
     Err(PortError {
-        message: "Repo is not supported on this platform".to_string(),
+        message: "unimplemented: Repo is not supported on this platform".to_string(),
     })
 }
 
@@ -2300,7 +2318,7 @@ pub(super) fn llm_body_repo_sync(
     request: RepoSyncRequest,
 ) -> Result<RepoSyncResponse, PortError> {
     Err(PortError {
-        message: "Repo is not supported on this platform".to_string(),
+        message: "unimplemented: Repo is not supported on this platform".to_string(),
     })
 }
 
@@ -2318,7 +2336,7 @@ pub(super) fn llm_body_repo_upload(
     request: RepoUploadRequest,
 ) -> Result<RepoUploadResponse, PortError> {
     Err(PortError {
-        message: "Repo is not supported on this platform".to_string(),
+        message: "unimplemented: Repo is not supported on this platform".to_string(),
     })
 }
 
@@ -2482,23 +2500,23 @@ pub(super) fn llm_body_search_context(
             Some(s) => s.to_string(),
             None => {
                 return Err(PortError {
-                    message: "provider_id is required".to_string(),
+                    message: "invalid_argument: provider_id is required".to_string(),
                 })
             }
         },
         None => {
             return Err(PortError {
-                message: "provider_id is required".to_string(),
+                message: "invalid_argument: provider_id is required".to_string(),
             })
         }
     };
     if provider_id.is_empty() {
         return Err(PortError {
-            message: "provider_id is required".to_string(),
+            message: "invalid_argument: provider_id is required".to_string(),
         });
     }
     Err(PortError {
-        message: "provider_id is required".to_string(),
+        message: "invalid_argument: provider_id is required".to_string(),
     })
 }
 
@@ -2536,9 +2554,9 @@ pub(super) fn llm_body_search_marketplace_customizations(
     request: SearchMarketplaceCustomizationsRequest,
 ) -> Result<SearchMarketplaceCustomizationsResponse, PortError> {
     Err(PortError {
-        message: "SearchMarketplaceCustomizations is only available in Google environments"
-            .to_string(),
-    })
+                message: "unimplemented: SearchMarketplaceCustomizations is only available in Google environments"
+                    .to_string(),
+            })
 }
 
 /// The RPC `SelectLicense` of the original (languageServerService).
@@ -2576,7 +2594,7 @@ pub(super) fn llm_body_send_action_to_chat_panel(
     request: SendActionToChatPanelRequest,
 ) -> Result<SendActionToChatPanelResponse, PortError> {
     Err(PortError {
-        message: "SendActionToChatPanel is deprecated and unimplemented".to_string(),
+        message: "unimplemented: SendActionToChatPanel is deprecated and unimplemented".to_string(),
     })
 }
 
@@ -2612,7 +2630,7 @@ pub(super) fn llm_body_send_steps_to_background(
     request: SendStepsToBackgroundRequest,
 ) -> Result<SendStepsToBackgroundResponse, PortError> {
     Err(PortError {
-        message: "SendStepsToBackground is deprecated and unimplemented".to_string(),
+        message: "unimplemented: SendStepsToBackground is deprecated and unimplemented".to_string(),
     })
 }
 
@@ -2699,7 +2717,8 @@ pub(super) fn llm_body_set_or_verify_static_config(
     request: SetOrVerifyStaticConfigRequest,
 ) -> Result<SetOrVerifyStaticConfigResponse, PortError> {
     Err(PortError {
-        message: "SetOrVerifyStaticConfig is deprecated and unimplemented".to_string(),
+        message: "unimplemented: SetOrVerifyStaticConfig is deprecated and unimplemented"
+            .to_string(),
     })
 }
 
@@ -2737,7 +2756,7 @@ pub(super) fn llm_body_set_user_settings(
     request: SetUserSettingsRequest,
 ) -> Result<SetUserSettingsResponse, PortError> {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }
 
@@ -2794,7 +2813,7 @@ pub(super) fn llm_body_signal_executable_idle(
         Some(serde_json::Value::String(s)) if !s.is_empty() => s,
         _ => {
             return Err(PortError {
-                message: "cascade_id is required".to_string(),
+                message: "invalid_argument: cascade_id is required".to_string(),
             })
         }
     };
@@ -2913,7 +2932,7 @@ pub(super) fn llm_body_stream_cascade_panel_reactive_updates(
     request: StreamReactiveUpdatesRequest,
 ) -> Result<StreamReactiveUpdatesResponse, PortError> {
     Err(PortError {
-        message: "unimplemented".to_string(),
+        message: "unimplemented: unimplemented".to_string(),
     })
 }
 
@@ -2992,7 +3011,7 @@ pub(super) fn llm_body_stream_user_trajectory_reactive_updates(
     request: StreamReactiveUpdatesRequest,
 ) -> Result<StreamReactiveUpdatesResponse, PortError> {
     Err(PortError {
-        message: "user trajectory reactive updates are deprecated".to_string(),
+        message: "unimplemented: user trajectory reactive updates are deprecated".to_string(),
     })
 }
 
@@ -3086,7 +3105,7 @@ pub(super) fn llm_body_update_conversation_annotations(
 ) -> Result<UpdateConversationAnnotationsResponse, PortError> {
     if request.cascade_id.is_none() && request.cascade_ids.is_empty() {
         return Err(PortError {
-            message: "cascade_id or cascade_ids is required".to_string(),
+            message: "invalid_argument: cascade_id or cascade_ids is required".to_string(),
         });
     }
     Ok(crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsResponse {})
@@ -3141,7 +3160,7 @@ pub(super) fn llm_body_upload_to_drive(
     request: UploadToDriveRequest,
 ) -> Result<UploadToDriveResponse, PortError> {
     Err(PortError {
-        message: "UploadToDrive is not available in external builds".to_string(),
+        message: "unimplemented: UploadToDrive is not available in external builds".to_string(),
     })
 }
 
@@ -3160,7 +3179,7 @@ pub(super) fn llm_body_wait_for_conversation_fully_idle(
 ) -> Result<WaitForConversationFullyIdleResponse, PortError> {
     if request.conversation_id.is_none() {
         return Err(PortError {
-            message: "conversation_id is required".to_string(),
+            message: "invalid_argument: conversation_id is required".to_string(),
         });
     }
     Ok(
@@ -3188,19 +3207,19 @@ pub(super) fn llm_body_watch_version_control_state(
             Some(s) => s.to_string(),
             None => {
                 return Err(PortError {
-                    message: "workspace_uri is required".to_string(),
+                    message: "invalid_argument: workspace_uri is required".to_string(),
                 });
             }
         },
         None => {
             return Err(PortError {
-                message: "workspace_uri is required".to_string(),
+                message: "invalid_argument: workspace_uri is required".to_string(),
             });
         }
     };
     if uri.is_empty() {
         return Err(PortError {
-            message: "workspace_uri is required".to_string(),
+            message: "invalid_argument: workspace_uri is required".to_string(),
         });
     }
     Ok(WatchVersionControlStateResponse { state: None })

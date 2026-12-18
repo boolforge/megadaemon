@@ -6,6 +6,6 @@ fn generate_skill_installation_c_l(
     PortError,
 > {
     Err(PortError {
-        message: "GenerateSkillInstallationCL is only available in Google environments".to_string(),
+        message: "unimplemented: GenerateSkillInstallationCL is only available in Google environments".to_string(),
     })
 }

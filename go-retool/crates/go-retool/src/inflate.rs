@@ -309,7 +309,15 @@ mod tests {
     /// reference).
     #[test]
     fn a_gzip_blob_is_inflated() {
-        let blob: &[u8] = include_bytes!("../../../fixtures/gzip_hello.bin");
+        // MEASURED (2026-12-18): the fixture was a binary file and the
+        // rule "*.bin" of .gitignore kept it out of the repository, so the
+        // test target of the tool could NOT COMPILE (a missing include_bytes!).
+        // The bytes of the reference (gzip.compress of "hello hello hello",
+        // 28 bytes) are inline: no binary blob in the tree.
+        let blob: &[u8] = &[
+            0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x03, 0xcb, 0x48, 0xcd, 0xc9, 0xc9,
+            0x57, 0xc8, 0x40, 0x90, 0x00, 0x80, 0x88, 0xf9, 0xe5, 0x11, 0x00, 0x00, 0x00,
+        ];
         let out = gunzip(blob).expect("the blob is inflated");
         assert_eq!(String::from_utf8_lossy(&out), "hello hello hello");
     }

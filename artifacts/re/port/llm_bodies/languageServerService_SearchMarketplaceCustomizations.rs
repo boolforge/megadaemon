@@ -6,7 +6,7 @@ fn search_marketplace_customizations(
     PortError,
 > {
     Err(PortError {
-        message: "SearchMarketplaceCustomizations is only available in Google environments"
+        message: "unimplemented: SearchMarketplaceCustomizations is only available in Google environments"
             .to_string(),
     })
 }

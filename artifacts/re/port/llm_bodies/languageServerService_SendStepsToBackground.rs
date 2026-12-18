@@ -4,6 +4,6 @@ fn send_steps_to_background(
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundResponse, PortError>
 {
     Err(PortError {
-        message: "SendStepsToBackground is deprecated and unimplemented".to_string(),
+        message: "unimplemented: SendStepsToBackground is deprecated and unimplemented".to_string(),
     })
 }

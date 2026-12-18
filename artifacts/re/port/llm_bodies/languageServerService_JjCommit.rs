@@ -3,6 +3,6 @@ fn jj_commit(
     request: crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitRequest,
 ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitResponse, PortError> {
     Err(PortError {
-        message: "jj is not supported on this platform".to_string(),
+        message: "unimplemented: jj is not supported on this platform".to_string(),
     })
 }
