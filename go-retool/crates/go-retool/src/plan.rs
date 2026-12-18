@@ -398,6 +398,28 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                     expect,
                     &feedback,
                 );
+                // MEASURED (2026-12-18): the tier that is SPENT (a 429 or a
+                // 402) does not keep the task: the task goes back to the
+                // queue and ANOTHER tier of the rotation takes it.  Without
+                // this the run lost the task (the free tier of z.ai answers
+                // 429 "Rate limit reached" when it is hammered, and the task
+                // died with it: 0 bodies and 1 error).
+                let spent = outcome
+                    .get("status")
+                    .and_then(|v| v.as_str())
+                    .map(|status| status == "error")
+                    .unwrap_or(false)
+                    && gate.is_exhausted(provider.name);
+                if spent {
+                    let hay_otro = selected
+                        .iter()
+                        .any(|otro| !otro.name.eq(provider.name) && !gate.is_exhausted(otro.name));
+                    if hay_otro {
+                        let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+                        q.push_back(index);
+                        continue;
+                    }
+                }
                 results
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -694,13 +716,13 @@ fn one(
                     // MEASURED (2026-12-18): a key that is refused (401 or
                     // 403) or that has no quota (402 or 429) is a DEAD tier
                     // for this run: the rotation goes to the next one
-                    // instead of burning the retries here.
-                    if failure.message.contains("HTTP 401")
-                        || failure.message.contains("HTTP 403")
-                        || failure.message.contains("HTTP 402")
-                    {
-                        gate.exhaust(provider.name);
-                    }
+                    // instead of burning the retries here.  MEASURED (the
+                    // z.ai of the owner): a 429 with a SHORT Retry-After is
+                    // the same case (the free tier of z.ai answers 429
+                    // "Rate limit reached" when it is hammered), so EVERY
+                    // quota failure exhausts the tier NOW.
+                    gate.exhaust(provider.name);
+                    break Err(failure.message);
                 }
                 let transient = failure.retry_after.is_some()
                     || failure.quota
