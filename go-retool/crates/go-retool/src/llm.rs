@@ -1514,6 +1514,69 @@ pub fn system_prompt() -> String {
 }
 
 /// The user prompt of one RPC: the whole spec of its machine code.
+/// The body of the port that COMPILES (the reference of the model).
+///
+/// MEASURED (2026-12-18, the run 50402710947): the parasite wrote 66 bodies
+/// of the port and NONE of them parsed as Rust ("0 of them parse as Rust"):
+/// the prompt of the port shows the SPEC of the function but NOT a body that
+/// compiles.  It is the same fault that the nativization had, and the admitted
+/// body in the prompt fixed it there (four rejections became one admission).
+///
+/// The reference is ONE of the bodies of the tree
+/// (rust-core/src/antigravity_port/llm_bodies.rs, the ones that the gate of
+/// the contract admitted and that the port compiles).
+pub fn port_reference_body() -> Option<String> {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        let mut dir = cwd.as_path();
+        for _ in 0..5 {
+            candidates.push(dir.join("rust-core/src/antigravity_port/llm_bodies.rs"));
+            match dir.parent() {
+                Some(parent) => dir = parent,
+                None => break,
+            }
+        }
+    }
+    for candidate in candidates {
+        let Ok(text) = std::fs::read_to_string(&candidate) else {
+            continue;
+        };
+        // The first body of the file: the function that starts with `fn` at
+        // the beginning of the line, until the next one.
+        let mut lines = text.lines();
+        let mut out = String::new();
+        let mut inside = false;
+        // A function of the file: it starts at the beginning of the line
+        // with `fn` or with `pub` (the bodies of the port are `pub(super) fn`).
+        let is_function = |line: &str| {
+            line.starts_with("fn ") || (line.starts_with("pub") && line.contains(" fn "))
+        };
+        for line in lines.by_ref() {
+            if !inside {
+                if is_function(line) {
+                    inside = true;
+                    out.push_str(line);
+                    out.push('\n');
+                }
+                continue;
+            }
+            if is_function(line) || line.starts_with("//") {
+                break;
+            }
+            out.push_str(line);
+            out.push('\n');
+            if out.len() > 4000 {
+                break;
+            }
+        }
+        let trimmed = out.trim();
+        if trimmed.len() > 40 {
+            return Some(trimmed.to_string());
+        }
+    }
+    None
+}
+
 pub fn user_prompt(row: &Value, expect: Option<&Expect>) -> String {
     let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
     let number = |key: &str| row.get(key).and_then(|v| v.as_u64()).unwrap_or(0);
@@ -1542,6 +1605,20 @@ pub fn user_prompt(row: &Value, expect: Option<&Expect>) -> String {
     ));
     out.push_str("=== THE RUST SIGNATURE (the body goes inside the braces) ===\n");
     out.push_str(&format!("fn {}{}\n\n", text("fn_name"), text("signature")));
+    // MEASURED (2026-12-18): the bodies of the port did NOT compile (0 of
+    // 66): the prompt showed the spec but NOT a body that compiles.  This is
+    // the reference of the model now (the same fix that the nativization
+    // needed).
+    if let Some(reference) = port_reference_body() {
+        out.push_str("=== A BODY OF THE PORT THAT COMPILES (copy its shape) ===\n");
+        out.push_str(&reference);
+        out.push('\n');
+        out.push_str(
+            "- the body goes INSIDE the braces of the signature above: it does NOT\n\
+             repeat the signature, it does NOT add imports and it does NOT wrap the\n\
+             answer in a markdown fence\n",
+        );
+    }
     for (title, key) in [("THE REQUEST", "request"), ("THE RESPONSE", "response")] {
         let Some(message) = row.get(key) else {
             continue;
@@ -2092,5 +2169,24 @@ mod tests {
             .find(|provider| provider.name == "groq")
             .expect("groq is in the catalog");
         assert_eq!(endpoint_of(other), other.base);
+    }
+}
+
+#[cfg(test)]
+mod tests_puerto {
+    use super::*;
+
+    /// MEASURED (2026-12-18): the bodies of the port did NOT compile (0 of
+    /// 66) because the prompt showed the spec and NOT a body that compiles.
+    /// The reference is one of the bodies of the tree.
+    #[test]
+    fn el_referencia_del_puerto_existe() {
+        let body = port_reference_body();
+        assert!(body.is_some(), "there is no reference body of the port");
+        let body = body.unwrap();
+        assert!(
+            body.contains("fn "),
+            "the reference does not carry a function: {body}"
+        );
     }
 }
