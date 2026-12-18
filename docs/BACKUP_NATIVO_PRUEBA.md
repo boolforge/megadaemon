@@ -245,7 +245,7 @@ sh /data/local/tmp/megadaemon/md_backup_prueba_launch.sh
 #    Log: /data/local/tmp/megadaemon/md_backup_prueba.log
 
 # 3) Construir el binario ARM64 (NDK r26c, target aarch64-linux-android):
-sh tools/build_arm64_md_backup.sh -j 1
+crates/herramientas/target/release/md-build-arm64-md-backup -j 1
 ```
 
 Herramientas de medición: `crates/herramientas/target/release/md-phone-mcp` (MCP del túnel), `tools/drive_push.py`,

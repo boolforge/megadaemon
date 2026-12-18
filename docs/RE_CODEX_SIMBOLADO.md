@@ -282,7 +282,7 @@ python3 tools/drive-subir-stream.py \
   --tamano 395260220 --carpeta 19ISaNT5MV5WUfEhD854OBQygqOf-Kgn0
 
 # 2) demangler canonico (rustc, sin cargo)
-bash tools/compilar-demangle-rust.sh
+crates/herramientas/target/release/md-compilar-demangle-rust
 
 # 3) tabla de simbolos
 python3 tools/extraer-simbolos-codex.py

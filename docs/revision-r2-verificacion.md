@@ -85,7 +85,7 @@ por número de línea hay que corregirlo**.
 | `mobile.rs:654` (`CODIGO_PANIC`) | **654** | ✓ | correcto |
 | `mobile.rs:213` (`interval_vigila`) | **213** | ✓ | correcto |
 
-**El auditor reproducible (`tools/auditar-referencia.sh`) da 15 desajustes contra `8e0f8914`
+**El auditor reproducible (`crates/herramientas/target/release/md-auditar-referencia`) da 15 desajustes contra `8e0f8914`
 y sube a 30 contra la lane `38825ece`: esa es la prueba de que el informe leyó la
 lane. De las 47 referencias auditadas, 14 están desplazadas o apuntan a la línea
 equivocada; ninguna cambia la conclusión del hallazgo** (el bloque de código es el

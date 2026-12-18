@@ -610,7 +610,7 @@ secreto y poder fusionarlas a GitHub.
   que poder construirse donde no hay RAM. La envoltura en Rust sí es Rust:
   `megadaemon-core doctor [scan|doctor|recover]` usa el binario C si está y
   cae al `diagnostico::recoger()` nativo si no.
-  Também: `tools/estado.sh` (tablón del enjambre en un comando),
+  Também: `crates/herramientas/target/release/md-estado` (tablón del enjambre en un comando),
   `tools/verificar-arm64.sh` (ejecutar un binario ARM64 real con
   `qemu-aarch64-static`: convierte "compila" en "funciona").
   **MEASURED**: 26.352 B; `gcc -O2 -Wall` ⇒ 0 errores; `doctor` ⇒ 7 OK / 3 avisos /
