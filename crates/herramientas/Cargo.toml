@@ -75,7 +75,6 @@ name = "md-proto-regen"
 path = "src/bin/md-proto-regen.rs"
 
 [[bin]]
-[[bin]]
 name = "md-build-arm64-md-backup"
 path = "src/bin/md-build-arm64-md-backup.rs"
 [[bin]]
