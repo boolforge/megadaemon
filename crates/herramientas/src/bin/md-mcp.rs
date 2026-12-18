@@ -24,7 +24,7 @@
 //! EXIT: 0 = the answer was printed; 2 = the URL or the key are missing (or
 //! the usage is wrong); 3 = the phone did not accept the credential.
 
-use megadaemon_herramientas::json::{self, campo, como_python, texto_de, Json};
+use megadaemon_herramientas::json::{self, campo, como_python, texto_de_json, Json};
 use megadaemon_herramientas::net;
 
 use std::io::Write;
@@ -172,11 +172,11 @@ fn exchange(url: &str, key: &str) -> String {
     let Ok(d) = json::parse(&r.stdout) else {
         return String::new();
     };
-    let auth = texto_de(&d, "auth_token");
+    let auth = texto_de_json(&d, "auth_token");
     if !auth.is_empty() {
         return auth;
     }
-    texto_de(&d, "token")
+    texto_de_json(&d, "token")
 }
 
 /// The fingerprint of the key that the phone expects (the /health is public).
@@ -185,7 +185,7 @@ fn fingerprint(url: &str) -> String {
     let Ok(d) = json::parse(&r.stdout) else {
         return String::new();
     };
-    texto_de(&d, "key_fp")
+    texto_de_json(&d, "key_fp")
 }
 
 /// Looks for the live tunnel in `state/channel.json` and writes it back.
@@ -351,10 +351,10 @@ fn llamar(url: &str, key: &str, tok: &str, herramienta: &str, args: &str) -> i32
 
     if let Some(inner) = inner {
         if let Json::Obj(_) = &inner {
-            let stdout = texto_de(&inner, "stdout");
+            let stdout = texto_de_json(&inner, "stdout");
             print!("{}", stdout);
             let _ = std::io::stdout().flush();
-            let stderr = texto_de(&inner, "stderr");
+            let stderr = texto_de_json(&inner, "stderr");
             if !stderr.is_empty() {
                 let recortado: String = stderr.chars().take(800).collect();
                 eprintln!("STDERR: {}", recortado);
@@ -381,7 +381,7 @@ fn llamar(url: &str, key: &str, tok: &str, herramienta: &str, args: &str) -> i32
                     };
                     if let Json::Obj(_) = &rr {
                         if campo(&rr, "stdout").is_some() {
-                            print!("{}", texto_de(&rr, "stdout"));
+                            print!("{}", texto_de_json(&rr, "stdout"));
                             let _ = std::io::stdout().flush();
                             eprintln!("[rc={}]", como_python(campo(&rr, "exit_code")));
                             continue;

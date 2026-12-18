@@ -38,7 +38,15 @@ fn main() {
 
     let prefix = PathBuf::from(PREFIX);
     if !prefix.is_dir() {
-        eprintln!("md-backup-prueba-launch: {PREFIX} does not exist");
+        // The shell ran `cd "$PREFIX" || exit 1`: bash prints the reason in
+        // the stderr and the script ends with 1.  The message is the one of
+        // bash so that the differential can compare it byte by byte.
+        let motivo = if prefix.exists() {
+            "Not a directory"
+        } else {
+            "No such file or directory"
+        };
+        eprintln!("cd: {PREFIX}: {motivo}");
         std::process::exit(1);
     }
 

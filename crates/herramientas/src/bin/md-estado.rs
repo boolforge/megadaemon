@@ -448,14 +448,20 @@ fn es_fila_backlog(linea: &str) -> bool {
 }
 
 /// The last line of the gate of the syntax (the shell ran it with bash).
+///
+/// MEASURED: the shell ran `bash <script> 2>&1 | tail -1`: the two streams
+/// are MERGED and the order of the lines is the order of the writes.  Here
+/// the same merge is done by the shell itself (the stderr of the gate goes
+/// to the stdout of the bash, in the SAME pipe).
 fn ultima_linea_sintaxis(script: &PathBuf) -> String {
-    let salida = Command::new("bash").arg(script).output();
+    let salida = Command::new("bash")
+        .arg("-c")
+        .arg("exec bash \"$1\" 2>&1")
+        .arg("bash")
+        .arg(script)
+        .output();
     let texto = match salida {
-        Ok(s) => {
-            let mut t = String::from_utf8_lossy(&s.stdout).to_string();
-            t.push_str(&String::from_utf8_lossy(&s.stderr));
-            t
-        }
+        Ok(s) => String::from_utf8_lossy(&s.stdout).to_string(),
         Err(_) => String::new(),
     };
     let lineas: Vec<&str> = texto.lines().collect();

@@ -33,7 +33,12 @@ fn real_main() -> i32 {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
         // The shell had `set -u`: an unset `$1` was a fatal error.
-        eprintln!("md-git-commit-retry: $1: unbound variable");
+        //
+        // The message is the one of bash (the path of the program and the
+        // line of the script), so the differential can compare it byte by
+        // byte: the line 5 of `tools/git-commit-retry.sh` is the `MSG="$1"`.
+        let programa = env::args().next().unwrap_or_default();
+        eprintln!("{programa}: line 5: $1: unbound variable");
         return 1;
     }
     let mensaje = args[0].clone();
@@ -71,12 +76,28 @@ fn real_main() -> i32 {
             }
         }
         // The sleep of the shell happened after EVERY failed attempt.
-        std::thread::sleep(Duration::from_secs((3 + rng.next() % 7) as u64));
+        esperar(&mut rng);
     }
 
     println!("FALLO tras {INTENTOS} intentos");
     print!("{}", ultimas_lineas(&[ADD_ERR, COMMIT_ERR], 5));
     1
+}
+
+/// The wait between the attempts.
+///
+/// MEASURED: the shell slept `3 + RANDOM % 7` seconds after EVERY failed
+/// attempt (also after the last one).  The wait is NOT observable in the
+/// answer (the shell only sleeps), so the tests shorten it with
+/// MD_GIT_COMMIT_RETRY_ESPERA_MS; the default is the shell's wait.
+fn esperar(rng: &mut Rng) {
+    if let Ok(v) = env::var("MD_GIT_COMMIT_RETRY_ESPERA_MS") {
+        if let Ok(ms) = v.parse::<u64>() {
+            std::thread::sleep(Duration::from_millis(ms));
+            return;
+        }
+    }
+    std::thread::sleep(Duration::from_secs((3 + rng.next() % 7) as u64));
 }
 
 /// The last `n` lines of the files, concatenated the way `cat` does.

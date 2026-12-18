@@ -68,41 +68,45 @@ fn real_main() -> i32 {
     while i < args.len() {
         let opcion = args[i].as_str();
         // The value of the option (the shell took the next argument).
-        let valor = |i: &mut usize| -> String {
+        //
+        // MEASURED: the shell had `set -u`, so an option WITHOUT a value
+        // was a fatal error (bash printed the "unbound variable" and ended
+        // with 1).  Here the same: `sin_valor` never returns.
+        let valor = |i: &mut usize| -> Option<String> {
             *i += 1;
-            args.get(*i).cloned().unwrap_or_default()
+            args.get(*i).cloned()
         };
         match opcion {
             "--out" => {
-                out = valor(&mut i);
+                out = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--project-dir" => {
-                proj_dir = valor(&mut i);
+                proj_dir = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--project" => {
-                proj = valor(&mut i);
+                proj = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--symbols" => {
-                syms = valor(&mut i);
+                syms = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--anchors" => {
-                anchors = valor(&mut i);
+                anchors = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--ghidra-dir" => {
-                ghidra_dir = valor(&mut i);
+                ghidra_dir = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--java-home" => {
-                java_home_dir = valor(&mut i);
+                java_home_dir = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--batch" => {
-                batch = valor(&mut i);
+                batch = valor(&mut i).unwrap_or_else(|| sin_valor(&argv));
                 i += 1;
             }
             "--skip-ghidra" => {
@@ -333,10 +337,10 @@ fn real_main() -> i32 {
     // directory of the tools, so the "/tools/.." is part of the text).
     let raiz = dir_raiz();
     let mut md_re = format!("{raiz}/tools/../rust-core/target/debug/md-re");
-    if !Path::new(&md_re).is_file() {
+    if !ejecutable(Path::new(&md_re)) {
         md_re = format!("{raiz}/tools/../rust-core/target/release/md-re");
     }
-    if Path::new(&md_re).is_file() {
+    if ejecutable(Path::new(&md_re)) {
         say(&log, "fusión multi-motor (md-re fusion)...");
         let mut args: Vec<String> = vec![
             "fusion".to_string(),
@@ -385,6 +389,18 @@ fn real_main() -> i32 {
         Err(_) => {}
     }
     0
+}
+
+/// The diagnostic of bash when an option has no value.
+///
+/// MEASURED: the shell (with `set -u`) printed
+/// `<script>: line 41: $2: unbound variable` and ended with 1.  The number
+/// of the line is masked by the differential (the line of the twin is its
+/// own), but the shape and the exit code are the same.
+fn sin_valor(argv: &[String]) -> ! {
+    let programa = argv.first().cloned().unwrap_or_default();
+    eprintln!("{programa}: line 41: $2: unbound variable");
+    std::process::exit(1);
 }
 
 /// A line of the pipeline (it goes to the terminal AND to the log).
