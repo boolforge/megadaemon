@@ -137,10 +137,18 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust-core/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}-${{ hashFiles('go-retool/Cargo.lock') }}
       - name: 'the native tool (go2rust)'
         run: |
           set -u -o pipefail
+          # MEASURED (2026-12-18): the crate of the parasite HAS dependencies
+          # (the object crate comes with goblin) and its OWN lock, and the
+          # cache of the cargo is keyed on the lock of rust-core: the build
+          # with --offline answered "no matching package named object found"
+          # and the run died BEFORE writing ONE body.  The fetch (with the
+          # network of the runner) fills the cache and the build stays
+          # offline and deterministic afterwards.
+          cargo fetch --locked --manifest-path go-retool/crates/go-retool/Cargo.toml
           cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
       - name: 'the spec of the port (the machine code of every task)'
         env:
@@ -317,6 +325,14 @@ jobs:
       - name: 'the native tool (go2rust)'
         run: |
           set -u -o pipefail
+          # MEASURED (2026-12-18): the crate of the parasite HAS dependencies
+          # (the object crate comes with goblin) and its OWN lock, and the
+          # cache of the cargo is keyed on the lock of rust-core: the build
+          # with --offline answered "no matching package named object found"
+          # and the run died BEFORE writing ONE body.  The fetch (with the
+          # network of the runner) fills the cache and the build stays
+          # offline and deterministic afterwards.
+          cargo fetch --locked --manifest-path go-retool/crates/go-retool/Cargo.toml
           cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
       - name: 'the gates (the admission of the bodies)'
         run: |

@@ -254,7 +254,7 @@ fn cabecera_de(cabeceras: &str, nombre: &str) -> String {
 
 /// The text of a key of a parsed JSON, or `null`.
 fn texto_o_nulo(v: &json::Valor, clave: &str) -> json::Json {
-    match json::texto_de(v, clave) {
+    match json::texto_de_valor(v, clave) {
         Some(t) => json::Json::owned(t),
         None => json::Json::Null,
     }
@@ -264,9 +264,9 @@ fn texto_o_nulo(v: &json::Valor, clave: &str) -> json::Json {
 fn mintear_token() -> Result<String, String> {
     let texto = fs::read_to_string(CRED).map_err(|e| format!("{e}"))?;
     let credenciales = json::leer(&texto).ok_or("credentials are not JSON")?;
-    let cliente = json::texto_de(&credenciales, "client_id").ok_or("no client_id")?;
-    let secreto = json::texto_de(&credenciales, "client_secret").ok_or("no client_secret")?;
-    let refresco = json::texto_de(&credenciales, "refresh_token").ok_or("no refresh_token")?;
+    let cliente = json::texto_de_valor(&credenciales, "client_id").ok_or("no client_id")?;
+    let secreto = json::texto_de_valor(&credenciales, "client_secret").ok_or("no client_secret")?;
+    let refresco = json::texto_de_valor(&credenciales, "refresh_token").ok_or("no refresh_token")?;
     let campos = vec![
         ("client_id".to_string(), cliente),
         ("client_secret".to_string(), secreto),
@@ -278,7 +278,7 @@ fn mintear_token() -> Result<String, String> {
         return Err("no hay conexión con el OAuth de Google".to_string());
     }
     let v = json::leer(&r.body).ok_or("la respuesta no es JSON")?;
-    Ok(json::texto_de(&v, "access_token").unwrap_or_default())
+    Ok(json::texto_de_valor(&v, "access_token").unwrap_or_default())
 }
 
 /// Reads a piece of a file (the bytes of the range).

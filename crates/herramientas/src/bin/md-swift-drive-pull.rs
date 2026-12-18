@@ -181,13 +181,13 @@ fn parsear_ficheros(cuerpo: &str) -> Vec<Fichero> {
     let mut out: Vec<Fichero> = lista
         .iter()
         .filter_map(|f| {
-            let id = megadaemon_herramientas::json::texto_de(f, "id")?;
+            let id = megadaemon_herramientas::json::texto_de_valor(f, "id")?;
             Some(Fichero {
                 id,
-                name: megadaemon_herramientas::json::texto_de(f, "name"),
-                size: megadaemon_herramientas::json::texto_de(f, "size"),
-                mime: megadaemon_herramientas::json::texto_de(f, "mimeType"),
-                md5: megadaemon_herramientas::json::texto_de(f, "md5Checksum"),
+                name: megadaemon_herramientas::json::texto_de_valor(f, "name"),
+                size: megadaemon_herramientas::json::texto_de_valor(f, "size"),
+                mime: megadaemon_herramientas::json::texto_de_valor(f, "mimeType"),
+                md5: megadaemon_herramientas::json::texto_de_valor(f, "md5Checksum"),
             })
         })
         .collect();

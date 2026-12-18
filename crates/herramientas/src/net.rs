@@ -228,6 +228,10 @@ pub fn curl_silencioso(
     timeout_s: u64,
     seguir: bool,
 ) -> Crull {
+    let cuerpo = match cuerpo {
+        Some(b) => Body::Text(b),
+        None => Body::Empty,
+    };
     match correr(metodo, url, cuerpo, headers, timeout_s, seguir, false, true) {
         Some((_, salida)) => Crull {
             codigo: salida.status.code().unwrap_or(-1),
@@ -247,7 +251,7 @@ pub fn request(
     timeout_s: u64,
     seguir: bool,
 ) -> Reply {
-    let Some((cfg, salida)) = correr(metodo, url, cuerpo, headers, timeout_s, seguir, true, false)
+    let Some((cfg, _salida)) = correr(metodo, url, cuerpo, headers, timeout_s, seguir, true, false)
     else {
         return Reply::sin_conexion();
     };
@@ -421,7 +425,7 @@ fn recortar(mut r: Reply) -> Reply {
 fn correr(
     metodo: &str,
     url: &str,
-    cuerpo: Option<&str>,
+    cuerpo: Body<'_>,
     headers: &[(String, String)],
     timeout_s: u64,
     seguir: bool,
@@ -450,8 +454,17 @@ fn correr(
     }
     if metodo == "POST" {
         cmd.arg("-X").arg("POST");
-        if let Some(b) = cuerpo {
-            cmd.arg("--data-binary").arg(b);
+        match cuerpo {
+            Body::Empty => {}
+            Body::Text(b) => {
+                cmd.arg("--data-binary").arg(b);
+            }
+            Body::File(ruta) => {
+                cmd.arg("--data-binary").arg(format!("@{}", ruta.display()));
+            }
+            Body::Form(campos) => {
+                cmd.arg("--data-binary").arg(urlencode(campos));
+            }
         }
     }
     cmd.arg("--").arg(url);
