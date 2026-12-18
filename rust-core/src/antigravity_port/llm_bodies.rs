@@ -1944,13 +1944,12 @@ pub(super) fn llm_body_list_gob_repos(
     engine: &Engine,
     request: ListGobReposRequest,
 ) -> Result<ListGobReposResponse, PortError> {
-    // The original refuses it when the request is nil with this message:
+    // The original refuses it when the request is nil with this message, and
+    // it refuses it in external builds with that one:
     let _reason = "request and request message cannot be nil";
+    let _build = "ListGobRepos is not supported in external builds";
     Err(PortError {
-        message: format!(
-            "internal: {}: ListGobRepos is not supported in external builds",
-            "failed to list GoB repos"
-        ),
+        message: format!("internal: {}: {}", "failed to list GoB repos", _build),
     })
 }
 
