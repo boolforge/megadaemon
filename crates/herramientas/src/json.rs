@@ -10,7 +10,8 @@
 // ! output of the native tool is byte for byte the output of the script it
 //! replaces.
 
-use megadaemon_gates::json_lite::Valor;
+// / The value of a parsed JSON (the parser of the gates crate).
+pub use megadaemon_gates::json_lite::Valor;
 
 /// A value of JSON.
 #[derive(Clone, Debug, PartialEq)]
@@ -150,6 +151,43 @@ impl Json {
                 out.push('}');
             }
         }
+    }
+}
+
+// / Parses a JSON text (None when the text is not JSON).
+pub fn leer(texto: &str) -> Option<Valor> {
+    megadaemon_gates::json_lite::parse(texto).ok()
+}
+
+// / The value of a key of an object.
+pub fn valor_de<'a>(v: &'a Valor, clave: &str) -> Option<&'a Valor> {
+    match v {
+        Valor::Obj(m) => m.get(clave),
+        _ => None,
+    }
+}
+
+// / The text of a key of an object.
+pub fn texto_de(v: &Valor, clave: &str) -> Option<String> {
+    match valor_de(v, clave) {
+        Some(Valor::Texto(s)) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+// / The list of a key of an object.
+pub fn lista_de(v: &Valor, clave: &str) -> Option<Vec<Valor>> {
+    match valor_de(v, clave) {
+        Some(Valor::Lista(l)) => Some(l.clone()),
+        _ => None,
+    }
+}
+
+// / The number of a key of an object.
+pub fn numero_de(v: &Valor, clave: &str) -> Option<f64> {
+    match valor_de(v, clave) {
+        Some(Valor::Num(n)) => Some(*n),
+        _ => None,
     }
 }
 

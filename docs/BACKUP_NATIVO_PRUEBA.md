@@ -237,6 +237,10 @@ ficheros tienen **tamaño real** (no 580 kB), (4) `fetch` desde Drive y verifica
 
 ```bash
 # 1) En el móvil (el binario ARM64 está en tools/):
+#    NATIVO: el lanzador `md-backup-prueba-launch` (usa el binario nativo
+#    `md-backup-prueba` cuando está instalado y el script si no lo está):
+/data/local/tmp/megadaemon/md-backup-prueba-launch
+#    (el script, cuando el binario todavía no está en el móvil):
 sh /data/local/tmp/megadaemon/md_backup_prueba_launch.sh
 
 # 2) El script hace: estado ANTES → inventory → upload --create (pipelining)

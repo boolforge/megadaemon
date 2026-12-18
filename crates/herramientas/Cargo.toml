@@ -74,6 +74,48 @@ path = "src/bin/md-findings-from-manifest.rs"
 name = "md-proto-regen"
 path = "src/bin/md-proto-regen.rs"
 
+# --- THE NATIVE TOOLS OF THE PHONE AND OF DRIVE (the ports of the shell) ---
+#
+# MEASURED (2026-12-18): the shell that talked to the phone and to Drive was
+# nine scripts of tools/.  These are their native versions: they keep the
+# arguments, the text, the exit codes and the files of the scripts.
+
+[[bin]]
+name = "md-subir-binario-movil"
+path = "src/bin/md-subir-binario-movil.rs"
+
+[[bin]]
+name = "md-completar-subida-movil"
+path = "src/bin/md-completar-subida-movil.rs"
+
+[[bin]]
+name = "md-levantar-instancia"
+path = "src/bin/md-levantar-instancia.rs"
+
+[[bin]]
+name = "md-kernel-backup-drive"
+path = "src/bin/md-kernel-backup-drive.rs"
+
+[[bin]]
+name = "md-nh-backup-phone"
+path = "src/bin/md-nh-backup-phone.rs"
+
+[[bin]]
+name = "md-swift-drive-pull"
+path = "src/bin/md-swift-drive-pull.rs"
+
+[[bin]]
+name = "md-swift-extract"
+path = "src/bin/md-swift-extract.rs"
+
+[[bin]]
+name = "md-backup-prueba"
+path = "src/bin/md-backup-prueba.rs"
+
+[[bin]]
+name = "md-backup-prueba-launch"
+path = "src/bin/md-backup-prueba-launch.rs"
+
 [dependencies]
 megadaemon-gates = { path = "../gates" }
 
