@@ -66,7 +66,7 @@ fn canjear(
         &["token"]
     };
     for campo in campos {
-        if let Some(t) = crate::json::texto_de(&v, campo) {
+        if let Some(t) = crate::json::texto_de_valor(&v, campo) {
             if !t.is_empty() {
                 return Ok(t);
             }
@@ -170,31 +170,31 @@ fn stdout_de_valor(v: &crate::json::Valor) -> Option<String> {
             // 1) structuredContent.result.stdout
             if let Some(sc) = crate::json::valor_de(r, "structuredContent") {
                 let inner = crate::json::valor_de(sc, "result").unwrap_or(sc);
-                if let Some(s) = crate::json::texto_de(inner, "stdout") {
+                if let Some(s) = crate::json::texto_de_valor(inner, "stdout") {
                     return Some(s);
                 }
             }
             // 2) result.result.stdout
             if let Some(inner) = crate::json::valor_de(r, "result") {
-                if let Some(s) = crate::json::texto_de(inner, "stdout") {
+                if let Some(s) = crate::json::texto_de_valor(inner, "stdout") {
                     return Some(s);
                 }
             }
             // 3) result.stdout
-            if let Some(s) = crate::json::texto_de(r, "stdout") {
+            if let Some(s) = crate::json::texto_de_valor(r, "stdout") {
                 return Some(s);
             }
             // 4) result.content[0].text (the JSON of the answer, inside)
             if let Some(Valor::Lista(cont)) = crate::json::valor_de(r, "content") {
                 for c in cont {
-                    let Some(txt) = crate::json::texto_de(&c, "text") else {
+                    let Some(txt) = crate::json::texto_de_valor(&c, "text") else {
                         continue;
                     };
                     if let Some(inner) = crate::json::leer(&txt) {
                         if let Some(s) = stdout_de_valor(&inner) {
                             return Some(s);
                         }
-                        if let Some(s) = crate::json::texto_de(&inner, "stdout") {
+                        if let Some(s) = crate::json::texto_de_valor(&inner, "stdout") {
                             return Some(s);
                         }
                     }

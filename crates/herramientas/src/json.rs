@@ -167,8 +167,11 @@ pub fn valor_de<'a>(v: &'a Valor, clave: &str) -> Option<&'a Valor> {
     }
 }
 
-// / The text of a key of an object.
-pub fn texto_de(v: &Valor, clave: &str) -> Option<String> {
+// / The text of a key of an object (the parser of the gates).
+//
+// It is `texto_de_valor` and not `texto_de` because the crate has its own
+// reader (`Json`, with the order of the keys) and THAT one is `texto_de`.
+pub fn texto_de_valor(v: &Valor, clave: &str) -> Option<String> {
     match valor_de(v, clave) {
         Some(Valor::Texto(s)) => Some(s.clone()),
         _ => None,
