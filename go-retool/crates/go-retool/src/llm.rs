@@ -487,11 +487,20 @@ pub fn providers() -> &'static [Provider] {
         Provider {
             name: "siliconflow",
             shape: Shape::OpenAi,
-            base: "https://api.siliconflow.cn/v1/chat/completions",
-            model: "Qwen/Qwen2.5-Coder-32B-Instruct",
+            // MEASURED (2026-12-18, with the key of the owner): there are
+            // TWO SiliconFlow consoles and their keys are NOT the same.  The
+            // key of the international one (cloud.siliconflow.com) answers
+            // HTTP 401 "Token is invalid" on the route of the Chinese one
+            // (api.siliconflow.cn) and answers 200 on its own route.  The
+            // account has 77 models and the code one that answers is
+            // Qwen/Qwen3-Coder-30B-A3B-Instruct (200 in 0.5 s; the
+            // Qwen2.5-Coder-32B answers 403 "Model disabled").
+            base: "https://api.siliconflow.com/v1/chat/completions",
+            model: "Qwen/Qwen3-Coder-30B-A3B-Instruct",
             env: Some("SILICONFLOW_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // The free tier of SiliconFlow: 1000 requests per minute.
+            pace_secs: 1,
             endpoint_env: None,
             model_env: None,
         },

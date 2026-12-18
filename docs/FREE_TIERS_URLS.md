@@ -40,7 +40,7 @@ from somebody else's catalog is not a model: it has to be PROBED.
 | Fireworks | https://docs.fireworks.ai/getting-started/quickstart | `FIREWORKS_API_KEY` | 404/403 without a key |
 | Hyperbolic | https://www.hyperbolic.ai/docs/inference/overview | `HYPERBOLIC_API_KEY` | the old endpoint is DECOMMISSIONED (404) and the new one answers **HTTP 403 `inference_requires_pro`: inference is NOT included in the Free Tier**.  It leaves the rotation |
 | Novita | https://novita.ai/ | `NOVITA_API_KEY` | the key is sealed but EVERY route answers **HTTP 503 Service Temporarily Unavailable** from this sandbox (the list of the models too, four tries in a row): the service is down or it blocks this address, so the key could not be validated here.  It stays in the rotation (the CI has another egress) |
-| SiliconFlow | https://docs.siliconflow.com/cn/userguide/quickstart | `SILICONFLOW_API_KEY` | reachable, 401 without a key |
+| SiliconFlow | https://cloud.siliconflow.com/account/ak (international) | `SILICONFLOW_API_KEY` | **TWO consoles and two different kinds of key**: the key of the international one answers 401 on the route of the Chinese one (api.siliconflow.cn) and 200 on its own (api.siliconflow.com).  77 models; `Qwen/Qwen3-Coder-30B-A3B-Instruct` answers in 0.5 s |
 | ModelScope | https://www.modelscope.cn/docs/model-service/API-Inference/intro.md | `MODELSCOPE_API_KEY` | reachable, 401 without a key |
 | Alibaba (DashScope / Bailian) | https://www.alibabacloud.com/help/zh/model-studio/get-api-key | `DASHSCOPE_API_KEY` | the console is https://bailian.console.aliyun.com/ |
 | Moonshot (Kimi) | https://platform.kimi.ai/docs/get-your-api-key | `MOONSHOT_API_KEY` | **the address changed: `platform.moonshot.cn` is now `platform.kimi.ai`** |
