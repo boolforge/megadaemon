@@ -68,6 +68,10 @@ jobs:
       # HTTP 201) and the key of OpenRouter was already there.  GitHub Models
       GEMINI_API_KEY: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      # MEASURED (2026-12-18): the daily quota of AI Studio is 500 requests
+      # per model, so Z.ai and OVHcloud carry the bulk when Gemini is spent.
+      ZAI_API_KEY: ${{ secrets.MEGADAEMON_LLM_ZAI }}
+      MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
     steps:
       - uses: actions/checkout@v4
       - name: 'the Rust toolchain (stable)'

@@ -165,9 +165,16 @@ pub fn providers() -> &'static [Provider] {
             name: "zai",
             shape: Shape::OpenAi,
             base: "https://api.z.ai/api/paas/v4/chat/completions",
-            // MEASURED (the vault of the phone, 2026-12-17): the model of
-            // the vault (zai-glm-free) answers with HTTP 200.
-            model: "zai-glm-free",
+            // MEASURED (2026-12-18, with the key of the vault):
+            //   glm-4.5-flash  -> HTTP 200
+            //   glm-4-flash    -> HTTP 400 "Unknown Model, please check the
+            //                     model code."
+            //   zai-glm-free   -> HTTP 400 "Unknown Model, please check the
+            //                     model code."
+            //   glm-4.5-air    -> HTTP 429 "Insufficient balance or no
+            //                     resource package."
+            // The id of the vault was NOT a model of the API.
+            model: "glm-4.5-flash",
             env: Some("ZAI_API_KEY"),
             signup: true,
             pace_secs: 0,
@@ -558,8 +565,12 @@ fn request_of(
                     ],
                 })
                 .to_string();
+                // MEASURED (2026-12-18): the root path answers HTTP 400
+                // ("Invalid model or alias: openai/gpt-6-luna:classic") and
+                // the /openai path answers HTTP 200.  The body carries NO
+                // model: the router of the free pool picks one.
                 (
-                    format!("{}/", provider.base),
+                    format!("{}/openai", provider.base),
                     Some(body),
                     vec!["Content-Type: application/json".to_string()],
                 )
