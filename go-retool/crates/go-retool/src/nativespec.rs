@@ -1897,16 +1897,34 @@ pub fn sanitize_script_body(answer: &str, fn_name: &str) -> String {
     // twice inside the function is a COMPILE error: the name File is defined
     // multiple times.  The gate REJECTED that body, so the fix is here: an
     // import that is already there is not written again.
-    let mut escritos: Vec<&str> = Vec::new();
+    let mut escritos: Vec<String> = Vec::new();
     for import in &imports {
         if escritos.iter().any(|e| e == import) {
             continue;
         }
-        escritos.push(import);
+        escritos.push(import.clone());
         out.push_str(import);
         out.push('\n');
     }
-    out.push_str(body.trim());
+    // MEASURED (2026-12-18, the SECOND proof of Cohere): the model writes
+    // the imports INSIDE the function and repeats them there (the prompt
+    // shows them and the model copies them twice), and the imports that were
+    // OUTSIDE the signature were not the ones that were duplicated.  The body
+    // is walked line by line and an import that is already written is not
+    // written again.
+    let mut dentro = String::new();
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("use ") {
+            if escritos.iter().any(|e| e == trimmed) {
+                continue;
+            }
+            escritos.push(trimmed.to_string());
+        }
+        dentro.push_str(line);
+        dentro.push('\n');
+    }
+    out.push_str(dentro.trim());
     out.trim().to_string()
 }
 
@@ -1922,6 +1940,26 @@ mod tests_sanitizar {
     #[test]
     fn el_import_repetido_solo_se_escribe_una_vez() {
         let answer = "use std::fs::File;\nuse std::fs::File;\nuse std::process::Command;\nuse std::process::Command;\nfn run(args: &[String]) -> i32 {\n    let _ = args.len();\n    0\n}\n";
+        let body = sanitize_script_body(answer, "run");
+        assert_eq!(
+            body.matches("use std::fs::File;").count(),
+            1,
+            "the import is written twice: {body}"
+        );
+        assert_eq!(
+            body.matches("use std::process::Command;").count(),
+            1,
+            "the import is written twice: {body}"
+        );
+    }
+
+    /// MEASURED (2026-12-18, the second proof of Cohere): the model writes
+    /// the imports INSIDE the function and repeats them THERE (the ones that
+    /// were outside the signature were not the duplicated ones).  The same
+    /// import twice in the same scope is a compile error.
+    #[test]
+    fn el_import_repetido_dentro_de_la_funcion_solo_se_escribe_una_vez() {
+        let answer = "fn run(args: &[String]) -> i32 {\n    use std::fs::File;\n    use std::fs::File;\n    use std::process::Command;\n    use std::process::Command;\n    let _ = args.len();\n    0\n}\n";
         let body = sanitize_script_body(answer, "run");
         assert_eq!(
             body.matches("use std::fs::File;").count(),
