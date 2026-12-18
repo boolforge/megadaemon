@@ -64,7 +64,11 @@ for v in verdicts:
         for ln in raw.split(chr(10)):
             if ln.strip().startswith('LINE:'):
                 fix_line = ln.strip()[:400]
-        reviewer = dict(provider=rev.get('provider'), verdict=verdict_txt, line=fix_line, raw=raw[:600])
+        if verdict_txt == 'UNREADABLE':
+            # A TIER THAT DID NOT ANSWER IS NOT A REVIEW.
+            rev = None
+        else:
+            reviewer = dict(provider=rev.get('provider'), verdict=verdict_txt, line=fix_line, raw=raw[:600])
     diff = ''
     if v['defect'] and v['defect'] not in ('none', 'the-original-panics'):
         prop = proposed(fn, v)

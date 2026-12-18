@@ -27,9 +27,9 @@ THE VERDICT: **89 of 154 reproduce the answer of the original VERBATIM** and
 | Reproduce the original verbatim | 89 |
 | Do NOT reproduce it | 64 |
 | No equivalence possible (the original panics) | 1 |
-| Reviewed by a free tier | 60 |
-| The reviewers said NO | 22 |
-| The reviewers said YES | 15 |
+| Reviewed by a free tier | 45 |
+| The reviewers said NO | 27 |
+| The reviewers said YES | 18 |
 
 ## The classes of the defects
 
@@ -98,11 +98,9 @@ the defect of that body (the diff that fixes it is in the JSON report).
 - `rust-core/src/antigravity_port/llm_bodies.rs:648` (llm_body_eliminate_battle_mode_arm) — EliminateBattleModeArm
   - the original: {"type": "err", "message": "invalid_argument: source_conversation_id is required"}
   - the port: "eliminated_conversation_id is required"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:889` (llm_body_get_battle_worktree_diff) — GetBattleWorktreeDiff
   - the original: {"type": "err", "message": "invalid_argument: failed to parse arm_workspace_uri: uri: \"\": unknown uri scheme"}
   - the port: "failed to parse parent_workspace_uri"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:985` (llm_body_get_cascade_trajectory_steps) — GetCascadeTrajectorySteps
   - the original: {"type": "err", "message": "trajectory not found"}
   - the port: "@"
@@ -110,12 +108,15 @@ the defect of that body (the diff that fixes it is in the JSON report).
 - `rust-core/src/antigravity_port/llm_bodies.rs:1475` (llm_body_get_trajectory_file_diffs) — GetTrajectoryFileDiffs
   - the original: {"type": "err", "message": "invalid_argument: conversation_id is required"}
   - the port: "trajectory not found for conversation "
+  - the reviewer (minimax): NO — LINE:         message: format!("trajectory not found for conversation {}", conversation_id), →         message: "invalid_argument: conversation_id is required".to_string(),
 - `rust-core/src/antigravity_port/llm_bodies.rs:1709` (llm_body_git_commit) — GitCommit
   - the original: {"type": "err", "message": "invalid_argument: workspace_uri is required"}
   - the port: "message is required"
+  - the reviewer (minimax): NO — LINE:             message: "message is required".to_string(), ->             message: "invalid_argument: workspace_uri is required".to_string(),
 - `rust-core/src/antigravity_port/llm_bodies.rs:1736` (llm_body_git_discard) — GitDiscard
   - the original: {"type": "err", "message": "invalid_argument: workspace_uri is required"}
   - the port: "uris list is required"
+  - the reviewer (minimax): NO — LINE: message: "uris list
 - `rust-core/src/antigravity_port/llm_bodies.rs:1898` (llm_body_list_gob_repos) — ListGobRepos
   - the original: {"type": "err", "message": "internal: failed to list GoB repos: ListGobRepos is not supported in external builds"}
   - the port: "ListGobRepos is not supported in external builds"
@@ -161,27 +162,21 @@ the defect of that body (the diff that fixes it is in the JSON report).
 - `rust-core/src/antigravity_port/llm_bodies.rs:853` (llm_body_get_all_skills) — GetAllSkills
   - the original: {"type": "ok", "value": {"skills": [{"path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "name": "agy-customizations", "description": "Comprehensive guide and referenc
   - the port: "{\"skills\": []}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:938` (llm_body_get_cascade_model_config_data) — GetCascadeModelConfigData
   - the original: {"type": "ok", "value": {"errorMessage": "failed to get load code assist response: error getting token source: You are not logged into Antigravity."}}
   - the port: "{\"battleModeModelConfigs\": [], \"battleModeModelSorts\": [], \"clientModelConfigs\": [], \"clientModelSorts\": [], \"defaultOverrideModelConfig\": null, \"errorMessage\": null}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1096` (llm_body_get_customization_states) — GetCustomizationStates
   - the original: {"type": "ok", "value": {"states": [{"type": "REFRESH_CUSTOMIZATION_TYPE_SKILL", "name": "agy-customizations", "path": "/workspace/scratch/agyhome/.gemini/antigravity-app/builtin/skills/agy-customizations/SKILL.md", "sco
   - the port: "{\"states\": []}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1112` (llm_body_get_debug_diagnostics) — GetDebugDiagnostics
   - the original: {"type": "ok", "value": {"languageServerDiagnostics": {"logs": ["I1217 22:29:50.279881       1 server.go:1624] Starting language server process with pid 190604\n", "I1217 22:29:50.297944       1 server.go:477] Setting GO
   - the port: "{\"languageServerDiagnostics\": null}"
-  - the reviewer (minimax): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1207` (llm_body_get_mendel_flags) — GetMendelFlags
   - the original: {"type": "ok", "value": {"experimentConfig": {}, "webrtcMeshReady": false}}
   - the port: "{\"experimentConfig\": null, \"webrtcMeshReady\": null}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1286` (llm_body_get_remote_control_info) — GetRemoteControlInfo
   - the original: {"type": "ok", "value": {"instanceId": "b2d85d38-a281-4401-b2e4-18fd5c4580ab-v1", "companionOrigin": "https://antigravity.google.com"}}
   - the port: "{\"companionOrigin\": null, \"enabled\": null, \"instanceId\": null}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1432` (llm_body_get_status) — GetStatus
   - the original: {"type": "ok", "value": {}}
   - the port: "{\"status\": {\"status\": \"0\"}}"
@@ -223,27 +218,21 @@ the defect of that body (the diff that fixes it is in the JSON report).
 - `rust-core/src/antigravity_port/llm_bodies.rs:354` (llm_body_close_terminal) — CloseTerminal
   - the original: {"type": "err", "message": "not_found: terminal  not found"}
   - the port: "OK {}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:497` (llm_body_create_worktree) — CreateWorktree
   - the original: {"type": "err", "message": "fatal: not a git repository (or any parent up to mount point /run/csi/mount-root/nas)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).: exit status 128"}
   - the port: "OK {\"worktreeDirUri\": null, \"worktreeName\": null}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:540` (llm_body_delete_cascade_trajectory) — DeleteCascadeTrajectory
   - the original: {"type": "err", "message": "invalid_argument: conversation id is required"}
   - the port: "OK {}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:779` (llm_body_force_stop_cascade_tree) — ForceStopCascadeTree
   - the original: {"type": "err", "message": "invalid_argument: conversation id is required"}
   - the port: "OK {\"stoppedConversationIds\": []}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1228` (llm_body_get_model_response) — GetModelResponse
   - the original: {"type": "err", "message": "failed to get load code assist response: error getting token source: You are not logged into Antigravity."}
   - the port: "OK {\"response\": null}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1268` (llm_body_get_profile_data) — GetProfileData
   - the original: {"type": "err", "message": "internal: error getting token source: You are not logged into Antigravity."}
   - the port: "OK {\"profilePictureUrl\": \"8\"}"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1617` (llm_body_get_web_docs_options) — GetWebDocsOptions
   - the original: {"type": "err", "message": "error getting token source: You are not logged into Antigravity."}
   - the port: "OK {\"options\": []}"
@@ -276,7 +265,6 @@ the defect of that body (the diff that fixes it is in the JSON report).
 - `rust-core/src/antigravity_port/llm_bodies.rs:1004` (llm_body_get_changelist_status) — GetChangelistStatus
   - the original: {"type": "ok", "value": {}}
   - the port: "ERR @"
-  - the reviewer (none): UNREADABLE
 - `rust-core/src/antigravity_port/llm_bodies.rs:1359` (llm_body_get_sidecar_events) — GetSidecarEvents
   - the original: {"type": "ok", "value": {"events": [{"timestampMs": "1797545852305"}, {"timestampMs": "1797545852394"}, {"timestampMs": "1797545852402"}, {"timestampMs": "1797545852467"}, {"timestampMs": "1797546050975"}, {"timestampMs"
   - the port: "ERR failed to get sidecar events"

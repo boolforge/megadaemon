@@ -1,6 +1,6 @@
 {
  "schema": "port-audit/1",
- "generated_at_utc": "2026-12-18T01:27:03Z",
+ "generated_at_utc": "2026-12-18T01:28:31Z",
  "audited_commit": "5c29d89b144b84b432135ff7e1841a1b2a5af596",
  "subject": {
   "bodies": 154,
@@ -19,9 +19,9 @@
   "agree": 89,
   "divergent": 64,
   "no_equivalence": 1,
-  "reviewed_by_a_free_tier": 60,
-  "reviewers_said_no": 22,
-  "reviewers_said_yes": 15
+  "reviewed_by_a_free_tier": 45,
+  "reviewers_said_no": 27,
+  "reviewers_said_yes": 18
  },
  "defect_classes": {
   "answers-where-the-original-refuses": 14,
@@ -31,9 +31,8 @@
   "the-original-panics": 1
  },
  "reviewers_by_provider": {
-  "gemini": 14,
-  "none": 18,
-  "minimax": 28
+  "gemini": 11,
+  "minimax": 34
  },
  "reproduce": [
   "cd rust-core && cargo test --offline --test port_audit",
@@ -233,12 +232,7 @@
    "corpus_bytes_len": 0,
    "corpus_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "state_dependent": true,
-   "reviewer": {
-    "provider": "gemini",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": "/gRPC:\nIf `exists` is `None`, Rust protobuf"
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `CheckDevToolsActivePort` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_check_dev_tools_active_port(\n    engine: &Engine,\n    request: CheckDevToolsActivePortRequest,\n) -> Result<CheckDevToolsActivePortResponse, PortError> {\n    let home = match std::env::var(\"HOME\") {\n        Ok(h) => h,\n        Err(_) => {\n            return Err(PortError {\n                message: \"failed to get user home directory\".to_string(),\n            })\n        }\n    };\n    let p1 = std::path::Path::new(&home)\n        .join(\".config\")\n        .join(\"google-chrome\")\n        .join(\"DevToolsActivePort\");\n    let p2 = std::path::Path::new(&home)\n        .join(\".config\")\n        .join(\"chromium\")\n        .join(\"DevToolsActivePort\");\n    for path in [p1, p2] {\n        if let Ok(content) = std::fs::read_to_string(&path) {\n            let first_line = content.lines().next().unwrap_or(\"\").trim().to_string();\n            if !first_line.is_empty() {\n                return Ok(crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse {\n                        exists: Some(first_line),\n                    });\n            }\n        }\n    }\n    Ok(\n        crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse {\n            exists: None,\n        },\n    )\n}\n"
   },
@@ -319,12 +313,7 @@
    "corpus_bytes_len": 108,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,16 +1,9 @@\n-/// The RPC `CloseTerminal` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_close_terminal(\n     engine: &Engine,\n-    request: CloseTerminalRequest,\n-) -> Result<CloseTerminalResponse, PortError> {\n-    Ok(CloseTerminalResponse {})\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"not_found: terminal  not found\".to_string(),\n+    })\n }\n ",
    "body_source": "/// The RPC `CloseTerminal` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_close_terminal(\n    engine: &Engine,\n    request: CloseTerminalRequest,\n) -> Result<CloseTerminalResponse, PortError> {\n    Ok(CloseTerminalResponse {})\n}\n"
   },
@@ -347,12 +336,7 @@
    "corpus_bytes_len": 134,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "gemini",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": "Request,`\nLine 4: `) -> Result<CogCommitResponse"
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `CogCommit` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_cog_commit(\n    engine: &Engine,\n    request: CogCommitRequest,\n) -> Result<CogCommitResponse, PortError> {\n    Err(PortError {\n        message: \"unimplemented: Cog is not supported on this platform\".to_string(),\n    })\n}\n"
   },
@@ -543,12 +527,7 @@
    "corpus_bytes_len": 254,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,25 +1,9 @@\n-/// The RPC `CreateWorktree` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_create_worktree(\n     engine: &Engine,\n-    request: CreateWorktreeRequest,\n-) -> Result<CreateWorktreeResponse, PortError> {\n-    if request.repo_path.is_some() {\n-        return Err(PortError {\n-            message: \"got CreateWorktreeRequest with deprecated repo_path field\".to_string(),\n-        });\n-    }\n-    let response = CreateWorktreeResponse {\n-        worktree_dir_uri: None,\n-        worktree_name: None,\n-    };\n-    Ok(response)\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"fatal: not a git repository (or any parent up to mount point /run/csi/mount-root/nas)\\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).: exit status 128\".to_string(),\n+    })\n }\n ",
    "body_source": "/// The RPC `CreateWorktree` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_create_worktree(\n    engine: &Engine,\n    request: CreateWorktreeRequest,\n) -> Result<CreateWorktreeResponse, PortError> {\n    if request.repo_path.is_some() {\n        return Err(PortError {\n            message: \"got CreateWorktreeRequest with deprecated repo_path field\".to_string(),\n        });\n    }\n    let response = CreateWorktreeResponse {\n        worktree_dir_uri: None,\n        worktree_name: None,\n    };\n    Ok(response)\n}\n"
   },
@@ -599,12 +578,7 @@
    "corpus_bytes_len": 130,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,16 +1,9 @@\n-/// The RPC `DeleteCascadeTrajectory` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_delete_cascade_trajectory(\n     engine: &Engine,\n-    request: DeleteCascadeTrajectoryRequest,\n-) -> Result<DeleteCascadeTrajectoryResponse, PortError> {\n-    Ok(crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryResponse {})\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"invalid_argument: conversation id is required\".to_string(),\n+    })\n }\n ",
    "body_source": "/// The RPC `DeleteCascadeTrajectory` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_delete_cascade_trajectory(\n    engine: &Engine,\n    request: DeleteCascadeTrajectoryRequest,\n) -> Result<DeleteCascadeTrajectoryResponse, PortError> {\n    Ok(crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryResponse {})\n}\n"
   },
@@ -767,12 +741,7 @@
    "corpus_bytes_len": 137,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,25 +1,9 @@\n-/// The RPC `EliminateBattleModeArm` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_eliminate_battle_mode_arm(\n     engine: &Engine,\n-    request: EliminateBattleModeArmRequest,\n-) -> Result<EliminateBattleModeArmResponse, PortError> {\n-    let id = request\n-        .eliminated_conversation_id\n-        .and_then(|v| v.as_str().map(|s| s.to_string()))\n-        .filter(|s| !s.is_empty())\n-        .ok_or_else(|| PortError {\n-            message: \"eliminated_conversation_id is required\".to_string(),\n-        })?;\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n     Err(PortError {\n-        message: format!(\"eliminated_conversation_id is required: {}\", id),\n+        message: \"invalid_argument: source_conversation_id is required\".to_string(),\n     })\n }\n ",
    "body_source": "/// The RPC `EliminateBattleModeArm` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_eliminate_battle_mode_arm(\n    engine: &Engine,\n    request: EliminateBattleModeArmRequest,\n) -> Result<EliminateBattleModeArmResponse, PortError> {\n    let id = request\n        .eliminated_conversation_id\n        .and_then(|v| v.as_str().map(|s| s.to_string()))\n        .filter(|s| !s.is_empty())\n        .ok_or_else(|| PortError {\n            message: \"eliminated_conversation_id is required\".to_string(),\n        })?;\n    Err(PortError {\n        message: format!(\"eliminated_conversation_id is required: {}\", id),\n    })\n}\n"
   },
@@ -795,12 +764,7 @@
    "corpus_bytes_len": 0,
    "corpus_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "state_dependent": true,
-   "reviewer": {
-    "provider": "gemini",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": " struct `ExitResponse {}` in Rust.\n\nLet's double"
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `Exit` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_exit(\n    engine: &Engine,\n    request: ExitRequest,\n) -> Result<ExitResponse, PortError> {\n    Ok(crate::antigravity_rpc::contract::exa_cortex_pb::ExitResponse {})\n}\n"
   },
@@ -823,12 +787,7 @@
    "corpus_bytes_len": 134,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `FigAmend` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_fig_amend(\n    engine: &Engine,\n    request: FigAmendRequest,\n) -> Result<FigAmendResponse, PortError> {\n    Err(PortError {\n        message: \"unimplemented: Fig is not supported on this platform\".to_string(),\n    })\n}\n"
   },
@@ -963,12 +922,7 @@
    "corpus_bytes_len": 130,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,18 +1,9 @@\n-/// The RPC `ForceStopCascadeTree` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_force_stop_cascade_tree(\n     engine: &Engine,\n-    request: ForceStopCascadeTreeRequest,\n-) -> Result<ForceStopCascadeTreeResponse, PortError> {\n-    Ok(ForceStopCascadeTreeResponse {\n-        stopped_conversation_ids: vec![],\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"invalid_argument: conversation id is required\".to_string(),\n     })\n }\n ",
    "body_source": "/// The RPC `ForceStopCascadeTree` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_force_stop_cascade_tree(\n    engine: &Engine,\n    request: ForceStopCascadeTreeRequest,\n) -> Result<ForceStopCascadeTreeResponse, PortError> {\n    Ok(ForceStopCascadeTreeResponse {\n        stopped_conversation_ids: vec![],\n    })\n}\n"
   },
@@ -1019,12 +973,7 @@
    "corpus_bytes_len": 0,
    "corpus_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "state_dependent": true,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetAllCascadeTrajectories` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_all_cascade_trajectories(\n    engine: &Engine,\n    request: GetAllCascadeTrajectoriesRequest,\n) -> Result<GetAllCascadeTrajectoriesResponse, PortError> {\n    Ok(GetAllCascadeTrajectoriesResponse {\n        trajectory_summaries: Vec::new(),\n    })\n}\n"
   },
@@ -1184,12 +1133,7 @@
    "corpus_bytes_len": 58376,
    "corpus_sha256": "92c87adbd30d4f1252a079df06c19ce05e01e34c91079df4a89e8722de3b003a",
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetAllSkills` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_all_skills(\n    engine: &Engine,\n    request: GetAllSkillsRequest,\n) -> Result<GetAllSkillsResponse, PortError> {\n    Ok(crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse { skills: vec![] })\n}\n"
   },
@@ -1240,12 +1184,7 @@
    "corpus_bytes_len": 167,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,31 +1,9 @@\n-/// The RPC `GetBattleWorktreeDiff` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_get_battle_worktree_diff(\n     engine: &Engine,\n-    request: GetBattleWorktreeDiffRequest,\n-) -> Result<GetBattleWorktreeDiffResponse, PortError> {\n-    let parent_uri = request\n-        .parent_workspace_uri\n-        .and_then(|v| v.as_str().map(|s| s.to_string()));\n-    let parent_workspace_uri = match parent_uri {\n-        Some(uri) => uri,\n-        None => {\n-            return Err(PortError {\n-                message: \"failed to parse parent_workspace_uri\".to_string(),\n-            })\n-        }\n-    };\n-    Ok(\n-        crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffResponse {\n-            file_changes: vec![],\n-        },\n-    )\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"invalid_argument: failed to parse arm_workspace_uri: uri: \\\"\\\": unknown uri scheme\".to_string(),\n+    })\n }\n ",
    "body_source": "/// The RPC `GetBattleWorktreeDiff` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_battle_worktree_diff(\n    engine: &Engine,\n    request: GetBattleWorktreeDiffRequest,\n) -> Result<GetBattleWorktreeDiffResponse, PortError> {\n    let parent_uri = request\n        .parent_workspace_uri\n        .and_then(|v| v.as_str().map(|s| s.to_string()));\n    let parent_workspace_uri = match parent_uri {\n        Some(uri) => uri,\n        None => {\n            return Err(PortError {\n                message: \"failed to parse parent_workspace_uri\".to_string(),\n            })\n        }\n    };\n    Ok(\n        crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffResponse {\n            file_changes: vec![],\n        },\n    )\n}\n"
   },
@@ -1298,12 +1237,7 @@
    "corpus_bytes_len": 107,
    "corpus_sha256": "af4a6800c43a842aeda62e20d77b4698dfc9f19d55c4b1f43f5d84849f9ac5af",
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetCascadeModelConfigData` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_cascade_model_config_data(\n    engine: &Engine,\n    request: GetCascadeModelConfigDataRequest,\n) -> Result<CascadeModelConfigData, PortError> {\n    Ok(\n        crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData {\n            client_model_configs: Vec::new(),\n            client_model_sorts: Vec::new(),\n            default_override_model_config: None,\n            battle_mode_model_configs: Vec::new(),\n            battle_mode_model_sorts: Vec::new(),\n            error_message: None,\n        },\n    )\n}\n"
   },
@@ -1382,12 +1316,7 @@
    "corpus_bytes_len": 0,
    "corpus_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "state_dependent": true,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetChangelistStatus` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_changelist_status(\n    engine: &Engine,\n    request: GetChangelistStatusRequest,\n) -> Result<GetChangelistStatusResponse, PortError> {\n    let _ = request;\n    Err(PortError {\n        message: \"@\".to_string(),\n    })\n}\n"
   },
@@ -1466,12 +1395,7 @@
    "corpus_bytes_len": 130,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetConversationMetadata` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_conversation_metadata(\n    engine: &Engine,\n    request: GetConversationMetadataRequest,\n) -> Result<GetConversationMetadataResponse, PortError> {\n    let conversation_id = match request.conversation_id {\n        Some(serde_json::Value::String(s)) => s,\n        _ => {\n            return Err(PortError {\n                message: \"invalid_argument: conversation_id is required\".to_string(),\n            })\n        }\n    };\n    if conversation_id.is_empty() {\n        return Err(PortError {\n            message: \"conversation_id is required\".to_string(),\n        });\n    }\n    Err(PortError {\n        message: format!(\"conversation_id is required\"),\n    })\n}\n"
   },
@@ -1553,12 +1477,7 @@
    "corpus_bytes_len": 936,
    "corpus_sha256": "b5d588fb8f802106cd51eef030408e76a8b5e4495902ae7769dfc9df6a753f60",
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetCustomizationStates` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_customization_states(\n    engine: &Engine,\n    request: GetCustomizationStatesRequest,\n) -> Result<GetCustomizationStatesResponse, PortError> {\n    Ok(GetCustomizationStatesResponse { states: vec![] })\n}\n"
   },
@@ -2024,12 +1943,7 @@
    "corpus_bytes_len": 71960,
    "corpus_sha256": "b72b4266b45f37df77b723664c3bb8b3bed920e6d19531689240ad0bd07f9d10",
    "state_dependent": false,
-   "reviewer": {
-    "provider": "minimax",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetDebugDiagnostics` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_debug_diagnostics(\n    engine: &Engine,\n    request: GetDebugDiagnosticsRequest,\n) -> Result<GetDebugDiagnosticsResponse, PortError> {\n    Ok(GetDebugDiagnosticsResponse {\n        language_server_diagnostics: None,\n    })\n}\n"
   },
@@ -2136,12 +2050,7 @@
    "corpus_bytes_len": 0,
    "corpus_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "state_dependent": true,
-   "reviewer": {
-    "provider": "minimax",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetMcpServerTemplates` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_mcp_server_templates(\n    engine: &Engine,\n    request: GetMcpServerTemplatesRequest,\n) -> Result<GetMcpServerTemplatesResponse, PortError> {\n    Ok(\n        crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse {\n            templates: Vec::new(),\n        },\n    )\n}\n"
   },
@@ -2167,12 +2076,7 @@
    "corpus_bytes_len": 4,
    "corpus_sha256": "8542b544d2ea143d35fc2574559e4468377b6041ef738d14eedbc94a23590feb",
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetMendelFlags` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_mendel_flags(\n    engine: &Engine,\n    request: GetMendelFlagsRequest,\n) -> Result<GetMendelFlagsResponse, PortError> {\n    Ok(\n        crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsResponse {\n            experiment_config: None,\n            webrtc_mesh_ready: None,\n        },\n    )\n}\n"
   },
@@ -2195,12 +2099,7 @@
    "corpus_bytes_len": 181,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,20 +1,9 @@\n-/// The RPC `GetModelResponse` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_get_model_response(\n     engine: &Engine,\n-    request: GetModelResponseRequest,\n-) -> Result<GetModelResponseResponse, PortError> {\n-    Ok(\n-        crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse {\n-            response: None,\n-        },\n-    )\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"failed to get load code assist response: error getting token source: You are not logged into Antigravity.\".to_string(),\n+    })\n }\n ",
    "body_source": "/// The RPC `GetModelResponse` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_model_response(\n    engine: &Engine,\n    request: GetModelResponseRequest,\n) -> Result<GetModelResponseResponse, PortError> {\n    Ok(\n        crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse {\n            response: None,\n        },\n    )\n}\n"
   },
@@ -2251,12 +2150,7 @@
    "corpus_bytes_len": 151,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,18 +1,9 @@\n-/// The RPC `GetProfileData` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_get_profile_data(\n     engine: &Engine,\n-    request: GetProfileDataRequest,\n-) -> Result<GetProfileDataResponse, PortError> {\n-    Ok(GetProfileDataResponse {\n-        profile_picture_url: Some(serde_json::Value::String(\"8\".to_string())),\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"internal: error getting token source: You are not logged into Antigravity.\".to_string(),\n     })\n }\n ",
    "body_source": "/// The RPC `GetProfileData` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_profile_data(\n    engine: &Engine,\n    request: GetProfileDataRequest,\n) -> Result<GetProfileDataResponse, PortError> {\n    Ok(GetProfileDataResponse {\n        profile_picture_url: Some(serde_json::Value::String(\"8\".to_string())),\n    })\n}\n"
   },
@@ -2282,12 +2176,7 @@
    "corpus_bytes_len": 73,
    "corpus_sha256": "19c9eefc6192db5dd212108ebea032ed99d8ab8d325e42febff9b506db5d2880",
    "state_dependent": false,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetRemoteControlInfo` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_remote_control_info(\n    engine: &Engine,\n    request: GetRemoteControlInfoRequest,\n) -> Result<GetRemoteControlInfoResponse, PortError> {\n    Ok(\n        crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoResponse {\n            enabled: None,\n            instance_id: None,\n            companion_origin: None,\n        },\n    )\n}\n"
   },
@@ -2310,12 +2199,7 @@
    "corpus_bytes_len": 0,
    "corpus_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "state_dependent": true,
-   "reviewer": {
-    "provider": "none",
-    "verdict": "UNREADABLE",
-    "line": "",
-    "raw": ""
-   },
+   "reviewer": null,
    "fix_diff": null,
    "body_source": "/// The RPC `GetRepoInfos` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_repo_infos(\n    engine: &Engine,\n    request: GetRepoInfosRequest,\n) -> Result<GetRepoInfosResponse, PortError> {\n    let mut repos = Vec::new();\n    for uri in &request.repo_uris {\n        if let Some(uri_str) = uri.as_str() {\n            repos.push(serde_json::json!({\n                \"uri\": uri_str,\n                \"exists\": true\n            }));\n        }\n    }\n    Ok(GetRepoInfosResponse { repos })\n}\n"
   },
@@ -2456,7 +2340,12 @@
    "corpus_bytes_len": 161,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "NO",
+    "line": "LINE:         message: \"unimplemented: GetSkillMarketplaceLink is only available in Google environments\".to_string(),",
+    "raw": "VERDICT: NO\nLINE:         message: \"unimplemented: GetSkillMarketplaceLink is only available in Google environments\".to_string(),"
+   },
    "fix_diff": null,
    "body_source": "/// The RPC `GetSkillMarketplaceLink` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_skill_marketplace_link(\n    engine: &Engine,\n    request: GetSkillMarketplaceLinkRequest,\n) -> Result<GetSkillMarketplaceLinkResponse, PortError> {\n    Err(PortError {\n        message: \"unimplemented: GetSkillMarketplaceLink is only available in Google environments\"\n            .to_string(),\n    })\n}\n"
   },
@@ -2502,7 +2391,12 @@
    "corpus_bytes_len": 131,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "YES",
+    "line": "",
+    "raw": "VERDICT: YES"
+   },
    "fix_diff": null,
    "body_source": "/// The RPC `GetTermsOfService` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_terms_of_service(\n    engine: &Engine,\n    request: GetTermsOfServiceRequest,\n) -> Result<GetTermsOfServiceResponse, PortError> {\n    Err(PortError {\n        message: \"GetTermsOfService is deprecated and no longer supported\".to_string(),\n    })\n}\n"
   },
@@ -2525,7 +2419,12 @@
    "corpus_bytes_len": 130,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "NO",
+    "line": "LINE:         message: format!(\"trajectory not found for conversation {}\", conversation_id), →         message: \"invalid_argument: conversation_id is required\".to_string(),",
+    "raw": "VERDICT: NO\nLINE:         message: format!(\"trajectory not found for conversation {}\", conversation_id), →         message: \"invalid_argument: conversation_id is required\".to_string(),"
+   },
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,27 +1,9 @@\n-/// The RPC `GetTrajectoryFileDiffs` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_get_trajectory_file_diffs(\n     engine: &Engine,\n-    request: GetTrajectoryFileDiffsRequest,\n-) -> Result<GetTrajectoryFileDiffsResponse, PortError> {\n-    let conversation_id = request\n-        .conversation_id\n-        .and_then(|v| v.as_str().map(|s| s.to_string()))\n-        .unwrap_or_default();\n-    let file_uris: Vec<String> = request\n-        .file_uris\n-        .into_iter()\n-        .filter_map(|v| v.as_str().map(|s| s.to_string()))\n-        .collect();\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n     Err(PortError {\n-        message: format!(\"trajectory not found for conversation {}\", conversation_id),\n+        message: \"invalid_argument: conversation_id is required\".to_string(),\n     })\n }\n ",
    "body_source": "/// The RPC `GetTrajectoryFileDiffs` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_trajectory_file_diffs(\n    engine: &Engine,\n    request: GetTrajectoryFileDiffsRequest,\n) -> Result<GetTrajectoryFileDiffsResponse, PortError> {\n    let conversation_id = request\n        .conversation_id\n        .and_then(|v| v.as_str().map(|s| s.to_string()))\n        .unwrap_or_default();\n    let file_uris: Vec<String> = request\n        .file_uris\n        .into_iter()\n        .filter_map(|v| v.as_str().map(|s| s.to_string()))\n        .collect();\n    Err(PortError {\n        message: format!(\"trajectory not found for conversation {}\", conversation_id),\n    })\n}\n"
   },
@@ -2571,7 +2470,12 @@
    "corpus_bytes_len": 0,
    "corpus_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "state_dependent": true,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "YES",
+    "line": "",
+    "raw": "VERDICT: YES"
+   },
    "fix_diff": null,
    "body_source": "/// The RPC `GetUserAnalyticsSummary` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_user_analytics_summary(\n    engine: &Engine,\n    request: GetUserAnalyticsSummaryRequest,\n) -> Result<GetUserAnalyticsSummaryResponse, PortError> {\n    Ok(\n        crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse {\n            completion_statistics: None,\n            completions_by_day: Vec::new(),\n            completions_by_language: Vec::new(),\n            chats_by_model: Vec::new(),\n        },\n    )\n}\n"
   },
@@ -2594,7 +2498,12 @@
    "corpus_bytes_len": 86,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "YES",
+    "line": "",
+    "raw": "VERDICT: YES"
+   },
    "fix_diff": null,
    "body_source": "/// The RPC `GetUserMemories` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_user_memories(\n    engine: &Engine,\n    request: GetUserMemoriesRequest,\n) -> Result<GetUserMemoriesResponse, PortError> {\n    Err(PortError {\n        message: \"deprecated\".to_string(),\n    })\n}\n"
   },
@@ -2617,7 +2526,12 @@
    "corpus_bytes_len": 110,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "NO",
+    "line": "LINE: message: \"unimplemented: unimplemented\".to_string(),",
+    "raw": "VERDICT: NO\nLINE: message: \"unimplemented: unimplemented\".to_string(),"
+   },
    "fix_diff": null,
    "body_source": "/// The RPC `GetUserSettings` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_get_user_settings(\n    engine: &Engine,\n    request: GetUserSettingsRequest,\n) -> Result<GetUserSettingsResponse, PortError> {\n    Err(PortError {\n        message: \"unimplemented: unimplemented\".to_string(),\n    })\n}\n"
   },
@@ -2797,7 +2711,12 @@
    "corpus_bytes_len": 128,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "NO",
+    "line": "LINE:             message: \"message is required\".to_string(), ->             message: \"invalid_argument: workspace_uri is required\".to_string(),",
+    "raw": "VERDICT: NO\nLINE:             message: \"message is required\".to_string(), ->             message: \"invalid_argument: workspace_uri is required\".to_string(),"
+   },
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,27 +1,9 @@\n-/// The RPC `GitCommit` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_git_commit(\n     engine: &Engine,\n-    request: GitCommitRequest,\n-) -> Result<GitCommitResponse, PortError> {\n-    if request\n-        .message\n-        .as_ref()\n-        .map_or(true, |v| v.as_str().map_or(false, |s| s.is_empty()))\n-    {\n-        return Err(PortError {\n-            message: \"message is required\".to_string(),\n-        });\n-    }\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n     Err(PortError {\n-        message: \"not implemented\".to_string(),\n+        message: \"invalid_argument: workspace_uri is required\".to_string(),\n     })\n }\n ",
    "body_source": "/// The RPC `GitCommit` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_git_commit(\n    engine: &Engine,\n    request: GitCommitRequest,\n) -> Result<GitCommitResponse, PortError> {\n    if request\n        .message\n        .as_ref()\n        .map_or(true, |v| v.as_str().map_or(false, |s| s.is_empty()))\n    {\n        return Err(PortError {\n            message: \"message is required\".to_string(),\n        });\n    }\n    Err(PortError {\n        message: \"not implemented\".to_string(),\n    })\n}\n"
   },
@@ -2820,7 +2739,12 @@
    "corpus_bytes_len": 128,
    "corpus_sha256": null,
    "state_dependent": false,
-   "reviewer": null,
+   "reviewer": {
+    "provider": "minimax",
+    "verdict": "NO",
+    "line": "LINE: message: \"uris list",
+    "raw": "VERDICT: NO\nLINE: message: \"uris list"
+   },
    "fix_diff": "--- rust-core/src/antigravity_port/llm_bodies.rs (current)\n+++ rust-core/src/antigravity_port/llm_bodies.rs (proposed)\n@@ -1,22 +1,9 @@\n-/// The RPC `GitDiscard` of the original (languageServerService).\n-///\n-/// The body was written by a free external LLM from the machine code\n-/// of the original (the spec of the handler).\n-///\n-/// It is a FREE FUNCTION (not a method of the engine): the name\n-/// cannot collide with the one of a method and a body that calls\n-/// itself is impossible by construction.\n-\n pub(super) fn llm_body_git_discard(\n     engine: &Engine,\n-    request: GitDiscardRequest,\n-) -> Result<GitDiscardResponse, PortError> {\n-    let uris = &request.uris;\n-    if uris.is_empty() {\n-        return Err(PortError {\n-            message: \"uris list is required\".to_string(),\n-        });\n-    }\n-    Ok(crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse {})\n+    request: REQUEST,\n+) -> Result<RESPONSE, PortError> {\n+    Err(PortError {\n+        message: \"invalid_argument: workspace_uri is required\".to_string(),\n+    })\n }\n ",
    "body_source": "/// The RPC `GitDiscard` of the original (languageServerService).\n///\n/// The body was written by a free external LLM from the machine code\n/// of the original (the spec of the handler).\n///\n/// It is a FREE FUNCTION (not a method of the engine): the name\n/// cannot collide with the one of a method and a body that calls\n/// itself is impossible by construction.\n\npub(super) fn llm_body_git_discard(\n    engine: &Engine,\n    request: GitDiscardRequest,\n) -> Result<GitDiscardResponse, PortError> {\n    let uris = &request.uris;\n    if uris.is_empty() {\n        return Err(PortError {\n            message: \"uris list is required\".to_string(),\n        });\n    }\n    Ok(crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse {})\n}\n"
   },
