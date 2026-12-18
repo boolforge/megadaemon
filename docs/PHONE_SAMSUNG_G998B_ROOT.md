@@ -115,6 +115,31 @@ Three consequences, all measured:
    connector, the beacon) and Vecotr keeps hooking, because it runs on the
    SuSFS stack that the kernel already carries.
 
+
+## 3.3 The manager that talks to this kernel (the version codes, measured)
+
+The manager of the phone reads the kernel and prints its version code:
+**12603** (the header of the app: 'Version Unknown (12603-0)').  The rule of
+KernelSU-Next is that the manager refuses when the KERNEL is older than it
+('Actualizacion del Kernel necesaria'), so the manager has to be OLDER OR
+EQUAL to 12603.
+
+The official managers, newest first, with their codes: 33355 (v3.4.2),
+33333, 33294, 33214, 33129, 33024, 32967 (the 3.x line), 12862 (v1.1.0) and
+12851 (v1.1.1).  **The oldest official manager is 12851, which is NEWER than
+12603**: there is no official release that can talk to this kernel, and the
+v1.0.x line that carried the 12603 code is no longer published.  That is why
+the thread of the kernel links a SPECIFIC manager ('Get the KernelSU Next apk
+from here'): it is the build of the 1.3 line that this kernel integrates.
+
+So the repair is: take the APK that the thread links, install it, and the
+manager talks to the kernel.  No partition is touched, the kernel stays, and
+the phone heals itself.
+
+The SuSFS module (the Zygisk that Vecotr needs) is installed from the
+manager itself; the module of the project is
+ksu_module_susfs_1.5.2+.zip (sidex15/susfs4ksu-module, v1.5.2+_R28).
+
 ## 4. The two ways to get a fixed root (pick one, do NOT mix)
 
 ### Path A - keep the custom kernel, install a manager that speaks it
