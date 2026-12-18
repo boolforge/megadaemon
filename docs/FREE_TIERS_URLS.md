@@ -36,7 +36,7 @@ from somebody else's catalog is not a model: it has to be PROBED.
 | Chutes | https://chutes.ai/docs/getting-started/authentication/ | `CHUTES_API_KEY` | reachable, 401 without a key |
 | SambaNova | https://cloud.sambanova.ai/apis | `SAMBANOVA_API_KEY` | reachable, 401 without a key |
 | DeepInfra | https://deepinfra.com/dash/api_keys | `DEEPINFRA_API_KEY` | reachable, 401 without a key |
-| Together | https://api.together.xyz/settings/api-keys | `TOGETHER_API_KEY` | 404/403 without a key: the route and the model id are fixed WITH the key |
+| Together | HTTP 401 without a key (the route is the right one) | - | NOTHING for free | - | **there is NO free trial**: the billing of the provider asks a minimum credit of 15 dollars for the first purchase (5 for the later ones) and the platform is fully prepaid.  It leaves the rotation |
 | Fireworks | https://docs.fireworks.ai/getting-started/quickstart | `FIREWORKS_API_KEY` | 404/403 without a key |
 | Hyperbolic | https://www.hyperbolic.ai/docs/inference/overview | `HYPERBOLIC_API_KEY` | **the old endpoint is DECOMMISSIONED (404): the address is now `api.hyperbolic.ai/inference/v1`, the key is `sk_live_` and the account needs a balance of 5 dollars** |
 | Novita | https://novita.ai/ | `NOVITA_API_KEY` | reachable, 401 without a key |
