@@ -1,7 +1,7 @@
 # Backlog of ideas (everything requested, with status) — 2026-11-20
 
 
-> **What this is:** The index of ideas of 2026-11-20; superseded by the living backlog, and read by tools/estado.sh so it stays.
+> **What this is:** The index of ideas of 2026-11-20; superseded by the living backlog, and read by md-estado so it stays.
 > **Who should read it:** whoever picks up work, and whoever decides what the next work is.
 > **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
 > **Status:** DUPLICATE of [BACKLOG.md](BACKLOG.md) - it covers the same ground. It stays at this path because the repository references it (a script, a test or the code). · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)

@@ -27,6 +27,7 @@ use go_retool::container::scan_container;
 use go_retool::descriptor;
 use go_retool::handlers;
 use go_retool::llmspec;
+use go_retool::nativespec;
 use go_retool::pclntab::ParseOptions;
 use go_retool::protodesc;
 use go_retool::plan;
@@ -470,6 +471,15 @@ fn main() {
         usage();
         if args.is_empty() {
             process::exit(2);
+        }
+        return;
+    }
+    // THE SPEC OF THE NATIVIZATION does not need the binary either: it
+    // reads the scripts of the repository.
+    if args.iter().any(|a| a == "--nativo-spec") {
+        if let Err(e) = nativo_spec(&args) {
+            eprintln!("go2rust: the spec of the nativization failed: {e}");
+            process::exit(1);
         }
         return;
     }
@@ -1131,6 +1141,8 @@ fn usage() {
     println!("                       [--core] (the plan over the CORE of the app)");
     println!("                       [--queue <file>] (the order of the work of the core)");
     println!("                       [--providers <a,b>] (an alias of --provider)");
+    println!("       go2rust --nativo-spec --script <path>[,<path>...] [--out <file>]");
+    println!("                       [--scenarios-dir <dir>]");
     println!("       go2rust --llm-wire --bodies-dir <dir> [--out-rust <file>]");
     println!("                       [--out-overrides <file>] [--contract <file>] [--spec <file>]");
     println!("                       [--port-dir <dir>] (the bodies that are written by hand)");
@@ -1212,6 +1224,7 @@ fn llm_plan(args: &[String]) -> Result<(), String> {
         retries: flag_usize(args, "--retries").unwrap_or(5),
         queue,
         corpus: flag(args, "--corpus").map(PathBuf::from),
+        feedback: flag(args, "--feedback").map(PathBuf::from),
     };
     let report = plan::run(&spec, &out_dir, &options)?;
     // THE REPORT: what every provider answered (never overwritten).
@@ -1442,3 +1455,72 @@ fn core_spec(
     );
     Ok(())
 }
+
+// ===========================================================================
+// THE SPEC OF THE NATIVIZATION
+// ===========================================================================
+
+/// The SPEC of the scripts that have to become native.
+///
+/// It is the input of the parasite of the nativization: the free external
+/// LLMs read this spec (and NOT the original script) and they write the Rust
+/// body of every script.  The admission of the body is the differential
+/// gate (crates/gates), which runs the original and the body with the same
+/// fake inputs.
+fn nativo_spec(args: &[String]) -> Result<(), String> {
+    let raiz = std::env::current_dir().map_err(|e| e.to_string())?;
+    let mut scripts: Vec<String> = Vec::new();
+    let mut out = PathBuf::from("nativizacion/spec/scripts.json");
+    let mut scenarios_dir: Option<PathBuf> = None;
+    let mut i = 0usize;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--script" => {
+                i += 1;
+                if let Some(value) = args.get(i) {
+                    for parte in value.split(',') {
+                        let parte = parte.trim();
+                        if !parte.is_empty() {
+                            scripts.push(parte.to_string());
+                        }
+                    }
+                }
+            }
+            "--out" => {
+                i += 1;
+                out = args.get(i).map(PathBuf::from).unwrap_or(out);
+            }
+            "--scenarios-dir" => {
+                i += 1;
+                scenarios_dir = args.get(i).map(PathBuf::from);
+            }
+            "--nativo-spec" => {
+                // The mode itself: it is not an option of the mode.
+            }
+            other => {
+                eprintln!("go2rust: unknown option of --nativo-spec: {other}");
+                return Err(format!("unknown option {other}"));
+            }
+        }
+        i += 1;
+    }
+    if scripts.is_empty() {
+        return Err("--nativo-spec needs --script <path> (the scripts of the wave)".to_string());
+    }
+    let bundle = nativespec::bundle(&raiz, &scripts, scenarios_dir.as_deref())?;
+    let text = serde_json::to_string_pretty(&bundle).map_err(|e| e.to_string())?;
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("the directory of the spec could not be created: {e}"))?;
+    }
+    std::fs::write(&out, text.as_bytes())
+        .map_err(|e| format!("the spec could not be written: {e}"))?;
+    eprintln!(
+        "go2rust: the spec of the nativization: {} scripts, {} bytes, {}",
+        scripts.len(),
+        text.len(),
+        out.display()
+    );
+    Ok(())
+}
+

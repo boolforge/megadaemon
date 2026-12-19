@@ -237,7 +237,7 @@ classification of this index.
 - [`BACKLOG.md`](BACKLOG.md) - The living backlog: every lane, every open item, with its state and its acceptance gate.
 - [`BACKLOG_AGENTE_EN_MEGADAEMON.md`](BACKLOG_AGENTE_EN_MEGADAEMON.md) - The backlog of the agent inside MegaDaemon: what exists, what is missing and the items with their acceptance gate.
 - [`BACKLOG_AGENTE_EN_MEGADAEMON_ANTIGRAVITY.md`](BACKLOG_AGENTE_EN_MEGADAEMON_ANTIGRAVITY.md) - The addendum to the backlog of the agent inside MegaDaemon, for the Antigravity mobile engine.
-- [`IDEAS_BACKLOG.md`](IDEAS_BACKLOG.md) - **DUPLICATE** of [`BACKLOG.md`](BACKLOG.md) - The index of ideas of 2026-11-20; superseded by the living backlog, and read by tools/estado.sh so it stays.
+- [`IDEAS_BACKLOG.md`](IDEAS_BACKLOG.md) - **DUPLICATE** of [`BACKLOG.md`](BACKLOG.md) - The index of ideas of 2026-11-20; superseded by the living backlog, and read by md-estado so it stays.
 - [`MASTER_PLAN.md`](MASTER_PLAN.md) - **OBSOLETE** of [`PLAN.md`](PLAN.md) - The consolidated strategic plan of v14; superseded by the v15 and v16 master plans and now by docs/PLAN.md.
 - [`PENDIENTES_FLOTA.md`](PENDIENTES_FLOTA.md) - The pendings of the fleet: the measured census of the sessions and the branches, what is already integrated and the shell left to migrate to Rust.
 - [`PLAN.md`](PLAN.md) - The master plan: the order of the work and the rules that decide it.

@@ -28,19 +28,37 @@ on:
     inputs:
       providers:
         description: 'The free providers, comma separated'
-        default: 'gemini,openrouter'
+        # MEASURED (2026-12-18, docs/FREE_LLM_TIERS.md): the rotation starts
+        # with the tier that ANSWERS: z.ai measured 200 at 2.42 bodies per
+        # minute with 0 errors, while the quota of AI Studio was spent (429)
+        # and OpenRouter answered 0 of 76 requests.  nvidia is in the list
+        # because ONE key opens 33 models; when the secret is not there, the
+        # provider is skipped and the report says so.
+        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter,perplexity,vertex'
         required: false
       workers:
         description: 'How many LLM calls in parallel'
-        default: '4'
+        default: '6'
         required: false
       budget:
         description: 'How many seconds the parasite may run'
-        default: '1800'
+        # MEASURED (2026-12-18): the budget is the wall (the run 50285957947
+        # reached 74 minutes with a budget of 30 because the wait of a
+        # provider had no deadline).  The budget is now respected and the
+        # report is uploaded even when the job dies.
+        default: '2400'
         required: false
       core:
         description: 'Walk the CORE of the app (5,465 functions) instead of the surface'
         default: 'no'
+        required: false
+      scripts:
+        description: 'The scripts that have to become native (comma separated)'
+        default: 'tools/git-commit-retry.sh'
+        required: false
+      attempts:
+        description: 'How many times the parasite may try (the gate says what was wrong)'
+        default: '3'
         required: false
   schedule:
     # Nightly: the quota of the free tiers is the budget of the port.
@@ -65,13 +83,58 @@ jobs:
       #
       # MEASURED (2026-12-17): the key of Google AI Studio is the secret
       # MEGADAEMON_LLM_GEMINI (sealed with the public key of the repository,
-      # HTTP 201) and the key of OpenRouter was already there.  GitHub Models
+      # HTTP 201) and the key of OpenRouter was already there.
       GEMINI_API_KEY: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       # MEASURED (2026-12-18): the daily quota of AI Studio is 500 requests
       # per model, so Z.ai and OVHcloud carry the bulk when Gemini is spent.
       ZAI_API_KEY: ${{ secrets.MEGADAEMON_LLM_ZAI }}
       MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+      # MEASURED (2026-12-18): ONE NVIDIA key opens 33 models (the list of
+      # /v1/models answers with NO key).  The secret is not sealed yet: a
+      # missing key is not an error, the provider is skipped and the report
+      # says so.
+      NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
+      QWENCLOUD_API_KEY: ${{ secrets.MEGADAEMON_LLM_QWENCLOUD }}
+      # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
+      # the repository).  MEASURED (2026-12-18): a MISSING key is not an
+      # error: the provider is skipped and the report says so.  Every one of
+      # these tiers gives a free key without a card (docs/FREE_TIERS_URLS.md).
+      HF_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUGGINGFACE }}
+      CHUTES_API_KEY: ${{ secrets.MEGADAEMON_LLM_CHUTES }}
+      SAMBANOVA_API_KEY: ${{ secrets.MEGADAEMON_LLM_SAMBANOVA }}
+      DEEPINFRA_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPINFRA }}
+      TOGETHER_API_KEY: ${{ secrets.MEGADAEMON_LLM_TOGETHER }}
+      FIREWORKS_API_KEY: ${{ secrets.MEGADAEMON_LLM_FIREWORKS }}
+      HYPERBOLIC_API_KEY: ${{ secrets.MEGADAEMON_LLM_HYPERBOLIC }}
+      NOVITA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NOVITA }}
+      SILICONFLOW_API_KEY: ${{ secrets.MEGADAEMON_LLM_SILICONFLOW }}
+      MODELSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_MODELSCOPE }}
+      DASHSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_DASHSCOPE }}
+      MOONSHOT_API_KEY: ${{ secrets.MEGADAEMON_LLM_MOONSHOT }}
+      STEPFUN_API_KEY: ${{ secrets.MEGADAEMON_LLM_STEPFUN }}
+      DEEPSEEK_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPSEEK }}
+      AI21_API_KEY: ${{ secrets.MEGADAEMON_LLM_AI21 }}
+      LLAMA_API_KEY: ${{ secrets.MEGADAEMON_LLM_LLAMA }}
+      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
+      # THE CREDENTIAL OF GOOGLE CLOUD: the file of the credentials (the ADC)
+      # is written by a step of the job and the parasite MINTS its own bearer
+      # from it (the refresh flow of OAuth needs NO signature), so a token
+      # that expires in an hour is not a secret to keep in the repository.
+      MEGADAEMON_GOOGLE_ADC: ${{ secrets.MEGADAEMON_GOOGLE_ADC }}
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/md-gcp-adc.json
+      GOOGLE_CLOUD_PROJECT: ${{ secrets.MEGADAEMON_GOOGLE_PROJECT }}
+      GOOGLE_CLOUD_LOCATION: us-central1
+      HUNYUAN_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUNYUAN }}
+      BEDROCK_API_KEY: ${{ secrets.MEGADAEMON_LLM_BEDROCK }}
+      # THE FREE COMPUTE OF THE OWNER: the endpoint, the model and the key of
+      # the machine that the owner starts (a GPU of Colab, of Kaggle, of
+      # Modal, of Lightning AI, of RunPod, an Ollama or a vLLM).  MEASURED
+      # (2026-12-18): the session ran OUT of its token plan, so the free
+      # compute is the way the work continues.
+      MEGADAEMON_FREEGPU_ENDPOINT: ${{ secrets.MEGADAEMON_FREEGPU_ENDPOINT }}
+      MEGADAEMON_FREEGPU_MODEL: ${{ secrets.MEGADAEMON_FREEGPU_MODEL }}
+      MEGADAEMON_FREEGPU_KEY: ${{ secrets.MEGADAEMON_FREEGPU_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: 'the Rust toolchain (stable)'
@@ -83,17 +146,38 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust-core/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}-${{ hashFiles('go-retool/Cargo.lock') }}
+      - name: 'the credential of Google Cloud (the ADC of the owner)'
+        run: |
+          set -u -o pipefail
+          if [ -n "${MEGADAEMON_GOOGLE_ADC:-}" ]; then
+            printf '%s' "$MEGADAEMON_GOOGLE_ADC" > /tmp/md-gcp-adc.json
+            chmod 600 /tmp/md-gcp-adc.json
+            echo '::notice::the credential of Google Cloud is in the runner'
+          else
+            echo '::notice::there is no credential of Google Cloud: the tier of the Vertex AI is skipped'
+          fi
       - name: 'the native tool (go2rust)'
         run: |
           set -u -o pipefail
+          # MEASURED (2026-12-18): the crate of the parasite HAS dependencies
+          # (the object crate comes with goblin) and its OWN lock, and the
+          # cache of the cargo is keyed on the lock of rust-core: the build
+          # with --offline answered "no matching package named object found"
+          # and the run died BEFORE writing ONE body.  The fetch (with the
+          # network of the runner) fills the cache and the build stays
+          # offline and deterministic afterwards.
+          cargo fetch --locked --manifest-path go-retool/crates/go-retool/Cargo.toml
           cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
       - name: 'the spec of the port (the machine code of every task)'
         env:
           CORE: ${{ inputs.core }}
         run: |
           set -u -o pipefail
-          if [ -n "${CORE:-}" ]; then
+          # MEASURED (2026-12-18): the flag used to test for a NON-EMPTY
+          # string, so the default (no) turned the core ON and the parasite
+          # walked the 5,465 functions of the core instead of the 333 RPCs.
+          if [ "${CORE:-no}" = "yes" ] || [ "${CORE:-no}" = "true" ]; then
             SPEC=artifacts/re/evidence/core_spec.json
           else
             SPEC=artifacts/re/evidence/llm_spec.json
@@ -112,11 +196,13 @@ jobs:
         run: |
           set -u -o pipefail
           BIN=go-retool/target/release/go2rust
-          PROVIDERS=${PROVIDERS:-gemini,openrouter}
+          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter}
           WORKERS=${WORKERS:-4}
-          BUDGET=${BUDGET:-1800}
-          CORE_FLAG=${CORE:+--core}
-          if [ -n "${CORE:-}" ]; then
+          BUDGET=${BUDGET:-2400}
+          if [ "${CORE:-no}" = "yes" ] || [ "${CORE:-no}" = "true" ]; then
+            CORE_FLAG="--core"
+          fi
+          if [ -n "${CORE_FLAG:-}" ]; then
             SPEC=artifacts/re/evidence/core_spec.json
           else
             SPEC=artifacts/re/evidence/llm_spec.json
@@ -124,14 +210,27 @@ jobs:
           rm -rf /tmp/parasite
           mkdir -p /tmp/parasite
           CORPUS_FLAG=""
-          if [ -f artifacts/re/oracle/expected.json ] && "$BIN" --help 2>&1 | grep -q -- '--corpus'; then
+          # MEASURED (2026-12-18): the gate de shellcheck (actionlint) se
+          # quejaba de SC2337 (el codigo de grep -q dentro de una tuberia con
+          # pipefail es una carrera): la ayuda se lee a una variable y el grep
+          # lee de una entrada que no es una tuberia.
+          AYUDA=$("$BIN" --help 2>&1)
+          if [ -f artifacts/re/oracle/expected.json ] && grep -q -- '--corpus' <<< "$AYUDA"; then
             # THE CORPUS OF THE ORACLE: the prompt carries the exact answer of
             # the original and the admission compares the body with it.
             CORPUS_FLAG="--corpus artifacts/re/oracle/expected.json"
           else
             echo "::notice::the corpus of the oracle is not here: the parasite will guess the answer"
           fi
-          "$BIN" --llm-plan ${CORE_FLAG} ${CORPUS_FLAG} --spec "$SPEC" --out-dir /tmp/parasite/bodies --report /tmp/parasite/llm_report.json --workers "$WORKERS" --provider "$PROVIDERS" --budget-seconds "$BUDGET"
+          # MEASURED (2026-12-18): SC2086 (los parametros sin comillas se
+          # parten en palabras): las banderas opcionales van en una lista y se
+          # pasan con "${LISTA[@]}".
+          LISTA=(--llm-plan --spec "$SPEC" --out-dir /tmp/parasite/bodies
+                --report /tmp/parasite/llm_report.json --workers "$WORKERS"
+                --provider "$PROVIDERS" --budget-seconds "$BUDGET")
+          if [ -n "${CORE_FLAG:-}" ]; then LISTA+=("$CORE_FLAG"); fi
+          if [ -n "${CORPUS_FLAG:-}" ]; then LISTA+=("$CORPUS_FLAG"); fi
+          "$BIN" "${LISTA[@]}"
           echo '::notice::the report of the free LLMs:'
           head -c 800 /tmp/parasite/llm_report.json || true
       - name: 'the bodies are wired into the port'
@@ -175,6 +274,12 @@ jobs:
         working-directory: rust-core
         run: |
           set -u -o pipefail
+          # MEASURED (2026-12-18, the run 50440197181): the build with
+          # --offline answered "no matching package named addr2line found" and
+          # the port did NOT compile, after the parasite had written 121 bodies
+          # (120 of them parse as Rust).  The fetch (with the network of the
+          # runner) fills the cache and the build stays offline afterwards.
+          cargo fetch --locked
           cargo test --offline --test antigravity_port
           cargo test --offline --test port_conformance
       - name: 'the counter of the port'
@@ -189,8 +294,179 @@ jobs:
           DONE=$(grep -h -c -E 'super::llm_bodies::|Engine::' rust-core/src/antigravity_port/*.rs 2>/dev/null | paste -sd+ | bc 2>/dev/null || echo 0)
           echo "::notice::the port of the original: $DONE of $TOTAL RPC methods have the exact answer of the original, $PENDING are pending"
       - name: 'the report of the parasite port'
+        # MEASURED (2026-12-18, the run 50285957947): the job died at its
+        # 75-minute timeout and the step that uploads the report was SKIPPED:
+        # every body the parasite had written was LOST.  The upload runs even
+        # when the step before it failed or the job was cancelled.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: port-parasite-report
           path: /tmp/parasite
           if-no-files-found: warn
+
+  # =========================================================================
+  # THE PARASITE OF THE NATIVIZATION
+  # =========================================================================
+  # The free LLMs write the Rust bodies of the scripts that have to become
+  # native.  The difference with the port of the original is the ADMISSION:
+  # there the bank of the exactness compares the answer of the original and
+  # here the DIFFERENTIAL GATE runs the original script and the Rust body
+  # with the same fake inputs (a temporary directory, a fake PATH, a fake
+  # HOME) and compares their stdout, their stderr and their exit code byte
+  # by byte.
+  #
+  # THE PARASITE IS A LOOP: when the gate rejects a body, the exact
+  # difference goes back to the model with the next attempt (that is the
+  # feedback of --feedback: the report of the gate is the input of the
+  # prompt).
+  nativizacion:
+    name: the free LLMs write the bodies of the scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GEMINI_API_KEY: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      ZAI_API_KEY: ${{ secrets.MEGADAEMON_LLM_ZAI }}
+      MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+      NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
+      QWENCLOUD_API_KEY: ${{ secrets.MEGADAEMON_LLM_QWENCLOUD }}
+      # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
+      # the repository).  MEASURED (2026-12-18): a MISSING key is not an
+      # error: the provider is skipped and the report says so.  Every one of
+      # these tiers gives a free key without a card (docs/FREE_TIERS_URLS.md).
+      HF_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUGGINGFACE }}
+      CHUTES_API_KEY: ${{ secrets.MEGADAEMON_LLM_CHUTES }}
+      SAMBANOVA_API_KEY: ${{ secrets.MEGADAEMON_LLM_SAMBANOVA }}
+      DEEPINFRA_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPINFRA }}
+      TOGETHER_API_KEY: ${{ secrets.MEGADAEMON_LLM_TOGETHER }}
+      FIREWORKS_API_KEY: ${{ secrets.MEGADAEMON_LLM_FIREWORKS }}
+      HYPERBOLIC_API_KEY: ${{ secrets.MEGADAEMON_LLM_HYPERBOLIC }}
+      NOVITA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NOVITA }}
+      SILICONFLOW_API_KEY: ${{ secrets.MEGADAEMON_LLM_SILICONFLOW }}
+      MODELSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_MODELSCOPE }}
+      DASHSCOPE_API_KEY: ${{ secrets.MEGADAEMON_LLM_DASHSCOPE }}
+      MOONSHOT_API_KEY: ${{ secrets.MEGADAEMON_LLM_MOONSHOT }}
+      STEPFUN_API_KEY: ${{ secrets.MEGADAEMON_LLM_STEPFUN }}
+      DEEPSEEK_API_KEY: ${{ secrets.MEGADAEMON_LLM_DEEPSEEK }}
+      AI21_API_KEY: ${{ secrets.MEGADAEMON_LLM_AI21 }}
+      LLAMA_API_KEY: ${{ secrets.MEGADAEMON_LLM_LLAMA }}
+      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
+      # THE CREDENTIAL OF GOOGLE CLOUD: the file of the credentials (the ADC)
+      # is written by a step of the job and the parasite MINTS its own bearer
+      # from it (the refresh flow of OAuth needs NO signature), so a token
+      # that expires in an hour is not a secret to keep in the repository.
+      MEGADAEMON_GOOGLE_ADC: ${{ secrets.MEGADAEMON_GOOGLE_ADC }}
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/md-gcp-adc.json
+      GOOGLE_CLOUD_PROJECT: ${{ secrets.MEGADAEMON_GOOGLE_PROJECT }}
+      GOOGLE_CLOUD_LOCATION: us-central1
+      HUNYUAN_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUNYUAN }}
+      BEDROCK_API_KEY: ${{ secrets.MEGADAEMON_LLM_BEDROCK }}
+      # THE FREE COMPUTE OF THE OWNER: the endpoint, the model and the key of
+      # the machine that the owner starts (a GPU of Colab, of Kaggle, of
+      # Modal, of Lightning AI, of RunPod, an Ollama or a vLLM).  MEASURED
+      # (2026-12-18): the session ran OUT of its token plan, so the free
+      # compute is the way the work continues.
+      MEGADAEMON_FREEGPU_ENDPOINT: ${{ secrets.MEGADAEMON_FREEGPU_ENDPOINT }}
+      MEGADAEMON_FREEGPU_MODEL: ${{ secrets.MEGADAEMON_FREEGPU_MODEL }}
+      MEGADAEMON_FREEGPU_KEY: ${{ secrets.MEGADAEMON_FREEGPU_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 'the Rust toolchain (stable)'
+        uses: dtolnay/rust-toolchain@stable
+      - name: 'the credential of Google Cloud (the ADC of the owner)'
+        run: |
+          set -u -o pipefail
+          if [ -n "${MEGADAEMON_GOOGLE_ADC:-}" ]; then
+            printf '%s' "$MEGADAEMON_GOOGLE_ADC" > /tmp/md-gcp-adc.json
+            chmod 600 /tmp/md-gcp-adc.json
+            echo '::notice::the credential of Google Cloud is in the runner'
+          else
+            echo '::notice::there is no credential of Google Cloud: the tier of the Vertex AI is skipped'
+          fi
+      - name: 'the native tool (go2rust)'
+        run: |
+          set -u -o pipefail
+          # MEASURED (2026-12-18): the crate of the parasite HAS dependencies
+          # (the object crate comes with goblin) and its OWN lock, and the
+          # cache of the cargo is keyed on the lock of rust-core: the build
+          # with --offline answered "no matching package named object found"
+          # and the run died BEFORE writing ONE body.  The fetch (with the
+          # network of the runner) fills the cache and the build stays
+          # offline and deterministic afterwards.
+          cargo fetch --locked --manifest-path go-retool/crates/go-retool/Cargo.toml
+          cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
+      - name: 'the gates (the admission of the bodies)'
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --manifest-path crates/gates/Cargo.toml
+          crates/gates/target/release/md-gates diferencial --self-test
+      - name: 'the spec of the scripts (the machine-readable contract)'
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          set -u -o pipefail
+          BIN=go-retool/target/release/go2rust
+          if [ -z "${SCRIPTS:-}" ]; then
+            echo '::notice::there are no scripts in this run'
+            exit 0
+          fi
+          "$BIN" --nativo-spec --script "$SCRIPTS" --scenarios-dir nativizacion/spec --out nativizacion/spec/scripts.json
+      - name: 'the free LLMs write the bodies and the gate admits them (the loop)'
+        env:
+          PROVIDERS: ${{ inputs.providers }}
+          WORKERS: ${{ inputs.workers }}
+          BUDGET: ${{ inputs.budget }}
+          ATTEMPTS: ${{ inputs.attempts }}
+        run: |
+          set -u -o pipefail
+          BIN=go-retool/target/release/go2rust
+          # MEASURED (2026-12-18, the run 50402710947): the variable carried
+          # the binary AND the subcommand, so the invocation became one word with a
+          # space in it and the shell answered "diferencial: command not found":
+          # the gate NEVER RAN and the job failed with ADMITTED=0.
+          GATE=crates/gates/target/release/md-gates
+          PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter}
+          WORKERS=${WORKERS:-2}
+          BUDGET=${BUDGET:-900}
+          ATTEMPTS=${ATTEMPTS:-3}
+          rm -rf /tmp/parasite-nat
+          mkdir -p /tmp/parasite-nat
+          ADMITTED=0
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            echo "::notice::the attempt ${attempt} of ${ATTEMPTS}"
+            "$BIN" --llm-plan --spec nativizacion/spec/scripts.json \
+              --out-dir /tmp/parasite-nat \
+              --provider "$PROVIDERS" --workers "$WORKERS" --budget-seconds "$BUDGET" \
+              --force --feedback nativizacion/report/diferencial.json \
+              --report /tmp/parasite-nat/llm.json || true
+            if "$GATE" diferencial --spec nativizacion/spec/scripts.json \
+              --bodies-dir /tmp/parasite-nat/script_bodies \
+              --report nativizacion/report/diferencial.json \
+              --admit-to crates/herramientas/bodies --min-admitted 1; then
+              ADMITTED=1
+              echo "::notice::the bodies are admitted in the attempt ${attempt}"
+              break
+            fi
+            echo "::notice::the attempt ${attempt} was rejected: the difference goes back to the model"
+          done
+          if [ "$ADMITTED" -ne 1 ]; then
+            echo '::error::no body of this wave was admitted by the differential gate'
+            exit 1
+          fi
+      - name: 'the admitted bodies build (the crate of the tools)'
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
+      - name: 'the report of the nativization'
+        # MEASURED (2026-12-18): the upload runs even when the job was
+        # cancelled: a report that is not uploaded is a report that is lost.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nativizacion-parasite-report
+          path: |
+            nativizacion/report
+            /tmp/parasite-nat
+          if-no-files-found: warn
+

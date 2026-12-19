@@ -253,8 +253,8 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 | `deploy/phone_push_arm64.sh` | 101 | usa: — | FALTA el cliente nativo del push |
 | `deploy/relay-pc.sh` | 304 | usa: — | `pc::relay::relay` |
 | `deploy/tunnel-watchdog.sh` | 528 | usa: — | `movil::supervisor` (fusionado) |
-| `tools/agente-entrega.sh` | 30 | usa: — | **FALTA el equivalente nativo** |
-| `tools/agy_install_token.sh` | 102 | usa: — | **FALTA el equivalente nativo** |
+| `tools/agente-entrega.sh` | 30 | usa: — | `md-agente-entrega` (crates/herramientas) |
+| `tools/agy_install_token.sh` | 102 | usa: — | `md-agy-install-token` (crates/herramientas) |
 | `tools/build.sh` | 71 | usa: — | **FALTA el equivalente nativo** |
 | `tools/build_arm64_md_backup.sh` | 24 | usa: — | **FALTA el equivalente nativo** |
 | `tools/compilar-demangle-rust.sh` | 58 | usa: — | **FALTA el equivalente nativo** |
@@ -269,14 +269,14 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 | `tools/limpieza-emergencia-movil.sh` | 42 | usa: 97-megadaemon-keeper.sh, 99-megadaemon.sh | **FALTA el equivalente nativo** |
 | `tools/md-board.sh` | 32 | usa: — | **FALTA el equivalente nativo** |
 | `tools/md-recordings.sh` | 129 | usa: — | **FALTA el equivalente nativo** |
-| `tools/md-repair-entorno.sh` | 517 | usa: 99-megadaemon.sh, build-arm64.sh, phone_push_arm64.sh, relay-pc.sh, tunnel-watchdog.sh | **FALTA el equivalente nativo** |
+| `tools/md-repair-entorno.sh` | 517 | usa: 99-megadaemon.sh, build-arm64.sh, phone_push_arm64.sh, relay-pc.sh, tunnel-watchdog.sh | `md-repair-entorno` (crates/herramientas) |
 | `tools/md-telecom.sh` | 34 | usa: — | **FALTA el equivalente nativo** |
 | `tools/md_backup_prueba.sh` | 145 | usa: — | **FALTA el equivalente nativo** |
 | `tools/md_backup_prueba_launch.sh` | 22 | usa: md_backup_prueba.sh | **FALTA el equivalente nativo** |
-| `tools/md_mcp.sh` | 127 | usa: — | **FALTA el equivalente nativo** |
-| `tools/mdmcp.sh` | 90 | usa: — | **FALTA el equivalente nativo** |
+| `tools/md_mcp.sh` | 127 | usa: — | `md-mcp` (crates/herramientas) |
+| `tools/mdmcp.sh` | 90 | usa: — | `md-mdmcp` (crates/herramientas) |
 | `tools/megadaemon_local_doctor.sh` | 218 | usa: phone_finalize.sh, relay-pc.sh | **FALTA el equivalente nativo** |
-| `tools/mitm-sqlite.sh` | 18 | usa: — | **FALTA el equivalente nativo** |
+| `tools/mitm-sqlite.sh` | 18 | usa: — | `md-mitm-sqlite` (crates/herramientas) |
 | `tools/nh_backup_phone.sh` | 85 | usa: — | **FALTA el equivalente nativo** |
 | `tools/phone_mcp.sh` | 63 | usa: — | **FALTA el equivalente nativo** |
 | `tools/re-claude-code.sh` | 51 | usa: — | **FALTA el equivalente nativo** |
@@ -289,7 +289,7 @@ fallback en el móvil (`exec nativo || exec legacy`).  MEASURED: son
 | `tools/subir_binario_movil.sh` | 124 | usa: — | **FALTA el equivalente nativo** |
 | `tools/swift_drive_pull.sh` | 99 | usa: swift_extract.sh | **FALTA el equivalente nativo** |
 | `tools/swift_extract.sh` | 144 | usa: — | **FALTA el equivalente nativo** |
-| `tools/test-energia.sh` | 99 | usa: 99-megadaemon.sh | **FALTA el equivalente nativo** |
+| `tools/test-energia.sh` | 99 | usa: 99-megadaemon.sh | `md-test-energia` (crates/herramientas) |
 | `tools/verificar-movil-dentro.sh` | 523 | usa: 97-megadaemon-keeper.sh, 99-megadaemon.sh, tunnel-watchdog.sh | **FALTA el equivalente nativo** |
 | `tools/verificar-movil.sh` | 69 | usa: — | **FALTA el equivalente nativo** |
 | `tools/verify_canal.sh` | 228 | usa: — | **FALTA el equivalente nativo** |

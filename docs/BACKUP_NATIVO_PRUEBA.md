@@ -237,6 +237,10 @@ ficheros tienen **tamaño real** (no 580 kB), (4) `fetch` desde Drive y verifica
 
 ```bash
 # 1) En el móvil (el binario ARM64 está en tools/):
+#    NATIVO: el lanzador `md-backup-prueba-launch` (usa el binario nativo
+#    `md-backup-prueba` cuando está instalado y el script si no lo está):
+/data/local/tmp/megadaemon/md-backup-prueba-launch
+#    (el script, cuando el binario todavía no está en el móvil):
 sh /data/local/tmp/megadaemon/md_backup_prueba_launch.sh
 
 # 2) El script hace: estado ANTES → inventory → upload --create (pipelining)
@@ -245,7 +249,7 @@ sh /data/local/tmp/megadaemon/md_backup_prueba_launch.sh
 #    Log: /data/local/tmp/megadaemon/md_backup_prueba.log
 
 # 3) Construir el binario ARM64 (NDK r26c, target aarch64-linux-android):
-sh tools/build_arm64_md_backup.sh -j 1
+crates/herramientas/target/release/md-build-arm64-md-backup -j 1
 ```
 
 Herramientas de medición: `crates/herramientas/target/release/md-phone-mcp` (MCP del túnel), `tools/drive_push.py`,

@@ -45,10 +45,38 @@ use std::time::Instant;
 pub enum Shape {
     /// OpenAI-shaped: POST {base} with {"model", "messages"}.
     OpenAi,
+    /// Cohere v2: POST {base} (the route /v2/chat) with {"model",
+    /// "messages"}.  The answer is NOT the one of OpenAI: the text is in
+    /// message.content as a LIST of parts ({type, text}) and not in the
+    /// choices.  MEASURED (2026-12-18, with the key of the owner): the route
+    /// /v2/chat/completions of this key answers HTTP 405, and /v2/chat
+    /// answers HTTP 200 with that shape.
+    Cohere,
+    /// The AGENT API of Perplexity: POST {base} (/v1/agent) with
+    /// {"input", "instructions", "effort", "tools"}.  It is WEB GROUNDED: the
+    /// model searches the web while it answers, and that is the tier that
+    /// writes the bodies of the port (the disassembly of a Go function of the
+    /// original is rare in the training data).
+    ///
+    /// MEASURED (2026-12-18, the OpenAPI of Perplexity and its quickstart):
+    /// the body has "input" (the question), "instructions" (the standing
+    /// rules), "effort", "tools", "response_format" and "previous_response_id";
+    /// the answer is in output[] (the items with type "message") and in their
+    /// content[] (the entries with type "output_text").  A run with the web
+    /// search also carries a "search_results" item.
+    PerplexityAgent,
     /// Google AI Studio: POST {base}/{model}:generateContent?key={KEY}.
     Gemini,
     /// Pollinations: GET {base}/{prompt} (the answer is plain text).
     Pollinations,
+    /// MiniMax NATIVE: POST {base} (chatcompletion_v2).  The OpenAI-shaped
+    /// route of MiniMax is a TEMPORARY shim: it hides the reasoning of the
+    /// M2 models, the interleaved thinking, the hits of the prompt cache and
+    /// the native sampling rules.  The native route gives all of that back.
+    MinimaxNative,
+    /// Google Cloud Vertex AI: POST {base} with the bearer of the ADC (the
+    /// application default credentials of the account of the owner).
+    Vertex,
 }
 
 /// One free provider of LLMs.
@@ -70,6 +98,25 @@ pub struct Provider {
     /// The seconds between two requests of this provider (the quota of its
     /// free tier, MEASURED).  Zero when the quota is not known yet.
     pub pace_secs: u64,
+    /// The environment variable that OVERRIDES the endpoint of the provider.
+    ///
+    /// WHY: the free compute of the owner starts at a DIFFERENT address
+    /// every time (the URL of a Colab, of a Kaggle, of a Modal, of a
+    /// Lightning AI, of a RunPod, of a local Ollama or of a vLLM).  The
+    /// endpoint lives in the environment, so a new machine is a new value of
+    /// a variable and NOT a commit of the tree.
+    pub endpoint_env: Option<&'static str>,
+    /// The environment variable that OVERRIDES the model of the provider (the
+    /// model that the free compute serves changes with the image that the
+    /// owner starts).
+    pub model_env: Option<&'static str>,
+    /// The LEVEL OF EFFORT of the provider (the Perplexity Agent API: the
+    /// level bundles a model, the tools and the limits, so it is the robust
+    /// way to ask: a model id dies, an effort level is maintained).
+    ///
+    /// MEASURED (2026-12-18, the OpenAPI of Perplexity): "effort: Effort to
+    /// run, as name, name@latest, or name@<version>".
+    pub effort: Option<&'static str>,
 }
 
 /// The free providers that the parasite can use.
@@ -85,51 +132,97 @@ pub fn providers() -> &'static [Provider] {
             // MEASURED: the free tier of AI Studio is 15 requests per
             // MINUTE, so the requests are four seconds apart.
             pace_secs: 4,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "groq",
             shape: Shape::OpenAi,
             base: "https://api.groq.com/openai/v1/chat/completions",
-            model: "llama-3.3-70b-versatile",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (llama-3.3-70b-versatile) is RETIRED: the endpoint
+            // answers HTTP 404 and the list of the account has 11 models.
+            // The one that answers AND writes Rust is qwen/qwen3.8-27b
+            // (HTTP 200 in 0.3 s).
+            model: "qwen/qwen3.8-27b",
             env: Some("GROQ_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // The free tier of Groq: 30 requests per minute.
+            pace_secs: 2,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "openrouter",
             shape: Shape::OpenAi,
             base: "https://openrouter.ai/api/v1/chat/completions",
-            model: "meta-llama/llama-3.3-70b-instruct:free",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (meta-llama/llama-3.3-70b-instruct:free) is GONE:
+            // the endpoint answers HTTP 404 "This model is unavailable for
+            // free.  The paid version is available now".  The account
+            // offers 17 free models (the list of /models answers 477) and the
+            // free ones that answer are nvidia/nemotron-3-ultra-550b-a55b:free
+            // (200 in 2.8 s), liquid/lfm-3-1.7b:free (0.3 s), recursive/flint-v1.1:free
+            // and openrouter/free (the router picks one).  The key also has
+            // a budget of 100 dollars of its own.
+            model: "nvidia/nemotron-3-ultra-550b-a55b:free",
             env: Some("OPENROUTER_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // The free tier of OpenRouter: 20 requests per minute.
+            pace_secs: 3,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "cerebras",
             shape: Shape::OpenAi,
             base: "https://api.cerebras.ai/v1/chat/completions",
-            model: "llama3.1-8b",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (llama3.1-8b) is RETIRED (HTTP 404).  The account
+            // has 3 models and two of them answer in 0.2 s.
+            model: "qwen-3.8-27b",
             env: Some("CEREBRAS_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 1,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "mistral",
             shape: Shape::OpenAi,
             base: "https://api.mistral.ai/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the key LISTS
+            // 51 models but EVERY one of them answers HTTP 402 "You need a
+            // subscription to access this API": Mistral is NOT a free tier
+            // and it is NOT in the rotation of the CI.
             model: "mistral-small-latest",
             env: Some("MISTRAL_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "nvidia",
             shape: Shape::OpenAi,
             base: "https://integrate.api.nvidia.com/v1/chat/completions",
-            model: "meta/llama-3.1-70b-instruct",
+            // MEASURED (2026-12-18, with the key of the owner): the id of
+            // the catalog (meta/llama-3.1-70b-instruct) is RETIRED (the
+            // endpoint answered HTTP 410 "reached its end of life").  The
+            // account opens 33 models; the one that answers in 0.3 s and
+            // writes Rust is poolside/laguna-xs-2.1.
+            model: "poolside/laguna-xs-2.1",
             env: Some("NVIDIA_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 2,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "pollinations",
@@ -141,6 +234,9 @@ pub fn providers() -> &'static [Provider] {
             // MEASURED: the free tier is ONE reply every 45 seconds per
             // network.
             pace_secs: 45,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         // THE PROVIDERS THAT ARE BEING SEALED (the secrets
         // MEGADAEMON_LLM_<PROVIDER> of the repository).
@@ -160,6 +256,9 @@ pub fn providers() -> &'static [Provider] {
             env: Some("GEMINI_API_KEY"),
             signup: true,
             pace_secs: 4,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "zai",
@@ -177,16 +276,31 @@ pub fn providers() -> &'static [Provider] {
             model: "glm-4.5-flash",
             env: Some("ZAI_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // MEASURED (2026-12-18, with the key of the owner): the ONLY
+            // model of the account that is free is glm-4.5-flash (the other
+            // twelve answer 429 "Insufficient balance"), and hammering it
+            // answers 429 "Rate limit reached": the parasite paces it.
+            pace_secs: 3,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "cohere",
-            shape: Shape::OpenAi,
-            base: "https://api.cohere.com/v2/chat/completions",
+            shape: Shape::Cohere,
+            // MEASURED (2026-12-18, with the key of the owner): the route
+            // /v2/chat/completions answers HTTP 405 for this key and the
+            // route /v2/chat answers HTTP 200.  The account has 20 models;
+            // command-a-03-2025 answers in 0.35 s (four calls in 1.4 s).
+            base: "https://api.cohere.com/v2/chat",
             model: "command-a-03-2025",
             env: Some("COHERE_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            // The trial tier of Cohere: 20 calls per minute.
+            pace_secs: 3,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         // THE TIER THAT COSTS NOTHING AND NEEDS NO SIGNUP: the endpoint of
         // OVHcloud answers HTTP 200 with NO key (MEASURED by the main
@@ -200,6 +314,9 @@ pub fn providers() -> &'static [Provider] {
             env: None,
             signup: false,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         // THE TIER THAT IS PAID: the key of the vault answers (MEASURED
         // live, 2026-12-17: MiniMax-M3.1-Flash -> HTTP 200), but it spends
@@ -208,12 +325,46 @@ pub fn providers() -> &'static [Provider] {
         // left.
         Provider {
             name: "minimax",
-            shape: Shape::OpenAi,
-            base: "https://api.minimax.io/v1/chat/completions",
+            // The NATIVE route of MiniMax (the OpenAI-shaped one is a
+            // temporary shim: it does not give the reasoning of the M2
+            // models, nor the interleaved thinking, nor the cache hits).
+            shape: Shape::MinimaxNative,
+            base: "https://api.minimax.io/v1/text/chatcompletion_v2",
             model: "MiniMax-M3.1-Flash",
             env: Some("MINIMAX_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "minimax-anthropic",
+            // The Anthropic-shaped route of MiniMax: the clients that speak
+            // the protocol of Claude speak this one too.
+            shape: Shape::OpenAi,
+            base: "https://api.minimax.io/anthropic/v1/messages",
+            model: "MiniMax-M3.1-Flash",
+            env: Some("MINIMAX_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "vertex",
+            // Google Cloud Vertex AI: the bearer is the ADC of the account
+            // (the token of the metadata server or of gcloud).
+            shape: Shape::Vertex,
+            base: "https://aiplatform.googleapis.com",
+            model: "gemini-3.8-flash",
+            env: Some("GOOGLE_CLOUD_ACCESS_TOKEN"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
         },
         Provider {
             name: "cloudflare",
@@ -225,6 +376,394 @@ pub fn providers() -> &'static [Provider] {
             env: Some("CLOUDFLARE_API_KEY"),
             signup: true,
             pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+
+        // THE FREE TIERS THAT THE OWNER CAN SEAL (the secrets
+        // MEGADAEMON_LLM_<PROVIDER> of the repository).  MEASURED (2026-12-18):
+        // every one of them was REACHED by the fetcher or confirmed against
+        // the OFFICIAL DOCUMENTATION of its provider (docs/FREE_TIERS_URLS.md
+        // says which check each one passed).  The model id of each one is
+        // the DEFAULT: the truth is the answer of the endpoint, so the tool
+        // confirms it before the parasite uses it:
+        //
+        //   go2rust --llm-discover --provider <name> --endpoint <base> \
+        //           --key-env <THE_VARIABLE>
+        //
+        // A provider WITHOUT a key is skipped (the report says so), so a
+        // missing key is not an error: it is a tier that is not there yet.
+        Provider {
+            name: "huggingface",
+            shape: Shape::OpenAi,
+            // The router of Hugging Face speaks the OpenAI shape and serves
+            // the models of everybody.
+            base: "https://router.huggingface.co/v1/chat/completions",
+            model: "meta-llama/Llama-3.3-70B-Instruct",
+            env: Some("HF_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "chutes",
+            shape: Shape::OpenAi,
+            base: "https://api.chutes.ai/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the id of a
+            // chute is chutes/<the model or the id of the chute> (the OWN
+            // documentation).  The account answers HTTP 404 "Not Found" to
+            // every one of them: a chute has to be DEPLOYED in the account
+            // before the parasite can ask it.
+            model: "chutes/Qwen/Qwen3-Coder-30B-A3B",
+            env: Some("CHUTES_API_KEY"),
+            signup: true,
+            pace_secs: 2,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "sambanova",
+            shape: Shape::OpenAi,
+            base: "https://api.sambanova.ai/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the account
+            // has FOUR models (GLM-5.3, MiniMax-M3.1-Flash, gemma-4-31B-it
+            // and gpt-oss-120b) and the id of the catalog is gone (HTTP 404).
+            // The free deployment is CONGESTED (503 "no serving capacity on
+            // this deployment for your plan" and 429 "high demand"), so the
+            // tier is paced generously.
+            model: "gpt-oss-120b",
+            env: Some("SAMBANOVA_API_KEY"),
+            signup: true,
+            pace_secs: 5,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "deepinfra",
+            shape: Shape::OpenAi,
+            base: "https://api.deepinfra.com/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the key works
+            // (the list of the models answers 200 with 163 models) but the
+            // INFERENCE answers HTTP 402 "You need positive balance to do
+            // inference": DeepInfra is not a free tier until the account has
+            // a balance, so it leaves the rotation of the CI.
+            model: "Qwen/Qwen2.5-Coder-32B-Instruct",
+            env: Some("DEEPINFRA_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "together",
+            shape: Shape::OpenAi,
+            base: "https://api.together.xyz/v1/chat/completions",
+            // MEASURED (2026-12-18, the billing of the provider itself):
+            // Together does NOT offer a free trial.  The account needs a
+            // minimum credit purchase of 15 dollars for the first one (5 for
+            // the later ones) and the platform is fully prepaid: it is NOT a
+            // free tier, so it leaves the rotation of the CI.  The endpoint
+            // without a key answers HTTP 401 (the route is the right one).
+            model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+            env: Some("TOGETHER_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "fireworks",
+            shape: Shape::OpenAi,
+            base: "https://api.fireworks.ai/inference/v1/chat/completions",
+            model: "accounts/fireworks/models/llama-v3p3-70b-instruct",
+            env: Some("FIREWORKS_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "hyperbolic",
+            shape: Shape::OpenAi,
+            // MEASURED (2026-12-18, with the key of the owner): the OLD
+            // inference endpoint is DECOMMISSIONED (api.hyperbolic.xyz
+            // answers HTTP 404) and the NEW one answers HTTP 403
+            // "inference_requires_pro: Inference is not included in the Free
+            // Tier" to EVERY model.  Hyperbolic is NOT a free tier for the
+            // inference, so it leaves the rotation of the CI.
+            base: "https://api.hyperbolic.ai/inference/v1/chat/completions",
+            model: "glm-5.3-flash",
+            env: Some("HYPERBOLIC_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "novita",
+            shape: Shape::OpenAi,
+            base: "https://api.novita.ai/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): EVERY route
+            // of Novita answers HTTP 503 Service Temporarily Unavailable from
+            // this sandbox (the list of the models too, four tries in a row),
+            // so the key could NOT be validated here: the service is down or
+            // it blocks this address.  It stays in the rotation because the CI
+            // has another egress, and the report of the parasite says what it
+            // answers there.
+            model: "meta-llama/llama-3.3-70b-instruct",
+            env: Some("NOVITA_API_KEY"),
+            signup: true,
+            pace_secs: 5,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "siliconflow",
+            shape: Shape::OpenAi,
+            // MEASURED (2026-12-18, with the key of the owner): there are
+            // TWO SiliconFlow consoles and their keys are NOT the same.  The
+            // key of the international one (cloud.siliconflow.com) answers
+            // HTTP 401 "Token is invalid" on the route of the Chinese one
+            // (api.siliconflow.cn) and answers 200 on its own route.  The
+            // account has 77 models and the code one that answers is
+            // Qwen/Qwen3-Coder-30B-A3B-Instruct (200 in 0.5 s; the
+            // Qwen2.5-Coder-32B answers 403 "Model disabled").
+            base: "https://api.siliconflow.com/v1/chat/completions",
+            model: "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+            env: Some("SILICONFLOW_API_KEY"),
+            signup: true,
+            // The free tier of SiliconFlow: 1000 requests per minute.
+            pace_secs: 1,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        // THE QWEN CLOUD OF THE OWNER (the regional route of the international
+        // Model Studio: ap-southeast-1.maas.qwencloudapi.com).
+        //
+        // MEASURED (2026-12-18, with the key of the owner): the route
+        // EXISTS (the OpenAI shape answers HTTP 401 and not 404) but the key
+        // is REFUSED by EVERY route and EVERY region: the international one
+        // (dashscope-intl.aliyuncs.com), the Chinese one
+        // (dashscope.aliyuncs.com), the Singapore one (the base of the owner)
+        // and two more (ap-northeast-1 and eu-central-1).  The key starts
+        // with e2b_ and not with sk_: the keys of the Model Studio are sk_,
+        // so this one is probably bound to a WORKSPACE and needs the header
+        // X-DashScope-WorkSpace.  It stays in the catalog: when the key works
+        // (or the workspace arrives), the tier answers.
+        Provider {
+            name: "qwencloud",
+            shape: Shape::OpenAi,
+            base: "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1/chat/completions",
+            model: "qwen4-max",
+            env: Some("QWENCLOUD_API_KEY"),
+            signup: true,
+            pace_secs: 3,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "modelscope",
+            shape: Shape::OpenAi,
+            // MEASURED (2026-12-18, with the token of the owner): the route
+            // of the inference answers (the list of the models is HTTP 200 with
+            // 43 models) and the header is Authorization: Bearer with the
+            // ACCESS TOKEN of the account, but the token is REFUSED (HTTP
+            // 401 "a valid ModelScope token is supplied") with the prefix
+            // sk-ms- and without it.  The token is created in the console
+            // AFTER the login with the account of ALIBABA CLOUD, and the
+            // account has to be LINKED and the REAL-NAME VERIFICATION done:
+            // that is the most probable cause of the refusal.
+            base: "https://api-inference.modelscope.cn/v1/chat/completions",
+            model: "Qwen/Qwen3.8-27B",
+            env: Some("MODELSCOPE_API_KEY"),
+            signup: true,
+            pace_secs: 3,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "dashscope",
+            shape: Shape::OpenAi,
+            // The mode compatible of Alibaba (the OpenAI shape).
+            base: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            model: "qwen2.5-coder-32b-instruct",
+            env: Some("DASHSCOPE_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "moonshot",
+            shape: Shape::OpenAi,
+            // MEASURED (2026-12-18): the address of the platform CHANGED:
+            // platform.moonshot.cn is now platform.kimi.ai.
+            base: "https://api.moonshot.cn/v1/chat/completions",
+            model: "moonshot-v1-32k",
+            env: Some("MOONSHOT_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "stepfun",
+            shape: Shape::OpenAi,
+            base: "https://api.stepfun.com/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the route is
+            // the right one (it answers a JSON 401 and not a 404) but the key
+            // is REFUSED ("Incorrect API key provided") with four models and
+            // with the dot of the sentence at its end.
+            model: "step-1v8k",
+            env: Some("STEPFUN_API_KEY"),
+            signup: true,
+            pace_secs: 2,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "deepseek",
+            shape: Shape::OpenAi,
+            base: "https://api.deepseek.com/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the key
+            // AUTHENTICATES (the answer is HTTP 402 "Insufficient Balance"
+            // and not 401): the account needs a balance, so DeepSeek is not a
+            // free tier and it leaves the rotation of the CI.
+            model: "deepseek-chat",
+            env: Some("DEEPSEEK_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "ai21",
+            shape: Shape::OpenAi,
+            base: "https://api.ai21.com/studio/v1/chat/completions",
+            model: "jamba-mini",
+            env: Some("AI21_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "llama",
+            shape: Shape::OpenAi,
+            base: "https://api.llama.com/compat/v1/chat/completions",
+            model: "Llama-4-Maverick-17B-128E-Instruct-FP8",
+            env: Some("LLAMA_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        // THE AGENT API OF PERPLEXITY: the tier that writes the bodies of the
+        // port with the WEB at hand (the disassembly of a Go function of the
+        // original is rare in the training data).
+        //
+        // MEASURED (2026-12-18, with the key of the owner): the classic API
+        // of Sonar is RETIRED (it answers HTTP 403: Sonar is now the Agent
+        // API, use /v1/responses instead of /chat/completions) and the Agent
+        // API answers HTTP 403 restricted_api_key: the Agent API requires
+        // PAID CREDITS (the sign-up credits and the subscriptions of Pro or
+        // Max do not count).  The tier waits for the credits of the console
+        // (https://console.perplexity.ai) and the FREE part of the platform is
+        // the Search API, which is the native tool md-perplexity-search of
+        // crates/herramientas.
+        //
+        // MEASURED (2026-12-18, the OpenAPI of Perplexity): the level of
+        // effort is the robust way to ask (it bundles a model, the tools and
+        // the limits) and the tools of the request are the web search, the
+        // fetch of a url, the finance search, the people search, the image
+        // search, the browser and the code execution with a sandbox.
+        Provider {
+            name: "perplexity",
+            shape: Shape::PerplexityAgent,
+            base: "https://api.perplexity.ai/v1/agent",
+            // The model comes from the level of effort (it is not sent: a model
+            // overrides the one of the level).
+            model: "",
+            env: Some("PERPLEXITY_API_KEY"),
+            signup: true,
+            pace_secs: 5,
+            endpoint_env: None,
+            model_env: None,
+            effort: Some("medium"),
+        },
+        Provider {
+            name: "hunyuan",
+            shape: Shape::OpenAi,
+            base: "https://api.hunyuan.cloud.tencent.com/v1/chat/completions",
+            model: "hunyuan-turbos",
+            env: Some("HUNYUAN_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: None,
+            model_env: None,
+            effort: None,
+        },
+        Provider {
+            name: "bedrock",
+            shape: Shape::OpenAi,
+            // Amazon Bedrock speaks the OpenAI shape with a bearer, and the
+            // region is part of the address: the owner points it at his
+            // region with the variable of the environment.
+            base: "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/chat/completions",
+            model: "openai.gpt-oss-120b-1:0",
+            env: Some("BEDROCK_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+            endpoint_env: Some("MEGADAEMON_BEDROCK_ENDPOINT"),
+            model_env: None,
+            effort: None,
+        },
+        // THE FREE COMPUTE OF THE OWNER: the answer to the agent running out
+        // of tokens.  ANY endpoint that speaks the OpenAI shape becomes a
+        // tier of the parasite without ONE commit: a GPU of Colab, of
+        // Kaggle, of Modal, of Lightning AI, of Saturn Cloud, of RunPod, a
+        // local Ollama or a vLLM of the PC.
+        //
+        // MEASURED (2026-12-18): the session that wrote this ran OUT of its
+        // token plan (the four agents of the nativization died with "Token
+        // Plan usage limit reached"), so the free tiers and the free compute
+        // are not a nicety: they are the way the work continues.
+        //
+        // The endpoint, the model and the key come from the environment:
+        //   MEGADAEMON_FREEGPU_ENDPOINT  the URL of the machine
+        //   MEGADAEMON_FREEGPU_MODEL     the model that it serves
+        //   MEGADAEMON_FREEGPU_KEY       its key (it may be EMPTY: a local
+        //                                Ollama does not need one)
+        Provider {
+            name: "freegpu",
+            shape: Shape::OpenAi,
+            base: "",
+            model: "",
+            env: Some("MEGADAEMON_FREEGPU_KEY"),
+            signup: false,
+            pace_secs: 0,
+            endpoint_env: Some("MEGADAEMON_FREEGPU_ENDPOINT"),
+            model_env: Some("MEGADAEMON_FREEGPU_MODEL"),
+            effort: None,
         },
     ]
 }
@@ -237,11 +776,35 @@ pub const ACCOUNT_ENV: &str = "CLOUDFLARE_ACCOUNT_ID";
 pub fn available() -> Vec<&'static Provider> {
     providers()
         .iter()
+        // The provider whose endpoint comes from the environment is only
+        // available when that endpoint is there: the parasite must not waste
+        // the requests of the other tiers on a machine that is not there.
+        .filter(|provider| match provider.endpoint_env {
+            Some(var) => std::env::var(var)
+                .map(|value| !value.trim().is_empty())
+                .unwrap_or(false),
+            None => true,
+        })
         .filter(|provider| match provider.env {
             Some(var) => std::env::var(var)
                 .map(|value| !value.trim().is_empty())
                 .unwrap_or(false),
             None => true,
+        })
+        // MEASURED (2026-12-18): the Vertex AI of Google Cloud does not need
+        // a static token: the file of the credentials mints one (the refresh
+        // flow needs no signature), so the provider is available when the
+        // file is there.
+        .filter(|provider| {
+            if provider.env != Some("GOOGLE_CLOUD_ACCESS_TOKEN") {
+                return true;
+            }
+            std::env::var("GOOGLE_CLOUD_ACCESS_TOKEN")
+                .map(|value| !value.trim().is_empty())
+                .unwrap_or(false)
+                || std::env::var("GOOGLE_APPLICATION_CREDENTIALS")
+                    .map(|ruta| std::path::Path::new(&ruta).is_file())
+                    .unwrap_or(false)
         })
         // The Workers AI needs the account of the owner too.
         .filter(|provider| !provider.base.contains("{account}") || account().is_some())
@@ -299,6 +862,62 @@ impl Failure {
             quota: false,
         }
     }
+}
+
+
+/// The bearer of the ADC of Google Cloud, minted from the file of the
+/// credentials (the refresh flow of OAuth 2: a plain POST with the client id,
+/// the client secret and the refresh token, and NO signature).
+///
+/// MEASURED (2026-12-18, the credential of the owner): the ADC is an
+/// authorized_user (the kind that the gcloud creates with the default
+/// application-default login) and its scope is the one that the login asked
+/// for.
+pub fn bearer_de_adc() -> Option<String> {
+    let ruta = std::env::var("GOOGLE_APPLICATION_CREDENTIALS").ok()?;
+    let texto = std::fs::read_to_string(&ruta).ok()?;
+    let valor: Value = serde_json::from_str(&texto).ok()?;
+    if valor.get("type").and_then(|v| v.as_str()) != Some("authorized_user") {
+        return None;
+    }
+    let client_id = valor.get("client_id")?.as_str()?;
+    let client_secret = valor.get("client_secret")?.as_str()?;
+    let refresh_token = valor.get("refresh_token")?.as_str()?;
+    let cuerpo = format!(
+        "grant_type=refresh_token&client_id={}&client_secret={}&refresh_token={}",
+        percent_encode(client_id),
+        percent_encode(client_secret),
+        percent_encode(refresh_token)
+    );
+    let dir = std::env::temp_dir().join(format!("md-adc-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let url = "https://oauth2.googleapis.com/token";
+    let headers = vec!["Content-Type: application/x-www-form-urlencoded".to_string()];
+    let result = curl(&dir, url, Some(&cuerpo), &headers, 30);
+    let _ = std::fs::remove_dir_all(&dir);
+    let (status, text, error, _retry) = result.map_err(|e| e.to_string()).ok()?;
+    if !(200..300).contains(&status) {
+        return None;
+    }
+    let value: Value = serde_json::from_str(&text).ok()?;
+    value
+        .get("access_token")
+        .and_then(|v| v.as_str())
+        .map(|t| t.to_string())
+}
+
+/// The percent encoding of a value of a form (the body of the refresh).
+fn percent_encode(texto: &str) -> String {
+    let mut out = String::with_capacity(texto.len());
+    for b in texto.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
 }
 
 /// The counter of the temporary files (one parasite, many workers).
@@ -454,7 +1073,13 @@ fn call_once(
         return Err(Failure {
             message: format!("HTTP {status}: {}", text.trim()),
             retry_after: wait,
-            quota: status == 429 || status == 402,
+            // MEASURED (2026-12-18, the key of AI Studio of the owner): the
+            // key answered HTTP 403 "Permission denied on the service" to
+            // EVERY model.  A key that is refused is not a transient
+            // failure: the parasite must not spend its retries on it, and it
+            // must not ask it again in this run (the quota of the OTHER tiers
+            // is more valuable than the retries of a dead one).
+            quota: status == 429 || status == 402 || status == 401 || status == 403,
         });
     }
     let answer = extract(provider, &text).map_err(Failure::fatal)?;
@@ -478,6 +1103,32 @@ fn temp_dir() -> PathBuf {
     dir
 }
 
+/// The endpoint of a provider: the one of the catalog, or the one of the
+/// environment when the provider carries one (the free compute of the owner
+/// starts at a different address every time).
+pub fn endpoint_of(provider: &Provider) -> String {
+    match provider.endpoint_env {
+        Some(var) => std::env::var(var)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| provider.base.to_string()),
+        None => provider.base.to_string(),
+    }
+}
+
+/// The model of a provider: the one of the catalog, or the one of the
+/// environment when the provider carries one (the image of the free compute
+/// serves another model).
+pub fn model_of(provider: &Provider, model: &str) -> String {
+    match provider.model_env {
+        Some(var) => std::env::var(var)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| model.to_string()),
+        None => model.to_string(),
+    }
+}
+
 /// The URL, the body and the headers of the call, for the shape of the
 /// provider.
 fn request_of(
@@ -493,8 +1144,8 @@ fn request_of(
         Shape::Gemini => {
             let url = format!(
                 "{}/{}:generateContent?key={}",
-                provider.base,
-                model,
+                endpoint_of(provider),
+                model_of(provider, model),
                 key.unwrap_or_default()
             );
             let body = json!({
@@ -517,9 +1168,9 @@ fn request_of(
             )
         }
         Shape::OpenAi => {
-            let url = provider.base.to_string();
+            let url = endpoint_of(provider);
             let body = json!({
-                "model": model,
+                "model": model_of(provider, model),
                 "messages": [
                     { "role": "system", "content": system },
                     { "role": "user", "content": user },
@@ -530,6 +1181,121 @@ fn request_of(
             let mut headers = vec!["Content-Type: application/json".to_string()];
             if let Some(key) = key {
                 headers.push(format!("Authorization: Bearer {key}"));
+            }
+            (url, Some(body), headers)
+        }
+        Shape::PerplexityAgent => {
+            // MEASURED (2026-12-18, the OpenAPI of Perplexity): the body of
+            // the agent has "input" (the question), "instructions" (the
+            // standing rules of the system), "effort", "tools" and
+            // "max_output_tokens".  The web search is a TOOL, so the tier is
+            // web grounded.
+            let url = endpoint_of(provider);
+            let mut body = json!({
+                "input": user,
+                "instructions": system,
+                "tools": [{ "type": "web_search" }],
+                "max_output_tokens": 16384,
+                "stream": false,
+            });
+            // The LEVEL OF EFFORT carries a model, the tools and the limits.
+            if let Some(effort) = provider.effort {
+                body["effort"] = json!(effort);
+            }
+            // A MODEL overrides the model of the effort level.
+            let model = model_of(provider, model);
+            if !model.trim().is_empty() {
+                body["model"] = json!(model);
+            }
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            (url, Some(body.to_string()), headers)
+        }
+        Shape::Cohere => {
+            // MEASURED (2026-12-18): the route is /v2/chat and the answer
+            // is the text of the parts of message.content.
+            let url = endpoint_of(provider);
+            let body = json!({
+                "model": model_of(provider, model),
+                "messages": [
+                    { "role": "system", "content": system },
+                    { "role": "user", "content": user },
+                ],
+                "temperature": 0.0,
+            })
+            .to_string();
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            (url, Some(body), headers)
+        }
+        Shape::MinimaxNative => {
+            // The NATIVE API of MiniMax (chatcompletion_v2).  It returns the
+            // reasoning APART from the answer (reasoning_details) and it
+            // reports the hits of the prompt cache in the usage: the shim
+            // OpenAI-shaped route throws all of that away.
+            let url = endpoint_of(provider);
+            let body = json!({
+                "model": model_of(provider, model),
+                "messages": [
+                    { "role": "system", "content": system },
+                    { "role": "user", "content": user },
+                ],
+                "stream": false,
+                "temperature": 0.0,
+                "top_p": 0.95,
+                "max_completion_tokens": 8192,
+            })
+            .to_string();
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            // The group of the account: the native route of MiniMax asks for
+            // it (the international one does not, but the key of the vault
+            // belongs to a group).
+            if let Ok(group) = std::env::var("MINIMAX_GROUP_ID") {
+                if !group.is_empty() {
+                    headers.push(format!("GroupId: {group}"));
+                }
+            }
+            (url, Some(body), headers)
+        }
+        Shape::Vertex => {
+            // Google Cloud Vertex AI: the endpoint carries the project and
+            // the location, and the bearer is the ADC of the account.
+            let project = std::env::var("GOOGLE_CLOUD_PROJECT").unwrap_or_default();
+            let location = std::env::var("GOOGLE_CLOUD_LOCATION")
+                .unwrap_or_else(|_| "us-central1".to_string());
+            let url = format!(
+                "https://{}-aiplatform.googleapis.com/v1/projects/{}/locations/{}/publishers/google/models/{}:generateContent",
+                location, project, location, model
+            );
+            let body = json!({
+                "systemInstruction": {
+                    "parts": [{ "text": system }],
+                },
+                "contents": [{
+                    "role": "user",
+                    "parts": [{ "text": user }],
+                }],
+                "generationConfig": {
+                    "temperature": 0.0,
+                },
+            })
+            .to_string();
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            // MEASURED (2026-12-18, the credential of the owner): the ADC of
+            // Google Cloud is an authorized_user (the refresh token of the
+            // gcloud), so the bearer is not a static token (it expires in an
+            // hour): the file of the credentials MINTS one and the refresh
+            // flow of OAuth is a plain POST that needs NO signature.
+            let token = key.map(|k| k.to_string()).or_else(bearer_de_adc);
+            if let Some(token) = token {
+                headers.push(format!("Authorization: Bearer {token}"));
             }
             (url, Some(body), headers)
         }
@@ -709,10 +1475,22 @@ fn extract(provider: &Provider, text: &str) -> Result<String, String> {
                 .and_then(|v| v.as_array())
                 .and_then(|choices| choices.first())
                 .ok_or("the answer has no choices")?;
-            let content = choice
+            let message = choice
                 .get("message")
-                .and_then(|m| m.get("content"))
                 .ok_or("the answer has no message")?;
+            // MEASURED (2026-12-18): the models that THINK (gpt-oss-120b of
+            // Groq and of Cerebras, qwen3.8 of Groq) answer with the content
+            // EMPTY and the text in reasoning_content: without this fallback
+            // the parasite wrote an EMPTY body and the gate rejected all of
+            // them.
+            let content = match message.get("content") {
+                Some(Value::String(text)) if !text.trim().is_empty() => Value::String(text.clone()),
+                Some(Value::Array(parts)) => Value::Array(parts.clone()),
+                _ => message
+                    .get("reasoning_content")
+                    .cloned()
+                    .ok_or("the answer has no content")?,
+            };
             match content {
                 Value::String(text) => Ok(text.clone()),
                 Value::Array(parts) => {
@@ -726,6 +1504,141 @@ fn extract(provider: &Provider, text: &str) -> Result<String, String> {
                 }
                 other => Err(format!("the answer has an unexpected content: {other}")),
             }
+        }
+        Shape::PerplexityAgent => {
+            // MEASURED (2026-12-18): the answer is in output[] (the items with
+            // type "message") and in their content[] (the entries with type
+            // "output_text").  The run with the web search also carries a
+            // "search_results" item, which is NOT text: it is skipped.
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let items = value
+                .get("output")
+                .and_then(|v| v.as_array())
+                .ok_or("the answer has no output")?;
+            let mut out = String::new();
+            for item in items {
+                if item.get("type").and_then(|v| v.as_str()) != Some("message") {
+                    continue;
+                }
+                let Some(contents) = item.get("content").and_then(|v| v.as_array()) else {
+                    continue;
+                };
+                for content in contents {
+                    if content.get("type").and_then(|v| v.as_str()) != Some("output_text") {
+                        continue;
+                    }
+                    if let Some(text) = content.get("text").and_then(|v| v.as_str()) {
+                        out.push_str(text);
+                    }
+                }
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
+        }
+        Shape::Cohere => {
+            // MEASURED (2026-12-18): the answer of Cohere v2 is
+            // {"message": {"role": "assistant", "content": [{"type":
+            // "text", "text": "..."}]}}: the text is the concatenation of
+            // the parts.
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let content = value
+                .get("message")
+                .and_then(|m| m.get("content"))
+                .ok_or("the answer has no message")?;
+            let mut out = String::new();
+            match content {
+                Value::String(text) => out.push_str(text),
+                Value::Array(parts) => {
+                    for part in parts {
+                        if let Some(text) = part.get("text").and_then(|v| v.as_str()) {
+                            out.push_str(text);
+                        }
+                    }
+                }
+                other => return Err(format!("the answer has an unexpected content: {other}")),
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
+        }
+        Shape::MinimaxNative => {
+            // The native answer of MiniMax: the content of the message AND
+            // its reasoning (the native API keeps them apart; the shim route
+            // mixes them and loses the cache hits of the usage).
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            if let Some(base) = value.get("base_resp") {
+                let code = base.get("status_code").and_then(|v| v.as_i64()).unwrap_or(0);
+                if code != 0 {
+                    let msg = base
+                        .get("status_msg")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("the native route refused the call");
+                    return Err(format!("minimax: {msg}"));
+                }
+            }
+            let choice = value
+                .get("choices")
+                .and_then(|v| v.as_array())
+                .and_then(|choices| choices.first())
+                .ok_or("the answer has no choices")?;
+            let message = choice.get("message").ok_or("the answer has no message")?;
+            let mut out = String::new();
+            if let Some(thinking) = message.get("reasoning_content").and_then(|v| v.as_str()) {
+                out.push_str(thinking);
+                out.push(' ');
+            }
+            if let Some(details) = message.get("reasoning_details").and_then(|v| v.as_array()) {
+                for d in details {
+                    if let Some(t) = d.get("text").and_then(|v| v.as_str()) {
+                        out.push_str(t);
+                        out.push(' ');
+                    }
+                }
+            }
+            if let Some(content) = message.get("content").and_then(|v| v.as_str()) {
+                out.push_str(content);
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
+        }
+        Shape::Vertex => {
+            // The answer of Vertex AI has the shape of Gemini.
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let mut out = String::new();
+            for part in value
+                .get("candidates")
+                .and_then(|v| v.as_array())
+                .map(|candidates| {
+                    candidates
+                        .iter()
+                        .flat_map(|c| {
+                            c.get("content")
+                                .and_then(|c| c.get("parts"))
+                                .and_then(|p| p.as_array())
+                                .cloned()
+                                .unwrap_or_default()
+                        })
+                        .collect::<Vec<Value>>()
+                })
+                .unwrap_or_default()
+            {
+                if let Some(content) = part.get("text").and_then(|v| v.as_str()) {
+                    out.push_str(content);
+                }
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
         }
         Shape::Pollinations => {
             // The GET answers plain text; the POST answers JSON.
@@ -858,6 +1771,69 @@ pub fn system_prompt() -> String {
 }
 
 /// The user prompt of one RPC: the whole spec of its machine code.
+/// The body of the port that COMPILES (the reference of the model).
+///
+/// MEASURED (2026-12-18, the run 50402710947): the parasite wrote 66 bodies
+/// of the port and NONE of them parsed as Rust ("0 of them parse as Rust"):
+/// the prompt of the port shows the SPEC of the function but NOT a body that
+/// compiles.  It is the same fault that the nativization had, and the admitted
+/// body in the prompt fixed it there (four rejections became one admission).
+///
+/// The reference is ONE of the bodies of the tree
+/// (rust-core/src/antigravity_port/llm_bodies.rs, the ones that the gate of
+/// the contract admitted and that the port compiles).
+pub fn port_reference_body() -> Option<String> {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        let mut dir = cwd.as_path();
+        for _ in 0..5 {
+            candidates.push(dir.join("rust-core/src/antigravity_port/llm_bodies.rs"));
+            match dir.parent() {
+                Some(parent) => dir = parent,
+                None => break,
+            }
+        }
+    }
+    for candidate in candidates {
+        let Ok(text) = std::fs::read_to_string(&candidate) else {
+            continue;
+        };
+        // The first body of the file: the function that starts with `fn` at
+        // the beginning of the line, until the next one.
+        let mut lines = text.lines();
+        let mut out = String::new();
+        let mut inside = false;
+        // A function of the file: it starts at the beginning of the line
+        // with `fn` or with `pub` (the bodies of the port are `pub(super) fn`).
+        let is_function = |line: &str| {
+            line.starts_with("fn ") || (line.starts_with("pub") && line.contains(" fn "))
+        };
+        for line in lines.by_ref() {
+            if !inside {
+                if is_function(line) {
+                    inside = true;
+                    out.push_str(line);
+                    out.push('\n');
+                }
+                continue;
+            }
+            if is_function(line) || line.starts_with("//") {
+                break;
+            }
+            out.push_str(line);
+            out.push('\n');
+            if out.len() > 4000 {
+                break;
+            }
+        }
+        let trimmed = out.trim();
+        if trimmed.len() > 40 {
+            return Some(trimmed.to_string());
+        }
+    }
+    None
+}
+
 pub fn user_prompt(row: &Value, expect: Option<&Expect>) -> String {
     let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
     let number = |key: &str| row.get(key).and_then(|v| v.as_u64()).unwrap_or(0);
@@ -886,6 +1862,20 @@ pub fn user_prompt(row: &Value, expect: Option<&Expect>) -> String {
     ));
     out.push_str("=== THE RUST SIGNATURE (the body goes inside the braces) ===\n");
     out.push_str(&format!("fn {}{}\n\n", text("fn_name"), text("signature")));
+    // MEASURED (2026-12-18): the bodies of the port did NOT compile (0 of
+    // 66): the prompt showed the spec but NOT a body that compiles.  This is
+    // the reference of the model now (the same fix that the nativization
+    // needed).
+    if let Some(reference) = port_reference_body() {
+        out.push_str("=== A BODY OF THE PORT THAT COMPILES (copy its shape) ===\n");
+        out.push_str(&reference);
+        out.push('\n');
+        out.push_str(
+            "- the body goes INSIDE the braces of the signature above: it does NOT\n\
+             repeat the signature, it does NOT add imports and it does NOT wrap the\n\
+             answer in a markdown fence\n",
+        );
+    }
     for (title, key) in [("THE REQUEST", "request"), ("THE RESPONSE", "response")] {
         let Some(message) = row.get(key) else {
             continue;
@@ -1341,6 +2331,19 @@ pub fn repair(body: &str, stub: &str) -> Option<String> {
 /// that the LLM answered.
 pub fn body_file(fn_name: &str, signature: &str, body: &str) -> String {
     let mut out = String::new();
+    // MEASURED (2026-12-18, the run 50413294006): the spec of the CORE does
+    // not carry the signature of the function (the keys are the
+    // disassembly, the callees and the literals) and the file was written
+    // without the list of the arguments: "fn <name>" alone is not Rust and
+    // NONE of the 370 bodies parsed ("0 of them parse as Rust").  While the
+    // spec of the core does not carry the signature, the body is written with
+    // an empty one, so the file PARSES (the wave of the core needs the
+    // signature in the spec to be useful).
+    let signature = if signature.trim().is_empty() {
+        "()"
+    } else {
+        signature
+    };
     out.push_str(&format!("fn {fn_name}{signature}\n"));
     out.push_str(body);
     out.push('\n');
@@ -1359,4 +2362,155 @@ pub fn counter_of(rows: &[Value]) -> HashMap<String, usize> {
         *out.entry(provider.to_string()).or_insert(0) += 1;
     }
     out
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// The rotation picks the providers BY NAME: two providers with the same
+    /// name would make the second one unreachable.
+    #[test]
+    fn el_catalogo_no_tiene_nombres_repetidos() {
+        let mut seen = BTreeSet::new();
+        for provider in providers() {
+            assert!(
+                seen.insert(provider.name),
+                "the provider {} is in the catalog twice",
+                provider.name
+            );
+        }
+    }
+
+    /// Every provider of the catalog has an endpoint (its own or one from
+    /// the environment) and a model.  A provider without them would answer
+    /// HTTP 404 to every request and would waste the quota of the rotation.
+    #[test]
+    fn cada_proveedor_tiene_endpoint_y_modelo() {
+        for provider in providers() {
+            // CONFIGURED is enough: the endpoint and the model may come from
+            // the environment (the free compute of the owner starts at a
+            // different address every time).  Whether the machine is THERE
+            // is the business of available().
+            let has_endpoint = !provider.base.trim().is_empty()
+                || provider.endpoint_env.is_some();
+            // A model can come from the LEVEL OF EFFORT (the Perplexity Agent
+            // API: the level bundles a model that the platform maintains).
+            let has_model = !provider.model.trim().is_empty()
+                || provider.effort.is_some()
+                || provider.model_env.is_some();
+            assert!(has_endpoint, "the provider {} has no endpoint", provider.name);
+            assert!(has_model, "the provider {} has no model", provider.name);
+        }
+    }
+
+    /// The free compute is NOT available when its endpoint is not in the
+    /// environment: the parasite must not waste the requests of the other
+    /// tiers on a machine that is not there.
+    #[test]
+    fn el_espacio_libre_no_esta_disponible_sin_endpoint() {
+        let free = providers()
+            .iter()
+            .find(|provider| provider.name == "freegpu")
+            .expect("the free compute is in the catalog");
+        assert_eq!(free.endpoint_env, Some("MEGADAEMON_FREEGPU_ENDPOINT"));
+        assert_eq!(free.model_env, Some("MEGADAEMON_FREEGPU_MODEL"));
+        if std::env::var("MEGADAEMON_FREEGPU_ENDPOINT")
+            .map(|value| value.trim().is_empty())
+            .unwrap_or(true)
+        {
+            assert!(
+                !available().iter().any(|p| p.name == "freegpu"),
+                "the free compute was available without an endpoint"
+            );
+        }
+    }
+
+    /// The endpoint of the free compute comes from the environment: a new
+    /// machine is a new value of a variable and NOT a commit of the tree.
+    #[test]
+    fn el_endpoint_del_espacio_libre_viene_del_entorno() {
+        let free = providers()
+            .iter()
+            .find(|provider| provider.name == "freegpu")
+            .expect("the free compute is in the catalog");
+        assert_eq!(endpoint_of(free), "");
+        let other = providers()
+            .iter()
+            .find(|provider| provider.name == "groq")
+            .expect("groq is in the catalog");
+        assert_eq!(endpoint_of(other), other.base);
+    }
+}
+
+#[cfg(test)]
+mod tests_puerto {
+    use super::*;
+
+    /// MEASURED (2026-12-18): the bodies of the port did NOT compile (0 of
+    /// 66) because the prompt showed the spec and NOT a body that compiles.
+    /// The reference is one of the bodies of the tree.
+    #[test]
+    fn el_referencia_del_puerto_existe() {
+        let body = port_reference_body();
+        assert!(body.is_some(), "there is no reference body of the port");
+        let body = body.unwrap();
+        assert!(
+            body.contains("fn "),
+            "the reference does not carry a function: {body}"
+        );
+    }
+
+    /// MEASURED (2026-12-18, the OpenAPI of Perplexity and its quickstart): the
+    /// answer of the AGENT API is in output[] (the items with type "message")
+    /// and in their content[] (the entries with type "output_text").  A run
+    /// with the web search also carries a "search_results" item, which is NOT
+    /// text: the extractor has to skip it.
+    #[test]
+    fn el_agente_de_perplexity_se_lee_del_output() {
+        let answer = r#"{
+            "id": "resp_1",
+            "status": "completed",
+            "output": [
+                {"type": "search_results", "results": [{"url": "https://example.org"}]},
+                {"type": "message", "role": "assistant",
+                 "content": [
+                    {"type": "output_text", "text": "the first part", "annotations": []},
+                    {"type": "output_text", "text": " and the second", "annotations": []}
+                 ]}
+            ],
+            "usage": {"input_tokens": 20, "output_tokens": 30}
+        }"#;
+        let provider = providers()
+            .iter()
+            .find(|p| p.name == "perplexity")
+            .expect("the agent API of Perplexity is in the catalog");
+        let text = extract(provider, answer).expect("the answer is read");
+        assert_eq!(text, "the first part and the second");
+        // The web search is a TOOL: the request carries it.
+        let prompt = Prompt {
+            system: "the rules".to_string(),
+            user: "the question".to_string(),
+        };
+        let (url, body, headers) = request_of(
+            provider,
+            "",
+            &prompt,
+            Some("THE_KEY"),
+            "the rules",
+            "the question",
+            false,
+        );
+        assert_eq!(url, "https://api.perplexity.ai/v1/agent");
+        assert!(
+            body.unwrap().contains("web_search"),
+            "the request does not carry the web search"
+        );
+        assert!(
+            headers.iter().any(|h| h.contains("Authorization: Bearer")),
+            "the request does not carry the key"
+        );
+    }
 }

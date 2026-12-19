@@ -219,15 +219,15 @@ history**, so it is **NOT VERIFIED** here.
 | `tools/estado-movil.sh` | phone (Termux) | the real tunnel URL, whether the daemon answers and with which build, whether the supervisor and the keeper are installed and alive, the state of the auto-updater |
 | `tools/diagnostico-movil.sh` | phone | publishes the full diagnostic to Drive (`MegaDaemon/diagnostico/<node>/`) using the daemon's own binary, so it works even when the daemon is not running; the root reads it with `tools/leer-diagnostico.py` |
 | `tools/md_mcp.sh` | any node | the MCP client for the phone: `tools/md_mcp.sh list`, `tools/md_mcp.sh <tool> '<json>'`, `tools/md_mcp.sh raw <path>` |
+| `crates/herramientas/target/release/md-verificar-movil`, `tools/verificar-movil-dentro.sh` | node | the phone reachability checks || `md-mcp` (was `tools/md_mcp.sh`) | any node | the MCP client for the phone: `md-mcp list`, `md-mcp <tool> '<json>'`, `md-mcp raw <path>` |
 | `tools/verificar-movil.sh`, `tools/verificar-movil-dentro.sh` | node | the phone reachability checks |
 | `tools/ver-tunel.py`, `tools/verify_canal.sh` | node | the tunnel and the channel |
 | `tools/test-oneliner.sh` + `tools/test-oneliner-casos-{0,a,b,c,d,e,h}.sh` | node | the installer test bank: **119 scenarios** in a false laboratory (no network, no real processes) (memory topic `megadaemon-main-trunk-y-push-protection`) |
 
-`tools/md_mcp.sh` also **recovers the URL by itself**: the quick-tunnel
-hostname changes on every phone reboot, so the stored URL goes stale and the
-fleet believes the phone is down; the script reads
-`state/channel.json` from the repo and probes the candidate URLs in order
-(`tools/md_mcp.sh:33-63`).
+`md-mcp` (the native client, was `tools/md_mcp.sh`) also **recovers the URL by
+itself**: the quick-tunnel hostname changes on every phone reboot, so the
+stored URL goes stale and the fleet believes the phone is down; it reads
+`state/channel.json` from the repo and probes the candidate URLs in order.
 
 ## 9. The tools available on the device
 

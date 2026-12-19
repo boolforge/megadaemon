@@ -45,6 +45,9 @@ pub struct Options {
     /// The corpus of the oracle: the expected answer of the original for
     /// every RPC (the prompt carries it and the admission checks it).
     pub corpus: Option<PathBuf>,
+    /// The report of the differential gate: the bodies that it rejected and
+    /// the exact difference (the prompt carries it and the model fixes it).
+    pub feedback: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -61,6 +64,7 @@ impl Default for Options {
             retries: 5,
             queue: None,
             corpus: None,
+            feedback: None,
         }
     }
 }
@@ -74,6 +78,8 @@ pub enum Kind {
     Rpc,
     /// The functions of the core of the app (free functions).
     Core,
+    /// The scripts that have to become native (the wave of the nativization).
+    Script,
 }
 
 /// The counters of the run: the retries, the quotas and the bodies that
@@ -90,6 +96,26 @@ pub struct Counters {
     pub recursive_rejected: std::sync::atomic::AtomicUsize,
     /// The bodies that do not carry the answer that the corpus expects.
     pub corpus_rejected: std::sync::atomic::AtomicUsize,
+}
+
+/// The name of a file of the parasite: the characters that are not valid
+/// in a path are replaced (the name of a function of Go carries them: the
+/// asterisks of the pointer receivers).
+///
+/// MEASURED (2026-12-18, the run 50402710947): the upload of the artifact of
+/// the parasite refused the path of a body whose name had an asterisk ("The
+/// path for one of the files in artifact is not valid: contains the following
+/// character: Asterisk *"), the upload FAILED and the 66 bodies that the
+/// parasite had written were LOST.
+pub fn sanitize_file_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for ch in name.chars() {
+        match ch {
+            '*' | '?' | ':' | '"' | '<' | '>' | '|' | '\\' | '/' => out.push('_'),
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// The backoff of the retries: 2 s, 4 s, 8 s, 16 s, 32 s (the cap is 60 s).
@@ -109,14 +135,37 @@ struct Gate {
     /// Studio is 500 requests per day per model: the 429 says so and asks
     /// for a wait of hours).
     exhausted: Mutex<std::collections::HashSet<String>>,
+    /// The MOMENT the run has to stop (the budget of the parasite).
+    ///
+    /// MEASURED (2026-12-18, the run 50285957947 of the CI): the budget was
+    /// NOT the wall of the run.  A provider that answers 'wait N seconds'
+    /// parked a worker for N seconds (the wait of the gate had no
+    /// deadline), the job died at its 75-minute timeout and EVERY body was
+    /// LOST, because the step that uploads the report comes after the one
+    /// that writes the bodies.  The wait of a provider is now bounded by the
+    /// deadline of the run: the worker wakes up, sees that the budget is
+    /// gone and returns with the tasks it had.
+    deadline: Option<Instant>,
 }
 
 impl Gate {
-    fn new() -> Gate {
+    fn new(deadline: Option<Instant>) -> Gate {
         Gate {
             next: Mutex::new(HashMap::new()),
             exhausted: Mutex::new(std::collections::HashSet::new()),
+            deadline,
         }
+    }
+
+    /// Whether the budget of the run is GONE.
+    fn out_of_time(&self) -> bool {
+        self.deadline.map(|d| Instant::now() >= d).unwrap_or(false)
+    }
+
+    /// The seconds that are left (None when the run has no deadline).
+    fn left(&self) -> Option<u64> {
+        self.deadline
+            .map(|d| d.saturating_duration_since(Instant::now()).as_secs())
     }
 
     /// Whether the quota of the provider is gone (it answered that it needs
@@ -140,6 +189,13 @@ impl Gate {
     /// Waits until the provider may be asked again.
     fn wait(&self, provider: &str) {
         loop {
+            // MEASURED (2026-12-18): the wait of a provider is bounded by
+            // the budget of the run.  Without this, a provider that answers
+            // 'wait 3600 seconds' parked the worker for an hour and the CI
+            // lost every body it had written.
+            if self.out_of_time() {
+                return;
+            }
             let until = {
                 let map = self.next.lock().unwrap_or_else(|e| e.into_inner());
                 map.get(provider).copied()
@@ -151,7 +207,11 @@ impl Gate {
             if now >= until {
                 return;
             }
-            let left = until.saturating_duration_since(now);
+            let mut left = until.saturating_duration_since(now);
+            // The nap is never longer than the budget that is left.
+            if let Some(remain) = self.left() {
+                left = left.min(Duration::from_secs(remain.saturating_add(1)));
+            }
             std::thread::sleep(left.min(Duration::from_secs(5)));
         }
     }
@@ -237,9 +297,18 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
         return Err("no provider can answer: no key is in the environment".to_string());
     }
     let total = options.limit.unwrap_or(rows.len()).min(rows.len());
-    // THE KIND: the RPCs of the surface or the functions of the core (the
-    // bundle of the core has another shape and another prompt).
+    // THE KIND: the RPCs of the surface, the functions of the core (the
+    // bundle of the core has another shape and another prompt) or the scripts
+    // of the nativization (the bundle of the scripts has its own prompt).
     let kind = if rows
+        .first()
+        .and_then(|row| row.get("kind"))
+        .and_then(|v| v.as_str())
+        .map(|kind| kind == "shell" || kind == "python")
+        .unwrap_or(false)
+    {
+        Kind::Script
+    } else if rows
         .first()
         .and_then(|row| row.get("service"))
         .is_some()
@@ -264,7 +333,14 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
     let bodies = out_dir.join(match kind {
         Kind::Rpc => "llm_bodies",
         Kind::Core => "core_bodies",
+        Kind::Script => "script_bodies",
     });
+    // THE FEEDBACK OF THE DIFFERENTIAL GATE: the bodies that it rejected and
+    // the exact difference (the parasite is a loop).
+    let feedback: std::collections::BTreeMap<String, String> = match &options.feedback {
+        Some(path) => feedback_of(path),
+        None => std::collections::BTreeMap::new(),
+    };
     std::fs::create_dir_all(&bodies).map_err(|e| {
         format!(
             "the directory {} could not be created: {e}",
@@ -272,12 +348,14 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
         )
     })?;
     let started = Instant::now();
-    let gate = Gate::new();
+    let budget = options.budget_secs.map(Duration::from_secs);
+    // MEASURED (2026-12-18): the deadline of the run: neither the wait of a
+    // provider nor the call of a model can outlive it.
+    let gate = Gate::new(budget.map(|b| started + b));
     let counters = Counters::default();
     let results: Mutex<Vec<(usize, Value)>> = Mutex::new(Vec::new());
     let queue: Mutex<VecDeque<usize>> =
         Mutex::new(order.iter().copied().take(total).collect());
-    let budget = options.budget_secs.map(Duration::from_secs);
     std::thread::scope(|scope| {
         for _ in 0..options.workers.max(1) {
             scope.spawn(|| loop {
@@ -320,6 +398,7 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                             &counters,
                             kind,
                             expect,
+                            &feedback,
                         );
                         results
                             .lock()
@@ -328,7 +407,39 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
                         continue;
                     }
                 };
-                let outcome = one(row, provider, &bodies, options, &gate, &counters, kind, expect);
+                let outcome = one(
+                    row,
+                    provider,
+                    &bodies,
+                    options,
+                    &gate,
+                    &counters,
+                    kind,
+                    expect,
+                    &feedback,
+                );
+                // MEASURED (2026-12-18): the tier that is SPENT (a 429 or a
+                // 402) does not keep the task: the task goes back to the
+                // queue and ANOTHER tier of the rotation takes it.  Without
+                // this the run lost the task (the free tier of z.ai answers
+                // 429 "Rate limit reached" when it is hammered, and the task
+                // died with it: 0 bodies and 1 error).
+                let spent = outcome
+                    .get("status")
+                    .and_then(|v| v.as_str())
+                    .map(|status| status == "error")
+                    .unwrap_or(false)
+                    && gate.is_exhausted(provider.name);
+                if spent {
+                    let hay_otro = selected
+                        .iter()
+                        .any(|otro| !otro.name.eq(provider.name) && !gate.is_exhausted(otro.name));
+                    if hay_otro {
+                        let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
+                        q.push_back(index);
+                        continue;
+                    }
+                }
                 results
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -445,9 +556,11 @@ fn one(
     counters: &Counters,
     kind: Kind,
     expect: Option<&llm::Expect>,
+    feedback: &std::collections::BTreeMap<String, String>,
 ) -> Value {
     let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-    // THE RPC of the surface or the function of the core.
+    // THE RPC of the surface, the function of the core or the script of the
+    // nativization.
     let (service, method, fn_name, signature, stub): (String, String, String, String, String) = match kind {
         Kind::Rpc => (
             text("service").to_string(),
@@ -466,13 +579,29 @@ fn one(
                 String::new(),
             )
         }
+        Kind::Script => (
+            "script".to_string(),
+            text("path").to_string(),
+            crate::nativespec::FN_NAME.to_string(),
+            crate::nativespec::FN_SIGNATURE.to_string(),
+            String::new(),
+        ),
     };
     let rpc = format!("{service}/{method}");
     let name = match kind {
         Kind::Rpc => format!("{service}_{method}"),
         Kind::Core => fn_name.clone(),
+        Kind::Script => crate::nativespec::stem_of(&method),
     };
-    let path = bodies.join(format!("{name}.rs"));
+    // MEASURED (2026-12-18, the run 50402710947): the name of a body of
+    // the CORE carries the characters of the name of the function of Go
+    // (*uint8])_add) and the upload of the artifact REFUSED the path: "The
+    // path for one of the files in artifact is not valid: contains the
+    // following character: Asterisk *".  The upload of the report FAILED and
+    // the 66 bodies that the parasite had written were LOST.  The name of a
+    // FILE is now sanitized (the asterisk, the question mark, the colon, the
+    // quotes, the angle brackets and the bar are not valid in a path).
+    let path = bodies.join(format!("{}.rs", sanitize_file_name(&name)));
     let mut record = json!({
         "rpc": rpc,
         "provider": provider.name,
@@ -498,7 +627,14 @@ fn one(
             return record;
         }
     };
-    let prompt = llm::prompt_of(row, expect);
+    // THE PROMPT: the one of the port or the one of the nativization.
+    let prompt = match kind {
+        Kind::Script => {
+            let rechazo = feedback.get(&method).map(|texto| texto.as_str());
+            crate::nativespec::script_prompt_of_with_feedback(row, rechazo)
+        }
+        _ => llm::prompt_of(row, expect),
+    };
     // The answer of a provider that is busy, that rotates its model or that
     // is down is worth another try: the parasite waits and asks again.
     //
@@ -507,20 +643,41 @@ fn one(
     // quota was spent.
     let mut attempt = 0usize;
     let answered = loop {
+        // MEASURED (2026-12-18): the budget of the run stops the retries
+        // too: a task that cannot be answered in the time that is left
+        // waits for the next run (the plan is resumable).
+        if gate.out_of_time() {
+            break Err(
+                "the budget of the run is gone: the task waits for the next run".to_string(),
+            );
+        }
         attempt += 1;
         // THE QUOTA OF EACH PROVIDER: the requests of a provider are paced
         // with its own quota (one provider does not eat the quota of the
         // others).
         gate.pace(provider.name, provider.pace_secs);
         gate.wait(provider.name);
+        // MEASURED (2026-12-18): the call cannot outlive the budget: the
+        // timeout of the request is the smaller of the one of the options
+        // and the one that is left.
+        let timeout = match gate.left() {
+            Some(remain) => options.timeout_secs.min(remain.max(1)),
+            None => options.timeout_secs,
+        };
         match llm::call_model(
             provider,
             options.model.as_deref().unwrap_or(provider.model),
             &prompt,
-            options.timeout_secs,
+            timeout,
         ) {
             Ok(answer) => {
-                let body = llm::sanitize(&answer.text, &fn_name);
+                // THE BODY: the reader of the port for the RPCs and the reader
+                // of the nativization for the scripts (the answer of a model
+                // may carry the whole function or miss a brace).
+                let body = match kind {
+                    Kind::Script => crate::nativespec::sanitize_script_body(&answer.text, &fn_name),
+                    _ => llm::sanitize(&answer.text, &fn_name),
+                };
                 // THE POST-CHECK: a body that calls ITSELF is not a body: the
                 // delegation of the port would call itself (an infinite
                 // recursion).  MEASURED (the CI of the parasite, the run
@@ -584,6 +741,16 @@ fn one(
                     counters
                         .quotas
                         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    // MEASURED (2026-12-18): a key that is refused (401 or
+                    // 403) or that has no quota (402 or 429) is a DEAD tier
+                    // for this run: the rotation goes to the next one
+                    // instead of burning the retries here.  MEASURED (the
+                    // z.ai of the owner): a 429 with a SHORT Retry-After is
+                    // the same case (the free tier of z.ai answers 429
+                    // "Rate limit reached" when it is hammered), so EVERY
+                    // quota failure exhausts the tier NOW.
+                    gate.exhaust(provider.name);
+                    break Err(failure.message);
                 }
                 let transient = failure.retry_after.is_some()
                     || failure.quota
@@ -611,6 +778,7 @@ fn one(
             let text = match kind {
                 Kind::Rpc => llm::body_file(&fn_name, &signature, &body),
                 Kind::Core => body.clone(),
+                Kind::Script => crate::nativespec::script_body_file(&fn_name, &signature, &body),
             };
             let written = std::fs::write(&target, &text);
             record["status"] = json!("ok");
@@ -804,16 +972,32 @@ pub fn examples_of(
         }
     }
     let mut out: Vec<(String, String, String)> = Vec::new();
+    // THE KIND: the examples of the nativization show the prompt of the
+    // scripts (the one of the port would be a lie).
+    let es_script = rows
+        .first()
+        .and_then(|row| row.get("kind"))
+        .and_then(|v| v.as_str())
+        .map(|kind| kind == "shell" || kind == "python")
+        .unwrap_or(false);
     for index in picked.into_iter().take(count.max(1)) {
         let row = &rows[index];
         let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-        let name = format!("{}_{}.txt", text("service"), text("method"));
+        let name = if es_script {
+            format!("script_{}.txt", crate::nativespec::stem_of(text("path")))
+        } else {
+            format!("{}_{}.txt", text("service"), text("method"))
+        };
         let expect = corpus.get(
             row.get("method")
                 .and_then(|v| v.as_str())
                 .unwrap_or_default(),
         );
-        let prompt = llm::prompt_of(row, expect);
+        let prompt = if es_script {
+            crate::nativespec::script_prompt_of(row)
+        } else {
+            llm::prompt_of(row, expect)
+        };
         let full = format!(
             "=== THE SYSTEM PROMPT ===\n{}\n=== THE USER PROMPT ===\n{}",
             prompt.system, prompt.user
@@ -826,3 +1010,125 @@ pub fn examples_of(
     }
     out
 }
+
+/// THE FEEDBACK OF THE DIFFERENTIAL GATE: the report of the gate, read as
+/// the rejections of the bodies.
+///
+/// The report of the gate is JSON (the same one that the CI keeps): every
+/// script that was rejected carries the exact differences that the gate
+/// found.  They go back to the model with the next attempt.
+fn feedback_of(path: &Path) -> std::collections::BTreeMap<String, String> {
+    let mut out: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return out;
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return out;
+    };
+    let Some(rows) = value.get("scripts").and_then(|v| v.as_array()) else {
+        return out;
+    };
+    for row in rows {
+        if row
+            .get("admitted")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let guion = row
+            .get("path")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        if guion.is_empty() {
+            continue;
+        }
+        let mut lineas: Vec<String> = Vec::new();
+        if let Some(error) = row.get("error").and_then(|v| v.as_str()) {
+            lineas.push(format!("- the body does not compile: {error}"));
+        }
+        for escenario in row
+            .get("scenarios")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+        {
+            let nombre = escenario
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            for diferencia in escenario
+                .get("differences")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default()
+            {
+                if let Some(texto) = diferencia.as_str() {
+                    lineas.push(format!("- in the scenario {nombre}: {texto}"));
+                }
+            }
+        }
+        if !lineas.is_empty() {
+            out.insert(guion, lineas.join("\n"));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MEASURED (2026-12-18, the run 50402710947): the name of a body of the
+    /// CORE carries the characters of the name of the function of Go
+    /// (*uint8])_add) and the upload of the artifact REFUSED the path: the
+    /// upload failed and the 66 bodies that the parasite had written were
+    /// LOST.  The name of the file is sanitized now.
+    #[test]
+    fn el_nombre_de_un_fichero_no_tiene_caracteres_invalidos() {
+        assert_eq!(
+            sanitize_file_name("(*uint8])_add"),
+            "(_uint8])_add",
+            "the asterisk is not valid in a path"
+        );
+        assert_eq!(
+            sanitize_file_name("a/b:c*d?e\"f<g>h|i"),
+            "a_b_c_d_e_f_g_h_i",
+            "every character that a path refuses is replaced"
+        );
+        assert_eq!(
+            sanitize_file_name("exa_cortex_pb.CheckoutCommit"),
+            "exa_cortex_pb.CheckoutCommit",
+            "a name without invalid characters is NOT changed"
+        );
+    }
+
+    /// MEASURED (2026-12-18, the run 50285957947 of the CI): the wait of a
+    /// provider parked the worker for the whole time that the provider asked
+    /// for (an hour), the job died at its 75-minute timeout and EVERY body
+    /// was lost.  The wait is now bounded by the deadline of the run.
+    #[test]
+    fn la_espera_del_proveedor_no_sobrevive_al_presupuesto() {
+        let gate = Gate::new(Some(Instant::now() + Duration::from_millis(200)));
+        gate.block("gemini", 3600);
+        let started = Instant::now();
+        gate.wait("gemini");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the wait of the provider did not respect the deadline of the run"
+        );
+    }
+
+    /// The gate says that the budget is GONE when the deadline passed, and
+    /// that a run without a deadline never runs out of time.
+    #[test]
+    fn el_presupuesto_se_acaba_con_el_tiempo() {
+        let gate = Gate::new(Some(Instant::now() - Duration::from_secs(1)));
+        assert!(gate.out_of_time());
+        let gate = Gate::new(None);
+        assert!(!gate.out_of_time());
+        assert_eq!(gate.left(), None);
+    }
+}
+

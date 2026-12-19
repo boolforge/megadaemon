@@ -1,0 +1,351 @@
+{
+  "generator": "go2rust --nativo-spec (the reader of the scripts of the repository)",
+  "rows": [
+    {
+      "arguments": [
+        {
+          "default": null,
+          "message": null,
+          "name": "MSG",
+          "position": 1,
+          "required": true,
+          "source": "$1"
+        },
+        {
+          "default": null,
+          "message": null,
+          "name": "the rest of the arguments",
+          "position": 2,
+          "required": false,
+          "source": "$@"
+        }
+      ],
+      "body": "git-commit-retry.rs",
+      "body_path": "crates/herramientas/bodies/git-commit-retry.rs",
+      "commands": [
+        {
+          "args": [
+            {
+              "quoted": false,
+              "text": "1"
+            },
+            {
+              "quoted": false,
+              "text": "12"
+            }
+          ],
+          "line": 6,
+          "name": "seq",
+          "operator": "",
+          "when": "inside a command substitution"
+        },
+        {
+          "args": [
+            {
+              "quoted": false,
+              "text": "add"
+            },
+            {
+              "quoted": false,
+              "text": "--"
+            },
+            {
+              "quoted": true,
+              "text": "$@"
+            }
+          ],
+          "line": 7,
+          "name": "git",
+          "operator": "",
+          "prints_stdout": false,
+          "when": "inside for i in $(seq 1 12); do"
+        },
+        {
+          "args": [
+            {
+              "quoted": false,
+              "text": "commit"
+            },
+            {
+              "quoted": false,
+              "text": "-m"
+            },
+            {
+              "quoted": true,
+              "text": "$MSG"
+            },
+            {
+              "quoted": false,
+              "text": "-m"
+            },
+            {
+              "quoted": true,
+              "text": "Co-Authored-By: Mavis <mavis@agy.internal>"
+            }
+          ],
+          "line": 8,
+          "name": "git",
+          "operator": "",
+          "prints_stdout": false,
+          "when": "inside for i in $(seq 1 12); do and when if git commit -m \"$MSG\" -m \"Co-Authored-By: Mavis <mavis@agy.internal>\" 2>/tmp/git-commit.err"
+        },
+        {
+          "args": [
+            {
+              "quoted": false,
+              "text": "-q"
+            },
+            {
+              "quoted": true,
+              "text": "nothing to commit"
+            },
+            {
+              "quoted": false,
+              "text": "/tmp/git-commit.err"
+            }
+          ],
+          "line": 11,
+          "name": "grep",
+          "operator": "",
+          "prints_stdout": false,
+          "when": "inside for i in $(seq 1 12); do"
+        },
+        {
+          "args": [
+            {
+              "quoted": false,
+              "text": "$((3 + RANDOM % 7))"
+            }
+          ],
+          "line": 13,
+          "name": "sleep",
+          "operator": "",
+          "prints_stdout": false,
+          "when": "always"
+        },
+        {
+          "args": [
+            {
+              "quoted": false,
+              "text": "/tmp/git-add.err"
+            },
+            {
+              "quoted": false,
+              "text": "/tmp/git-commit.err"
+            }
+          ],
+          "line": 15,
+          "name": "cat",
+          "operator": ";",
+          "prints_stdout": true,
+          "when": "always"
+        },
+        {
+          "args": [
+            {
+              "quoted": false,
+              "text": "-5"
+            }
+          ],
+          "line": 15,
+          "name": "tail",
+          "operator": "|",
+          "prints_stdout": true,
+          "when": "always"
+        }
+      ],
+      "contract": {
+        "arguments": "args[0] is the first argument of the script, args[1] is the second one",
+        "exit_code": "the value that the function returns IS the exit code of the script",
+        "fn_name": "run",
+        "library": "ONLY the standard library (std::process::Command, std::fs, std::env, std::io)",
+        "output": "print! and println! write to stdout, eprint! and eprintln! to stderr",
+        "rule": "the body is the WHOLE function: the statements that go inside the braces",
+        "signature": "(args: &[String]) -> i32"
+      },
+      "control_flow": [
+        {
+          "kind": "for",
+          "line": 6,
+          "text": "for i in $(seq 1 12); do"
+        },
+        {
+          "kind": "if",
+          "line": 8,
+          "text": "if git commit -m \"$MSG\" -m \"Co-Authored-By: Mavis <mavis@agy.internal>\" 2>/tmp/git-commit.err"
+        }
+      ],
+      "env": [],
+      "exit_codes": [
+        {
+          "code": "0",
+          "stderr": [],
+          "stdout": [
+            "COMMIT OK (intento {i})"
+          ],
+          "when": "inside for i in $(seq 1 12); do and when if git commit -m \"$MSG\" -m \"Co-Authored-By: Mavis <mavis@agy.internal>\" 2>/tmp/git-commit.err"
+        },
+        {
+          "code": "0",
+          "stderr": [],
+          "stdout": [
+            "nada que commitear"
+          ],
+          "when": "inside for i in $(seq 1 12); do"
+        },
+        {
+          "code": "1",
+          "stderr": [],
+          "stdout": [
+            "FALLO tras 12 intentos"
+          ],
+          "when": "always"
+        }
+      ],
+      "kind": "shell",
+      "lines": 15,
+      "notes": [],
+      "path": "tools/git-commit-retry.sh",
+      "reads": [
+        {
+          "how": "the argument of grep",
+          "line": 11,
+          "path": "/tmp/git-commit.err"
+        },
+        {
+          "how": "the argument of cat",
+          "line": 15,
+          "path": "/tmp/git-add.err"
+        },
+        {
+          "how": "the argument of cat",
+          "line": 15,
+          "path": "/tmp/git-commit.err"
+        }
+      ],
+      "sandbox": {
+        "files": [],
+        "path": "/usr/bin:/bin",
+        "stubs": [
+          {
+            "name": "git",
+            "script": "case \"$1\" in\n  add)\n    # the add of the original always succeeds\n    exit 0\n    ;;\n  commit)\n    # the answer of the commit depends on the scenario\n    case \"$GIT_MODE\" in\n      ok)\n        exit 0\n        ;;\n      nothing)\n        echo \"nothing to commit, working tree clean\" >&2\n        exit 1\n        ;;\n      fail)\n        echo \"fatal: could not commit\" >&2\n        exit 1\n        ;;\n    esac\n    ;;\nesac\nexit 0\n"
+          },
+          {
+            "name": "sleep",
+            "script": "exit 0\n"
+          }
+        ]
+      },
+      "scenarios": [
+        {
+          "args": [
+            "mensaje de prueba",
+            "a.txt"
+          ],
+          "env": {
+            "GIT_MODE": "ok"
+          },
+          "files": [
+            {
+              "content": "hola\n",
+              "path": "a.txt"
+            }
+          ],
+          "name": "the commit works"
+        },
+        {
+          "args": [
+            "mensaje de prueba",
+            "a.txt"
+          ],
+          "env": {
+            "GIT_MODE": "nothing"
+          },
+          "files": [
+            {
+              "content": "hola\n",
+              "path": "a.txt"
+            }
+          ],
+          "name": "there is nothing to commit"
+        },
+        {
+          "args": [
+            "mensaje de prueba",
+            "a.txt"
+          ],
+          "env": {
+            "GIT_MODE": "fail"
+          },
+          "files": [
+            {
+              "content": "hola\n",
+              "path": "a.txt"
+            }
+          ],
+          "name": "the commit fails twelve times"
+        }
+      ],
+      "sha256": "eabe42c9cbeb6b7c6c42ef5b433622a177e70b0b3b59ec671ffda940d0efb2b3",
+      "shebang": "#!/usr/bin/env bash",
+      "side_effects": {
+        "filesystem": [
+          "/tmp/git-add.err",
+          "/tmp/git-commit.err"
+        ],
+        "network": [],
+        "notes": [
+          "the script starts the programs of the list: the body has to start them too"
+        ],
+        "processes": [],
+        "programs": [
+          "cat",
+          "git",
+          "grep",
+          "seq",
+          "sleep",
+          "tail"
+        ],
+        "services": []
+      },
+      "stderr": [],
+      "stdout": [
+        {
+          "line": 9,
+          "text": "COMMIT OK (intento {i})"
+        },
+        {
+          "line": 11,
+          "text": "nada que commitear"
+        },
+        {
+          "line": 15,
+          "text": "FALLO tras 12 intentos"
+        }
+      ],
+      "strict": [
+        "-u",
+        "-o"
+      ],
+      "variables": {
+        "MSG": "the value of the argument 1 of the script",
+        "i": "the variable of the loop: for i in $(seq 1 12); do"
+      },
+      "writes": [
+        {
+          "how": "the redirection 2> of the command git",
+          "line": 7,
+          "path": "/tmp/git-add.err"
+        },
+        {
+          "how": "the redirection 2> of the command git",
+          "line": 8,
+          "path": "/tmp/git-commit.err"
+        }
+      ]
+    }
+  ],
+  "schema": "megadaemon/native-script-spec/1",
+  "scripts": 1
+}

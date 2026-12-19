@@ -29,6 +29,8 @@ pub mod aprobacion_estado;
 pub mod aprobaciones;
 pub mod arnes;
 pub mod audit_en;
+// The differential gate: the admission of the bodies that the free LLMs write.
+pub mod diferencial;
 pub mod autotest;
 pub mod escapes;
 pub mod estado;
@@ -92,6 +94,7 @@ pub fn main_como_binario() -> ExitCode {
         "knobs" => knobs::cmd(&args[1..], &raiz_repo()),
         "unsafe" => unsafe_gate::cmd(&args[1..], &raiz_repo()),
         "nativo" => nativo::cmd(&args[1..], &raiz_repo()),
+        "diferencial" => diferencial::cmd(&args[1..], &raiz_repo()),
         "ingles" => ingles::cmd(&args[1..], &raiz_repo()),
         "arnes" => arnes::cmd(&args[1..], &raiz_repo()),
         "ui" => ui::cmd(&args[1..], &raiz_repo()),
@@ -139,6 +142,12 @@ fn usage() {
     println!("md-gates unsafe [--print|--update]        (unsafe boundary ratchet)");
     println!(
         "md-gates nativo                           (shell nativization meter and gate)"
+    );
+    println!(
+        "md-gates diferencial --spec <file>      (the admission of the bodies: the original"
+    );
+    println!(
+        "                            and the Rust body, byte by byte)"
     );
     println!(
         "md-gates ingles [--json]                  (American English coverage across all parts)"

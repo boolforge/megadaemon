@@ -53,7 +53,7 @@ y tres modos:
 | `decompile` | `<anchors.tsv> <outdir> [filtro]` | desensambla, crea la función, la renombra, decompila y escribe el `.c` + `_decompile_report.tsv` |
 | `info` | `<outdir>` | vuelca información del programa |
 
-* El script se extrae con `tools/extraer-ghidra-script.sh` ⇒
+* El script se extrae con `crates/herramientas/target/release/md-extraer-ghidra-script` ⇒
   `tools/ghidra-scripts/MdGhidra.java` (13.951 B). **Fuente única**: el `.java`
   nunca se desincroniza del que usaría `md-ghidra`.
 * **Formato de anchors** (el que consume `decompile`):

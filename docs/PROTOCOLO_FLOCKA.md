@@ -27,7 +27,7 @@ que fallaron, con lo medido:
 | Acción | Agente | Root |
 |---|---|---|
 | Escribir código | ✅ en **su** rama | ✅ en su worktree |
-| `cargo check` / `build` / `test` | ❌ **nunca** | ✅ (con `tools/build.sh`) |
+| `cargo check` / `build` / `test` | ❌ **nunca** | ✅ (con `md-build`) |
 | `git push` a `main` | ❌ **nunca** | ✅ |
 | Merge a `main` | ❌ | ✅ |
 | Publicar el SHA en el bus | ✅ | ✅ |
@@ -53,7 +53,7 @@ vale más **escribiendo código** que compilando.
 Cuando termines un bloque:
 
 ```bash
-tools/agente-entrega.sh "qué hice / qué toqué / qué bloquea" ruta/fichero.rs ...
+md-agente-entrega "qué hice / qué toqué / qué bloquea" ruta/fichero.rs ...
 ```
 
 Eso escribe en `docs/COORDINATION.md` tu rama, tu SHA y los ficheros. El root
@@ -79,6 +79,7 @@ Ni en el repo, ni en el bus, ni en los prompts. Ficheros 0600 fuera del repo
 
 ```
 AGENTE:  escribe código -> commit pequeño -> tools/agente-entrega.sh -> sigue
+ROOT:    lee el bus -> merge --no-ff -> md-build -> push a mainAGENTE:  escribe código -> commit pequeño -> md-agente-entrega -> sigue
 ROOT:    lee el bus -> merge --no-ff -> tools/build.sh -> push a main
 ```
 

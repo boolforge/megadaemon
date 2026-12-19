@@ -68,6 +68,16 @@ el comportamiento y los codigos de salida del script que sustituye.
 | `md-bundle` | `tools/construir-bundle.sh` | el bundle meta (el binario + el stack + el manifiesto con el SHA-256 de cada fichero) |
 | `md-movil-autocontenido` | `tools/crear-movil-autocontenido.sh` | el one-liner del movil CON EL PAQUETE DENTRO |
 | `md-bootstrap-canal` | `tools/bootstrap_canal.py` | diagnostico del canal (repo, herramientas, token, DNS, relay, tunel, key del MCP, CI) y su reparacion (`--apply`) |
+| `md-build` | `tools/build.sh` | compila con el candado y el guardian (un solo actor compila a la vez) |
+| `md-build-arm64-md-backup` | `tools/build_arm64_md_backup.sh` | compila `md-backup` para ARM64 (Android) con el NDK r26c |
+| `md-compilar-demangle-rust` | `tools/compilar-demangle-rust.sh` | compila el demangler canonico de Rust (rustc-demangle) sin `cargo` |
+| `md-verificar-movil` | `tools/verificar-movil.sh` | espera al movil por el tunel y dice que build trae (mismo texto y codigos) |
+| `md-estado` | `tools/estado.sh` | el tablon del enjambre en un comando (git, CI, backlog, gates, movil) |
+| `md-git-commit-retry` | `tools/git-commit-retry.sh` | commit con reintentos cuando otro worker tiene el `index.lock` |
+| `md-extraer-ghidra-script` | `tools/extraer-ghidra-script.sh` | extrae el GhidraScript del modulo Rust a `tools/ghidra-scripts/MdGhidra.java` |
+| `md-auditar-referencia` | `tools/auditar-referencia.sh` | audita las referencias fichero:linea de un informe contra un SHA |
+| `md-reconstruir` | `tools/reconstruir.sh` | reconstruccion multi-motor de un binario (Ghidra + Rizin + fusion) |
+| `md-re-claude-code` | `tools/re-claude-code.sh` | descarga el binario de Claude Code y extrae lo legible (los marcadores) |
 
 ```bash
 cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml

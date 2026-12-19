@@ -11,3 +11,14 @@ rust-version = "1.85"
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# MEASURED (2026-12-18): with the default of 16 code generation units the
+# linker of THIS toolchain (lld) rejected the binary of the crate with
+# "duplicate symbol: <object::goff::HeaderRecord>::parse::<&[u8]>": the
+# generic of the dependency was instantiated in two units of the binary and
+# the linker did not fold it.  ONE unit makes the link deterministic (and it
+# costs 30 seconds on a crate of 11.000 lines).
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

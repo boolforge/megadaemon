@@ -87,6 +87,12 @@ pub fn ahora_utc() -> String {
     )
 }
 
+// / The time in UTC (the shape of `date -u +%H:%M:%S`).
+pub fn hora_utc() -> String {
+    let (_, _, _, h, mi, s) = fecha_hora();
+    format!("{h:02}:{mi:02}:{s:02}")
+}
+
 // / The stamp of the name of the file: YYYYMMDD-HHMMSS (UTC).
 pub fn sello() -> String {
     let (a, m, d, h, mi, s) = fecha_hora();

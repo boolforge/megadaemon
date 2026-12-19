@@ -1,0 +1,47 @@
+{
+  "generator": "go2rust --llm-plan (the parasite: free external LLMs)",
+  "providers": [
+    {
+      "bodies_per_minute": 44.22,
+      "errors": 0,
+      "key_env": "GEMINI_API_KEY",
+      "minutes": 0.02,
+      "model": "gemini-3.5-flash-lite",
+      "name": "gemini",
+      "ok": 1,
+      "pace_secs": 4,
+      "signup": "a free key of the owner",
+      "tasks": 1
+    }
+  ],
+  "rows": [
+    {
+      "admission": "ok",
+      "bytes": 1318,
+      "error": null,
+      "expected_in_prompt": false,
+      "latency_ms": 1357,
+      "model": "gemini-3.5-flash-lite",
+      "path": "nativizacion/bodies/script_bodies/git-commit-retry.rs",
+      "provider": "gemini",
+      "rpc": "script/tools/git-commit-retry.sh",
+      "rustfmt": "ok",
+      "status": "ok"
+    }
+  ],
+  "seconds": 5,
+  "spec": "nativizacion/spec/scripts.json",
+  "totals": {
+    "corpus_rejected": 0,
+    "errors": 0,
+    "ok": 1,
+    "quotas": 0,
+    "recursive_rejected": 0,
+    "retries": 0,
+    "rust_ok": 1,
+    "skipped": 0,
+    "stub_rejected": 0,
+    "tasks": 1
+  },
+  "workers": 1
+}
