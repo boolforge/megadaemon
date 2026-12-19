@@ -46,14 +46,14 @@ jobs:
           ls /opt/djgpp/bin | head -5
 
       - name: 'the DOS tree of the version'
-        run: python3 /tmp/ags/tools/ci_tree.py --version '${{ inputs.version }}' --doswork '$AGS_DOSWORK' --toolchain '$AGS_TOOLCHAIN' --repo-root /tmp/ags
+        run: python3 /tmp/ags/tools/ci_tree.py --version '${{ inputs.version }}' --doswork "$AGS_DOSWORK" --toolchain "$AGS_TOOLCHAIN" --repo-root /tmp/ags
 
       - name: 'the build and the sweep (the gate)'
         run: |
           set -uo pipefail
           cd /tmp/ags
-          python3 tools/sweep.py --version '${{ inputs.version }}' --build \\
-            --json work/sweep_gate.json --tsv work/sweep_gate.tsv \\
+          python3 tools/sweep.py --version '${{ inputs.version }}' --build \
+            --json work/sweep_gate.json --tsv work/sweep_gate.tsv \
             --targets research/targets_gate.json --version-name '${{ inputs.version }}' || true
           echo '=== the summary ==='
           tail -20 work/sweep_gate.tsv || true
