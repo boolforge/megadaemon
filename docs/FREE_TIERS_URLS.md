@@ -58,6 +58,7 @@ from somebody else's catalog is not a model: it has to be PROBED.
 | AI21 (Jamba) | https://studio.ai21.com/ | `AI21_API_KEY` | the OpenAI shape of the platform |
 | Meta (Llama API) | https://llama.developer.meta.com/docs | `LLAMA_API_KEY` | the OpenAI shape of the platform |
 | Perplexity | https://docs.perplexity.ai/docs/getting-started/quickstart | `PERPLEXITY_API_KEY` | the console of the keys is https://www.perplexity.ai/settings/api |
+| Perplexity | https://console.perplexity.ai | `PERPLEXITY_API_KEY` | the AGENT API answers HTTP 403 `restricted_api_key`: it requires PAID CREDITS (the sign-up credits and the subscriptions of Pro or Max do not count).  The classic API of Sonar is RETIRED.  **The Search API answers 200 and it is FREE**: it is the native tool `md-perplexity-search` (crates/herramientas) |
 
 THE TWO THAT NEED NO KEY (the parasite uses them as the last resort):
 
@@ -248,3 +249,36 @@ THE DOORS THAT ARE NOT FREE (and they leave the rotation):
 
 The rotation keeps the tiers that ANSWER, and the ones that are spent are
 exhausted at once so the work moves on.
+
+## 10. THE AGENT API OF PERPLEXITY (the integration of 2026-12-18)
+
+The parasite learned the AGENT API of Perplexity (POST https://api.perplexity.ai/v1/agent):
+a new shape (the request has `input`, `instructions`, `effort`, `tools` and
+`max_output_tokens`; the answer is in `output[]` with the items of type
+`message` and in their `content[]` with the entries of type `output_text`
+and the run with the web search carries a `search_results` item that is not
+text).  The web search is a TOOL, so the tier is WEB GROUNDED: it is the tier
+that can write a body of the port with the documentation of the standard
+library of Rust at hand.
+
+MEASURED (with the key of the owner):
+
+* the Agent API answers HTTP 403 `restricted_api_key`: THE AGENT API REQUIRES
+  PAID CREDITS (the sign-up credits and the subscriptions of Pro or Max do not
+  count).  The tier is implemented and it waits for the credits of the console.
+* the Orchestrator API answers the same 403.
+* the classic API of Sonar is RETIRED: HTTP 403 `Sonar is now the Agent API.
+  Use /v1/responses instead of /chat/completions`.
+* the SEARCH API answers HTTP 200 and it is FREE: it is the native tool
+  `md-perplexity-search` (crates/herramientas/src/bin/md-perplexity-search.rs),
+  which asks for a query and prints the ranked web results (the title, the
+  URL and the snippet).  The key is read from PERPLEXITY_API_KEY and it never
+  goes to the argv.
+
+AND A BUG OF THE CRATE THAT THE INTEGRATION FOUND: the file of the config of
+curl took the name and the value of a header apart (`header = "Name": value`)
+instead of the whole header in one string (`header = "Name: value"`), so curl
+NEVER sent the header: the API answered HTTP 401 with a key that was correct.
+The tools that talk to a server with a token were affected (the MCP gateway,
+the OAuth of Drive and the new tool).  It is fixed, with a test.
+

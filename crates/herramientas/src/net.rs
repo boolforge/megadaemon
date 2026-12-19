@@ -492,7 +492,14 @@ fn escribir_config(headers: &[(String, String)]) -> Result<Option<PathBuf>, std:
         .mode(0o600)
         .open(&ruta)?;
     for (k, v) in headers {
-        writeln!(f, "header = \"{}\": {}", escapar(k), escapar(v))?;
+        // MEASURED (2026-12-18, the Perplexity Agent API): the file of the
+        // config of curl takes the WHOLE header in ONE quoted string
+        // ("header = \"Name: value\"").  It was written with the name and
+        // the value apart ("header = \"Name\": value"), so curl never sent
+        // the header: the API answered HTTP 401 with a key that was correct.
+        // The tools that talk to a server with a token (the MCP gateway, the
+        // Drive OAuth and the new Perplexity tool) were affected.
+        writeln!(f, "header = \"{}: {}\"", escapar(k), escapar(v))?;
     }
     f.flush()?;
     Ok(Some(ruta))

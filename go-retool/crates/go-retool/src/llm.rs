@@ -52,6 +52,19 @@ pub enum Shape {
     /// /v2/chat/completions of this key answers HTTP 405, and /v2/chat
     /// answers HTTP 200 with that shape.
     Cohere,
+    /// The AGENT API of Perplexity: POST {base} (/v1/agent) with
+    /// {"input", "instructions", "effort", "tools"}.  It is WEB GROUNDED: the
+    /// model searches the web while it answers, and that is the tier that
+    /// writes the bodies of the port (the disassembly of a Go function of the
+    /// original is rare in the training data).
+    ///
+    /// MEASURED (2026-12-18, the OpenAPI of Perplexity and its quickstart):
+    /// the body has "input" (the question), "instructions" (the standing
+    /// rules), "effort", "tools", "response_format" and "previous_response_id";
+    /// the answer is in output[] (the items with type "message") and in their
+    /// content[] (the entries with type "output_text").  A run with the web
+    /// search also carries a "search_results" item.
+    PerplexityAgent,
     /// Google AI Studio: POST {base}/{model}:generateContent?key={KEY}.
     Gemini,
     /// Pollinations: GET {base}/{prompt} (the answer is plain text).
@@ -97,6 +110,13 @@ pub struct Provider {
     /// model that the free compute serves changes with the image that the
     /// owner starts).
     pub model_env: Option<&'static str>,
+    /// The LEVEL OF EFFORT of the provider (the Perplexity Agent API: the
+    /// level bundles a model, the tools and the limits, so it is the robust
+    /// way to ask: a model id dies, an effort level is maintained).
+    ///
+    /// MEASURED (2026-12-18, the OpenAPI of Perplexity): "effort: Effort to
+    /// run, as name, name@latest, or name@<version>".
+    pub effort: Option<&'static str>,
 }
 
 /// The free providers that the parasite can use.
@@ -114,6 +134,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 4,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "groq",
@@ -131,6 +152,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 2,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "openrouter",
@@ -152,6 +174,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 3,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "cerebras",
@@ -166,6 +189,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 1,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "mistral",
@@ -181,6 +205,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "nvidia",
@@ -197,6 +222,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 2,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "pollinations",
@@ -210,6 +236,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 45,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         // THE PROVIDERS THAT ARE BEING SEALED (the secrets
         // MEGADAEMON_LLM_<PROVIDER> of the repository).
@@ -231,6 +258,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 4,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "zai",
@@ -255,6 +283,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 3,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "cohere",
@@ -271,6 +300,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 3,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         // THE TIER THAT COSTS NOTHING AND NEEDS NO SIGNUP: the endpoint of
         // OVHcloud answers HTTP 200 with NO key (MEASURED by the main
@@ -286,6 +316,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         // THE TIER THAT IS PAID: the key of the vault answers (MEASURED
         // live, 2026-12-17: MiniMax-M3.1-Flash -> HTTP 200), but it spends
@@ -305,6 +336,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "minimax-anthropic",
@@ -318,6 +350,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "vertex",
@@ -331,6 +364,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "cloudflare",
@@ -344,6 +378,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
 
         // THE FREE TIERS THAT THE OWNER CAN SEAL (the secrets
@@ -371,6 +406,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "chutes",
@@ -387,6 +423,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 2,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "sambanova",
@@ -404,6 +441,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 5,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "deepinfra",
@@ -420,6 +458,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "together",
@@ -437,6 +476,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "fireworks",
@@ -448,6 +488,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "hyperbolic",
@@ -465,6 +506,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "novita",
@@ -483,6 +525,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 5,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "siliconflow",
@@ -503,6 +546,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 1,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         // THE QWEN CLOUD OF THE OWNER (the regional route of the international
         // Model Studio: ap-southeast-1.maas.qwencloudapi.com).
@@ -527,6 +571,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 3,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "modelscope",
@@ -547,6 +592,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 3,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "dashscope",
@@ -559,6 +605,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "moonshot",
@@ -572,6 +619,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "stepfun",
@@ -587,6 +635,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 2,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "deepseek",
@@ -602,6 +651,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "ai21",
@@ -613,6 +663,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "llama",
@@ -624,17 +675,40 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
+        // THE AGENT API OF PERPLEXITY: the tier that writes the bodies of the
+        // port with the WEB at hand (the disassembly of a Go function of the
+        // original is rare in the training data).
+        //
+        // MEASURED (2026-12-18, with the key of the owner): the classic API
+        // of Sonar is RETIRED (it answers HTTP 403: Sonar is now the Agent
+        // API, use /v1/responses instead of /chat/completions) and the Agent
+        // API answers HTTP 403 restricted_api_key: the Agent API requires
+        // PAID CREDITS (the sign-up credits and the subscriptions of Pro or
+        // Max do not count).  The tier waits for the credits of the console
+        // (https://console.perplexity.ai) and the FREE part of the platform is
+        // the Search API, which is the native tool md-perplexity-search of
+        // crates/herramientas.
+        //
+        // MEASURED (2026-12-18, the OpenAPI of Perplexity): the level of
+        // effort is the robust way to ask (it bundles a model, the tools and
+        // the limits) and the tools of the request are the web search, the
+        // fetch of a url, the finance search, the people search, the image
+        // search, the browser and the code execution with a sandbox.
         Provider {
             name: "perplexity",
-            shape: Shape::OpenAi,
-            base: "https://api.perplexity.ai/chat/completions",
-            model: "sonar",
+            shape: Shape::PerplexityAgent,
+            base: "https://api.perplexity.ai/v1/agent",
+            // The model comes from the level of effort (it is not sent: a model
+            // overrides the one of the level).
+            model: "",
             env: Some("PERPLEXITY_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 5,
             endpoint_env: None,
             model_env: None,
+            effort: Some("medium"),
         },
         Provider {
             name: "hunyuan",
@@ -646,6 +720,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: None,
             model_env: None,
+            effort: None,
         },
         Provider {
             name: "bedrock",
@@ -660,6 +735,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: Some("MEGADAEMON_BEDROCK_ENDPOINT"),
             model_env: None,
+            effort: None,
         },
         // THE FREE COMPUTE OF THE OWNER: the answer to the agent running out
         // of tokens.  ANY endpoint that speaks the OpenAI shape becomes a
@@ -687,6 +763,7 @@ pub fn providers() -> &'static [Provider] {
             pace_secs: 0,
             endpoint_env: Some("MEGADAEMON_FREEGPU_ENDPOINT"),
             model_env: Some("MEGADAEMON_FREEGPU_MODEL"),
+            effort: None,
         },
     ]
 }
@@ -1036,6 +1113,35 @@ fn request_of(
             }
             (url, Some(body), headers)
         }
+        Shape::PerplexityAgent => {
+            // MEASURED (2026-12-18, the OpenAPI of Perplexity): the body of
+            // the agent has "input" (the question), "instructions" (the
+            // standing rules of the system), "effort", "tools" and
+            // "max_output_tokens".  The web search is a TOOL, so the tier is
+            // web grounded.
+            let url = endpoint_of(provider);
+            let mut body = json!({
+                "input": user,
+                "instructions": system,
+                "tools": [{ "type": "web_search" }],
+                "max_output_tokens": 16384,
+                "stream": false,
+            });
+            // The LEVEL OF EFFORT carries a model, the tools and the limits.
+            if let Some(effort) = provider.effort {
+                body["effort"] = json!(effort);
+            }
+            // A MODEL overrides the model of the effort level.
+            let model = model_of(provider, model);
+            if !model.trim().is_empty() {
+                body["model"] = json!(model);
+            }
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            (url, Some(body.to_string()), headers)
+        }
         Shape::Cohere => {
             // MEASURED (2026-12-18): the route is /v2/chat and the answer
             // is the text of the parts of message.content.
@@ -1321,6 +1427,39 @@ fn extract(provider: &Provider, text: &str) -> Result<String, String> {
                 }
                 other => Err(format!("the answer has an unexpected content: {other}")),
             }
+        }
+        Shape::PerplexityAgent => {
+            // MEASURED (2026-12-18): the answer is in output[] (the items with
+            // type "message") and in their content[] (the entries with type
+            // "output_text").  The run with the web search also carries a
+            // "search_results" item, which is NOT text: it is skipped.
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let items = value
+                .get("output")
+                .and_then(|v| v.as_array())
+                .ok_or("the answer has no output")?;
+            let mut out = String::new();
+            for item in items {
+                if item.get("type").and_then(|v| v.as_str()) != Some("message") {
+                    continue;
+                }
+                let Some(contents) = item.get("content").and_then(|v| v.as_array()) else {
+                    continue;
+                };
+                for content in contents {
+                    if content.get("type").and_then(|v| v.as_str()) != Some("output_text") {
+                        continue;
+                    }
+                    if let Some(text) = content.get("text").and_then(|v| v.as_str()) {
+                        out.push_str(text);
+                    }
+                }
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
         }
         Shape::Cohere => {
             // MEASURED (2026-12-18): the answer of Cohere v2 is
@@ -2180,7 +2319,10 @@ mod tests {
             // is the business of available().
             let has_endpoint = !provider.base.trim().is_empty()
                 || provider.endpoint_env.is_some();
+            // A model can come from the LEVEL OF EFFORT (the Perplexity Agent
+            // API: the level bundles a model that the platform maintains).
             let has_model = !provider.model.trim().is_empty()
+                || provider.effort.is_some()
                 || provider.model_env.is_some();
             assert!(has_endpoint, "the provider {} has no endpoint", provider.name);
             assert!(has_model, "the provider {} has no model", provider.name);
@@ -2241,6 +2383,57 @@ mod tests_puerto {
         assert!(
             body.contains("fn "),
             "the reference does not carry a function: {body}"
+        );
+    }
+
+    /// MEASURED (2026-12-18, the OpenAPI of Perplexity and its quickstart): the
+    /// answer of the AGENT API is in output[] (the items with type "message")
+    /// and in their content[] (the entries with type "output_text").  A run
+    /// with the web search also carries a "search_results" item, which is NOT
+    /// text: the extractor has to skip it.
+    #[test]
+    fn el_agente_de_perplexity_se_lee_del_output() {
+        let answer = r#"{
+            "id": "resp_1",
+            "status": "completed",
+            "output": [
+                {"type": "search_results", "results": [{"url": "https://example.org"}]},
+                {"type": "message", "role": "assistant",
+                 "content": [
+                    {"type": "output_text", "text": "the first part", "annotations": []},
+                    {"type": "output_text", "text": " and the second", "annotations": []}
+                 ]}
+            ],
+            "usage": {"input_tokens": 20, "output_tokens": 30}
+        }"#;
+        let provider = providers()
+            .iter()
+            .find(|p| p.name == "perplexity")
+            .expect("the agent API of Perplexity is in the catalog");
+        let text = extract(provider, answer).expect("the answer is read");
+        assert_eq!(text, "the first part and the second");
+        // The web search is a TOOL: the request carries it.
+        let prompt = Prompt {
+            system: "the rules".to_string(),
+            user: "the question".to_string(),
+        };
+        let (url, body, headers) = request_of(
+            provider,
+            "",
+            &prompt,
+            Some("THE_KEY"),
+            "the rules",
+            "the question",
+            false,
+        );
+        assert_eq!(url, "https://api.perplexity.ai/v1/agent");
+        assert!(
+            body.unwrap().contains("web_search"),
+            "the request does not carry the web search"
+        );
+        assert!(
+            headers.iter().any(|h| h.contains("Authorization: Bearer")),
+            "the request does not carry the key"
         );
     }
 }

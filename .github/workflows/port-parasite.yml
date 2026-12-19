@@ -34,7 +34,7 @@ on:
         # and OpenRouter answered 0 of 76 requests.  nvidia is in the list
         # because ONE key opens 33 models; when the secret is not there, the
         # provider is skipped and the report says so.
-        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter'
+        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter,perplexity'
         required: false
       workers:
         description: 'How many LLM calls in parallel'
@@ -96,6 +96,7 @@ jobs:
       # says so.
       NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
       QWENCLOUD_API_KEY: ${{ secrets.MEGADAEMON_LLM_QWENCLOUD }}
+      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
       # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
       # the repository).  MEASURED (2026-12-18): a MISSING key is not an
       # error: the provider is skipped and the report says so.  Every one of
@@ -307,6 +308,7 @@ jobs:
       MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
       NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
       QWENCLOUD_API_KEY: ${{ secrets.MEGADAEMON_LLM_QWENCLOUD }}
+      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
       # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
       # the repository).  MEASURED (2026-12-18): a MISSING key is not an
       # error: the provider is skipped and the report says so.  Every one of

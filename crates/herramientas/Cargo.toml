@@ -27,6 +27,10 @@ name = "megadaemon_herramientas"
 path = "src/lib.rs"
 
 [[bin]]
+name = "md-perplexity-search"
+path = "src/bin/md-perplexity-search.rs"
+
+[[bin]]
 name = "md-mirror"
 path = "src/bin/md-mirror.rs"
 
