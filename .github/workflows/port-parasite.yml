@@ -96,7 +96,6 @@ jobs:
       # says so.
       NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
       QWENCLOUD_API_KEY: ${{ secrets.MEGADAEMON_LLM_QWENCLOUD }}
-      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
       # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
       # the repository).  MEASURED (2026-12-18): a MISSING key is not an
       # error: the provider is skipped and the report says so.  Every one of
@@ -314,7 +313,6 @@ jobs:
       MINIMAX_API_KEY: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
       NVIDIA_API_KEY: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
       QWENCLOUD_API_KEY: ${{ secrets.MEGADAEMON_LLM_QWENCLOUD }}
-      PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
       # THE KEYS OF EVERY FREE TIER (the secrets MEGADAEMON_LLM_<PROVIDER> of
       # the repository).  MEASURED (2026-12-18): a MISSING key is not an
       # error: the provider is skipped and the report says so.  Every one of
