@@ -194,3 +194,75 @@ jobs:
           name: port-parasite-report
           path: /tmp/parasite
           if-no-files-found: warn
+
+
+  # ---------------------------------------------------------------------
+  # AGS 2.06: the free LLMs draft the C bodies of the engine.
+  #
+  # The LLM is a DRAFTER ONLY. Nothing produced here is trusted: every draft
+  # must still survive a DJGPP GCC 2.8.1 build and a normalized-instruction
+  # diff against the original image before it may enter src/.
+  #
+  # TRAP (measured): the secrets context is NOT available in a step if: - the
+  # whole workflow stops parsing and the run ends with ZERO jobs. Keys travel
+  # in env: only.
+  # ---------------------------------------------------------------------
+  ags-parasite:
+    name: the free LLMs draft the AGS 2.06 bodies
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      MEGADAEMON_LLM_GEMINI: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      MEGADAEMON_LLM_GROQ: ${{ secrets.MEGADAEMON_LLM_GROQ }}
+      MEGADAEMON_LLM_SAMBANOVA: ${{ secrets.MEGADAEMON_LLM_SAMBANOVA }}
+      MEGADAEMON_LLM_NVIDIA: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
+      MEGADAEMON_LLM_MISTRAL: ${{ secrets.MEGADAEMON_LLM_MISTRAL }}
+      MEGADAEMON_LLM_ZAI: ${{ secrets.MEGADAEMON_LLM_ZAI }}
+      MEGADAEMON_LLM_CHUTES: ${{ secrets.MEGADAEMON_LLM_CHUTES }}
+      MEGADAEMON_LLM_DEEPINFRA: ${{ secrets.MEGADAEMON_LLM_DEEPINFRA }}
+      MEGADAEMON_LLM_NOVITA: ${{ secrets.MEGADAEMON_LLM_NOVITA }}
+      MEGADAEMON_LLM_MODELSCOPE: ${{ secrets.MEGADAEMON_LLM_MODELSCOPE }}
+      MEGADAEMON_LLM_HUGGINGFACE: ${{ secrets.MEGADAEMON_LLM_HUGGINGFACE }}
+      MEGADAEMON_LLM_SILICONFLOW: ${{ secrets.MEGADAEMON_LLM_SILICONFLOW }}
+      MEGADAEMON_LLM_HYPERBOLIC: ${{ secrets.MEGADAEMON_LLM_HYPERBOLIC }}
+      MEGADAEMON_LLM_QWENCLOUD: ${{ secrets.MEGADAEMON_LLM_QWENCLOUD }}
+      MEGADAEMON_LLM_STEPFUN: ${{ secrets.MEGADAEMON_LLM_STEPFUN }}
+      MEGADAEMON_LLM_PERPLEXITY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
+      MEGADAEMON_LLM_CEREBRAS: ${{ secrets.MEGADAEMON_LLM_CEREBRAS }}
+      MEGADAEMON_LLM_MINIMAX: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+      MEGADAEMON_LLM_COHERE: ${{ secrets.MEGADAEMON_LLM_COHERE }}
+      MEGADAEMON_LLM_DEEPSEEK: ${{ secrets.MEGADAEMON_LLM_DEEPSEEK }}
+    steps:
+      - name: 'binutils for objdump'
+        run: |
+          set -u -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils >/dev/null
+          objdump --version | head -1
+      - name: 'the AGS repository (public, branch pre250)'
+        run: |
+          set -u -o pipefail
+          git clone --depth 1 --branch pre250             https://github.com/boolforge/ags2_decomp.git /tmp/ags
+          ls -l /tmp/ags/ags206/orig/ac.coff
+      - name: 'the free LLMs write the bodies'
+        env:
+          BUDGET: ${{ inputs.budget }}
+          WORKERS: ${{ inputs.workers }}
+        run: |
+          set -u -o pipefail
+          BUDGET=${BUDGET:-1500}
+          WORKERS=${WORKERS:-4}
+          python3 /tmp/ags/tools/parasite_ci.py             --coff /tmp/ags/ags206/orig/ac.coff             --manifest /tmp/ags/ags206/parasite_manifest.json             --out /tmp/drafts             --budget "$BUDGET"             --workers "$WORKERS"
+      - name: 'verify the provider keys (no key is ever printed)'
+        run: |
+          set -u -o pipefail
+          cp /tmp/ags/tools/verify_provider_keys.sh /tmp/verify.sh || exit 0
+          bash /tmp/verify.sh || true
+      - name: 'the drafts'
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ags-parasite-drafts
+          path: /tmp/drafts
+          if-no-files-found: warn
