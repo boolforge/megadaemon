@@ -257,6 +257,12 @@ jobs:
         working-directory: rust-core
         run: |
           set -u -o pipefail
+          # MEASURED (2026-12-18, the run 50440197181): the build with
+          # --offline answered "no matching package named addr2line found" and
+          # the port did NOT compile, after the parasite had written 121 bodies
+          # (120 of them parse as Rust).  The fetch (with the network of the
+          # runner) fills the cache and the build stays offline afterwards.
+          cargo fetch --locked
           cargo test --offline --test antigravity_port
           cargo test --offline --test port_conformance
       - name: 'the counter of the port'
