@@ -51,9 +51,12 @@ jobs:
       - name: 'the list of the version (the MISMATCHING list when it exists)'
         run: |
           set -u -o pipefail
-          LIST=/tmp/ags/research/targets_${VERSION}.json
-          if [ -f "$LIST" ]; then
-            echo "::notice::the mismatch list of $VERSION is used"
+          LIST=""
+          for cand in "/tmp/ags/research/targets_${VERSION}.json" "/tmp/ags/research/targets_${VERSION//./}.json"; do
+            if [ -f "$cand" ]; then LIST="$cand"; break; fi
+          done
+          if [ -n "$LIST" ]; then
+            echo "::notice::the mismatch list of $VERSION is used: $LIST"
             echo "TARGETS=$LIST" >> "$GITHUB_ENV"
           else
             echo "::notice::no mismatch list for $VERSION: every function is a candidate there"
@@ -64,10 +67,13 @@ jobs:
           set -u -o pipefail
           mkdir -p /tmp/drafts
           LANES=groq,nvidia,cohere,gemini
+          # 12 runners share 4 keys: the per-lane interval is multiplied so the
+          # lanes do not 429 each other (the measured fix, commit 5ab19f6).
+          SHARE=3
           if [ -n "${TARGETS:-}" ]; then
-            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --targets "$TARGETS" --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" || true
+            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --targets "$TARGETS" --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" --lane-share "$SHARE" --max-wait 180 || true
           else
-            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --all --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" || true
+            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --all --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" --lane-share "$SHARE" --max-wait 180 || true
           fi
           ls /tmp/drafts | wc -l
       - name: 'the build of the version (best effort: the toolchain may be missing)'
