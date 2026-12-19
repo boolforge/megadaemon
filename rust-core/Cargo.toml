@@ -85,7 +85,7 @@ ring = "0.17"          # Ed25519 (certificado propio) + CSPRNG del canal KDE Con
 # tree: the feature is empty and the dependencies are the ones that
 # were already there.
 rsa = { version = "0.10.0", features = ["sha1", "pkcs1v15"] }
-rusqlite = { version = "0.43", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS
+rusqlite = { version = "0.44", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS
 # TLS del canal KDE Connect.  `rustls` ya estaba en el árbol por `ureq`
 # (mismo proveedor `ring`), así que esto NO añade crates nuevos: sólo hace
 # el crate accessible directamente.
