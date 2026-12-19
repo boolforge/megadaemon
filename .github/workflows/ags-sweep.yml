@@ -1,0 +1,92 @@
+name: ags-sweep
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version to sweep (a matrix always runs 2.07, 2.20 and 2.50)'
+        default: 'all'
+      budget:
+        description: 'The number of functions to draft per runner'
+        default: '120'
+      workers:
+        description: 'The lanes in parallel per runner (4 lanes are usable)'
+        default: '4'
+      build:
+        description: 'Try to build the tree of the version under DJGPP (best effort)'
+        default: 'no'
+permissions:
+  contents: read
+concurrency:
+  group: ags-sweep
+  cancel-in-progress: false
+jobs:
+  sweep:
+    name: 'sweep ${{ matrix.version }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['2.07', '2.20', '2.50']
+    env:
+      VERSION: ${{ matrix.version }}
+      BUDGET: ${{ inputs.budget }}
+      WORKERS: ${{ inputs.workers }}
+      # the lanes (measured 2026-12-19: groq needs a browser User-Agent,
+      # cohere is /v2/chat and answers a different shape, gemini's free quota
+      # comes and goes, nvidia is slow with a long prompt)
+      MEGADAEMON_LLM_GEMINI: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
+      MEGADAEMON_LLM_GROQ: ${{ secrets.MEGADAEMON_LLM_GROQ }}
+      MEGADAEMON_LLM_NVIDIA: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
+      MEGADAEMON_LLM_COHERE: ${{ secrets.MEGADAEMON_LLM_COHERE }}
+    steps:
+      - name: 'binutils and dosbox'
+        run: |
+          set -u -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils dosbox >/dev/null
+          objdump --version | head -1
+      - name: 'the AGS repository (public, branch pre250)'
+        run: |
+          set -u -o pipefail
+          git clone --depth 1 --branch pre250 https://github.com/boolforge/ags2_decomp.git /tmp/ags
+          # the drafter knows the paths of each version (work/parasite/draft_shard.py)
+          ls -d /tmp/ags/ags* | head -12
+          ls /tmp/ags/research/ | head -20
+      - name: 'the target list of the version (the sweep of the AGS session)'
+        run: |
+          set -u -o pipefail
+          LIST=/tmp/ags/research/targets_${VERSION}.json
+          if [ -f "$LIST" ]; then
+            echo "::notice::the target list of $VERSION is there"
+            echo "TARGETS=$LIST" >> "$GITHUB_ENV"
+          else
+            echo "::notice::no target list for $VERSION yet: the whole symbol list is drafted"
+            echo "TARGETS=" >> "$GITHUB_ENV"
+          fi
+      - name: 'the free LLMs draft the bodies (the drafter of the other session)'
+        run: |
+          set -u -o pipefail
+          mkdir -p /tmp/drafts
+          LANES=groq,nvidia,cohere,gemini
+          if [ -n "${TARGETS:-}" ]; then
+            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --targets "$TARGETS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" || true
+          else
+            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --all --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" || true
+          fi
+          ls /tmp/drafts | head -10
+      - name: 'the build of the version (best effort: the toolchain may be missing)'
+        if: ${{ inputs.build == 'yes' }}
+        continue-on-error: true
+        run: |
+          set -u -o pipefail
+          echo "::notice::the DJGPP 2.8.1 toolchain is not in the repository: the build needs it (TRAPS: the DOS 127-character line limit, the stripped backslashes of make 3.76.1 and the 8.3 name of libstdcxx.a)"
+          ls /tmp/ags/ags${VERSION:0:1}* 2>/dev/null | head -5 || true
+      - name: 'the drafts (the artefact is always uploaded)'
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ags-sweep-${{ matrix.version }}
+          path: /tmp/drafts
+          if-no-files-found: warn
+          retention-days: 7
