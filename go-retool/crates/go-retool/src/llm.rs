@@ -507,11 +507,18 @@ pub fn providers() -> &'static [Provider] {
         Provider {
             name: "modelscope",
             shape: Shape::OpenAi,
+            // MEASURED (2026-12-18): the route of the inference answers (the
+            // list of the models answers HTTP 200 with 43 models and the
+            // header is Authorization: Bearer with the ACCESS TOKEN of the
+            // account).  The token is created in the console AFTER the login
+            // with the account of ALIBABA CLOUD, and the account has to be
+            // LINKED and the REAL-NAME VERIFICATION done: without it the token
+            // answers 401 even when it is valid.
             base: "https://api-inference.modelscope.cn/v1/chat/completions",
-            model: "Qwen/Qwen2.5-Coder-32B-Instruct",
+            model: "Qwen/Qwen3.8-27B",
             env: Some("MODELSCOPE_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 3,
             endpoint_env: None,
             model_env: None,
         },
