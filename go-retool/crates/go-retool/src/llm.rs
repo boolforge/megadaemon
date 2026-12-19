@@ -2105,6 +2105,19 @@ pub fn repair(body: &str, stub: &str) -> Option<String> {
 /// that the LLM answered.
 pub fn body_file(fn_name: &str, signature: &str, body: &str) -> String {
     let mut out = String::new();
+    // MEASURED (2026-12-18, the run 50413294006): the spec of the CORE does
+    // not carry the signature of the function (the keys are the
+    // disassembly, the callees and the literals) and the file was written
+    // without the list of the arguments: "fn <name>" alone is not Rust and
+    // NONE of the 370 bodies parsed ("0 of them parse as Rust").  While the
+    // spec of the core does not carry the signature, the body is written with
+    // an empty one, so the file PARSES (the wave of the core needs the
+    // signature in the spec to be useful).
+    let signature = if signature.trim().is_empty() {
+        "()"
+    } else {
+        signature
+    };
     out.push_str(&format!("fn {fn_name}{signature}\n"));
     out.push_str(body);
     out.push('\n');

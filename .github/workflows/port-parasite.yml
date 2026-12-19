@@ -156,7 +156,10 @@ jobs:
           CORE: ${{ inputs.core }}
         run: |
           set -u -o pipefail
-          if [ -n "${CORE:-}" ]; then
+          # MEASURED (2026-12-18): the flag used to test for a NON-EMPTY
+          # string, so the default (no) turned the core ON and the parasite
+          # walked the 5,465 functions of the core instead of the 333 RPCs.
+          if [ "${CORE:-no}" = "yes" ] || [ "${CORE:-no}" = "true" ]; then
             SPEC=artifacts/re/evidence/core_spec.json
           else
             SPEC=artifacts/re/evidence/llm_spec.json
@@ -178,8 +181,10 @@ jobs:
           PROVIDERS=${PROVIDERS:-zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,deepseek,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter}
           WORKERS=${WORKERS:-4}
           BUDGET=${BUDGET:-2400}
-          CORE_FLAG=${CORE:+--core}
-          if [ -n "${CORE:-}" ]; then
+          if [ "${CORE:-no}" = "yes" ] || [ "${CORE:-no}" = "true" ]; then
+            CORE_FLAG="--core"
+          fi
+          if [ -n "${CORE_FLAG:-}" ]; then
             SPEC=artifacts/re/evidence/core_spec.json
           else
             SPEC=artifacts/re/evidence/llm_spec.json
