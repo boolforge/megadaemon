@@ -504,6 +504,30 @@ pub fn providers() -> &'static [Provider] {
             endpoint_env: None,
             model_env: None,
         },
+        // THE QWEN CLOUD OF THE OWNER (the regional route of the international
+        // Model Studio: ap-southeast-1.maas.qwencloudapi.com).
+        //
+        // MEASURED (2026-12-18, with the key of the owner): the route
+        // EXISTS (the OpenAI shape answers HTTP 401 and not 404) but the key
+        // is REFUSED by EVERY route and EVERY region: the international one
+        // (dashscope-intl.aliyuncs.com), the Chinese one
+        // (dashscope.aliyuncs.com), the Singapore one (the base of the owner)
+        // and two more (ap-northeast-1 and eu-central-1).  The key starts
+        // with e2b_ and not with sk_: the keys of the Model Studio are sk_,
+        // so this one is probably bound to a WORKSPACE and needs the header
+        // X-DashScope-WorkSpace.  It stays in the catalog: when the key works
+        // (or the workspace arrives), the tier answers.
+        Provider {
+            name: "qwencloud",
+            shape: Shape::OpenAi,
+            base: "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1/chat/completions",
+            model: "qwen4-max",
+            env: Some("QWENCLOUD_API_KEY"),
+            signup: true,
+            pace_secs: 3,
+            endpoint_env: None,
+            model_env: None,
+        },
         Provider {
             name: "modelscope",
             shape: Shape::OpenAi,
