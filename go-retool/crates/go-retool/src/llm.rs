@@ -791,6 +791,21 @@ pub fn available() -> Vec<&'static Provider> {
                 .unwrap_or(false),
             None => true,
         })
+        // MEASURED (2026-12-18): the Vertex AI of Google Cloud does not need
+        // a static token: the file of the credentials mints one (the refresh
+        // flow needs no signature), so the provider is available when the
+        // file is there.
+        .filter(|provider| {
+            if provider.env != Some("GOOGLE_CLOUD_ACCESS_TOKEN") {
+                return true;
+            }
+            std::env::var("GOOGLE_CLOUD_ACCESS_TOKEN")
+                .map(|value| !value.trim().is_empty())
+                .unwrap_or(false)
+                || std::env::var("GOOGLE_APPLICATION_CREDENTIALS")
+                    .map(|ruta| std::path::Path::new(&ruta).is_file())
+                    .unwrap_or(false)
+        })
         // The Workers AI needs the account of the owner too.
         .filter(|provider| !provider.base.contains("{account}") || account().is_some())
         .collect()
@@ -847,6 +862,62 @@ impl Failure {
             quota: false,
         }
     }
+}
+
+
+/// The bearer of the ADC of Google Cloud, minted from the file of the
+/// credentials (the refresh flow of OAuth 2: a plain POST with the client id,
+/// the client secret and the refresh token, and NO signature).
+///
+/// MEASURED (2026-12-18, the credential of the owner): the ADC is an
+/// authorized_user (the kind that the gcloud creates with the default
+/// application-default login) and its scope is the one that the login asked
+/// for.
+pub fn bearer_de_adc() -> Option<String> {
+    let ruta = std::env::var("GOOGLE_APPLICATION_CREDENTIALS").ok()?;
+    let texto = std::fs::read_to_string(&ruta).ok()?;
+    let valor: Value = serde_json::from_str(&texto).ok()?;
+    if valor.get("type").and_then(|v| v.as_str()) != Some("authorized_user") {
+        return None;
+    }
+    let client_id = valor.get("client_id")?.as_str()?;
+    let client_secret = valor.get("client_secret")?.as_str()?;
+    let refresh_token = valor.get("refresh_token")?.as_str()?;
+    let cuerpo = format!(
+        "grant_type=refresh_token&client_id={}&client_secret={}&refresh_token={}",
+        percent_encode(client_id),
+        percent_encode(client_secret),
+        percent_encode(refresh_token)
+    );
+    let dir = std::env::temp_dir().join(format!("md-adc-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let url = "https://oauth2.googleapis.com/token";
+    let headers = vec!["Content-Type: application/x-www-form-urlencoded".to_string()];
+    let result = curl(&dir, url, Some(&cuerpo), &headers, 30);
+    let _ = std::fs::remove_dir_all(&dir);
+    let (status, text, error, _retry) = result.map_err(|e| e.to_string()).ok()?;
+    if !(200..300).contains(&status) {
+        return None;
+    }
+    let value: Value = serde_json::from_str(&text).ok()?;
+    value
+        .get("access_token")
+        .and_then(|v| v.as_str())
+        .map(|t| t.to_string())
+}
+
+/// The percent encoding of a value of a form (the body of the refresh).
+fn percent_encode(texto: &str) -> String {
+    let mut out = String::with_capacity(texto.len());
+    for b in texto.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
 }
 
 /// The counter of the temporary files (one parasite, many workers).
@@ -1217,8 +1288,14 @@ fn request_of(
             })
             .to_string();
             let mut headers = vec!["Content-Type: application/json".to_string()];
-            if let Some(key) = key {
-                headers.push(format!("Authorization: Bearer {key}"));
+            // MEASURED (2026-12-18, the credential of the owner): the ADC of
+            // Google Cloud is an authorized_user (the refresh token of the
+            // gcloud), so the bearer is not a static token (it expires in an
+            // hour): the file of the credentials MINTS one and the refresh
+            // flow of OAuth is a plain POST that needs NO signature.
+            let token = key.map(|k| k.to_string()).or_else(bearer_de_adc);
+            if let Some(token) = token {
+                headers.push(format!("Authorization: Bearer {token}"));
             }
             (url, Some(body), headers)
         }

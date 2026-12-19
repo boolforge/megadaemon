@@ -34,7 +34,7 @@ on:
         # and OpenRouter answered 0 of 76 requests.  nvidia is in the list
         # because ONE key opens 33 models; when the secret is not there, the
         # provider is skipped and the report says so.
-        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter,perplexity'
+        default: 'zai,gemini,nvidia,freegpu,huggingface,sambanova,chutes,novita,siliconflow,modelscope,dashscope,moonshot,qwencloud,stepfun,ai21,llama,perplexity,hunyuan,bedrock,groq,cerebras,cohere,openrouter,perplexity,vertex'
         required: false
       workers:
         description: 'How many LLM calls in parallel'
@@ -117,6 +117,14 @@ jobs:
       AI21_API_KEY: ${{ secrets.MEGADAEMON_LLM_AI21 }}
       LLAMA_API_KEY: ${{ secrets.MEGADAEMON_LLM_LLAMA }}
       PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
+      # THE CREDENTIAL OF GOOGLE CLOUD: the file of the credentials (the ADC)
+      # is written by a step of the job and the parasite MINTS its own bearer
+      # from it (the refresh flow of OAuth needs NO signature), so a token
+      # that expires in an hour is not a secret to keep in the repository.
+      MEGADAEMON_GOOGLE_ADC: ${{ secrets.MEGADAEMON_GOOGLE_ADC }}
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/md-gcp-adc.json
+      GOOGLE_CLOUD_PROJECT: ${{ secrets.MEGADAEMON_GOOGLE_PROJECT }}
+      GOOGLE_CLOUD_LOCATION: us-central1
       HUNYUAN_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUNYUAN }}
       BEDROCK_API_KEY: ${{ secrets.MEGADAEMON_LLM_BEDROCK }}
       # THE FREE COMPUTE OF THE OWNER: the endpoint, the model and the key of
@@ -139,6 +147,16 @@ jobs:
             ~/.cargo/git
             rust-core/target
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}-${{ hashFiles('go-retool/Cargo.lock') }}
+      - name: 'the credential of Google Cloud (the ADC of the owner)'
+        run: |
+          set -u -o pipefail
+          if [ -n "${MEGADAEMON_GOOGLE_ADC:-}" ]; then
+            printf '%s' "$MEGADAEMON_GOOGLE_ADC" > /tmp/md-gcp-adc.json
+            chmod 600 /tmp/md-gcp-adc.json
+            echo '::notice::the credential of Google Cloud is in the runner'
+          else
+            echo '::notice::there is no credential of Google Cloud: the tier of the Vertex AI is skipped'
+          fi
       - name: 'the native tool (go2rust)'
         run: |
           set -u -o pipefail
@@ -334,6 +352,14 @@ jobs:
       AI21_API_KEY: ${{ secrets.MEGADAEMON_LLM_AI21 }}
       LLAMA_API_KEY: ${{ secrets.MEGADAEMON_LLM_LLAMA }}
       PERPLEXITY_API_KEY: ${{ secrets.MEGADAEMON_LLM_PERPLEXITY }}
+      # THE CREDENTIAL OF GOOGLE CLOUD: the file of the credentials (the ADC)
+      # is written by a step of the job and the parasite MINTS its own bearer
+      # from it (the refresh flow of OAuth needs NO signature), so a token
+      # that expires in an hour is not a secret to keep in the repository.
+      MEGADAEMON_GOOGLE_ADC: ${{ secrets.MEGADAEMON_GOOGLE_ADC }}
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/md-gcp-adc.json
+      GOOGLE_CLOUD_PROJECT: ${{ secrets.MEGADAEMON_GOOGLE_PROJECT }}
+      GOOGLE_CLOUD_LOCATION: us-central1
       HUNYUAN_API_KEY: ${{ secrets.MEGADAEMON_LLM_HUNYUAN }}
       BEDROCK_API_KEY: ${{ secrets.MEGADAEMON_LLM_BEDROCK }}
       # THE FREE COMPUTE OF THE OWNER: the endpoint, the model and the key of
@@ -348,6 +374,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: 'the Rust toolchain (stable)'
         uses: dtolnay/rust-toolchain@stable
+      - name: 'the credential of Google Cloud (the ADC of the owner)'
+        run: |
+          set -u -o pipefail
+          if [ -n "${MEGADAEMON_GOOGLE_ADC:-}" ]; then
+            printf '%s' "$MEGADAEMON_GOOGLE_ADC" > /tmp/md-gcp-adc.json
+            chmod 600 /tmp/md-gcp-adc.json
+            echo '::notice::the credential of Google Cloud is in the runner'
+          else
+            echo '::notice::there is no credential of Google Cloud: the tier of the Vertex AI is skipped'
+          fi
       - name: 'the native tool (go2rust)'
         run: |
           set -u -o pipefail
