@@ -1,0 +1,72 @@
+# ags-deliverables.yml — uploads ONE archive of the ags2_decomp deliverables
+# (source trees ags206/207/220/250, research, tools, work, status docs) to the
+# owner's Google Drive folder. No credential is printed or moved to any session.
+# RULES (measured the hard way):
+#  - the artifact fallback runs FIRST, with if: always(), so a Drive failure
+#    cannot kill the only copy.
+#  - the Drive step is continue-on-error: true.
+#  - secrets only in env:, never in a step if:.
+name: ags-deliverables
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'branch of boolforge/ags2_decomp to archive'
+        default: 'pre250'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: ags-deliverables
+  cancel-in-progress: false
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 'build the archive from the fork'
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b "$REF" https://github.com/boolforge/ags2_decomp.git /tmp/ags2
+          cd /tmp/ags2
+          git log --oneline -1
+          tar --exclude=.git --exclude=node_modules --exclude=__pycache__ --exclude='*.pyc' -czf /tmp/ags2_decomp_deliverables.tar.gz ags206 ags207 ags220 ags250 research tools work docs STATUS_MEASURED.md STATUS.md STRATEGY.md TRAPS.md HANDOFF.md NOW.md WORKLOG.md README.md
+          ls -l /tmp/ags2_decomp_deliverables.tar.gz
+          sha256sum /tmp/ags2_decomp_deliverables.tar.gz
+      - name: 'FALLBACK FIRST: artifact upload (runs even if Drive fails)'
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ags2_decomp-deliverables-2026-12-19
+          path: /tmp/ags2_decomp_deliverables.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+      - name: 'materialize the Drive credential'
+        env:
+          MEGADAEMON_GDRIVE_CREDENTIAL: ${{ secrets.MEGADAEMON_GDRIVE_CREDENTIAL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MEGADAEMON_GDRIVE_CREDENTIAL:-}" ]; then
+            echo "::notice::no Drive credential in the repository; the Drive upload will be skipped"
+            exit 0
+          fi
+          mkdir -p /tmp/md-secrets
+          printf '%s' "$MEGADAEMON_GDRIVE_CREDENTIAL" | base64 -d > /tmp/md-secrets/gdrive_credentials.json
+          chmod 600 /tmp/md-secrets/gdrive_credentials.json
+          ls -l /tmp/md-secrets/gdrive_credentials.json
+      - name: 'PRIMARY (continue-on-error): upload the archive to the owner Drive folder'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ ! -s /tmp/md-secrets/gdrive_credentials.json ]; then
+            echo "::warning::no Drive credential; skipping the primary upload"
+            exit 1
+          fi
+          git clone --depth 1 https://github.com/boolforge/megadaemon.git /tmp/md
+          python3 /tmp/md/tools/drive_push.py \
+            --file /tmp/ags2_decomp_deliverables.tar.gz \
+            --folder 1mh2jTVwvIX-ad2Q4u4e3WTdLjR3_rVdV \
+            --name ags2_decomp_deliverables_2026-12-19.tar.gz \
+            --creds /tmp/md-secrets/gdrive_credentials.json
