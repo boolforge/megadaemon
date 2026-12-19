@@ -52,7 +52,7 @@ jobs:
         run: |
           set -u -o pipefail
           LIST=""
-          for cand in "/tmp/ags/research/targets_${VERSION}.json" "/tmp/ags/research/targets_${VERSION//./}.json"; do
+          for cand in "/tmp/ags/research/targets_gate_${VERSION}.json" "/tmp/ags/research/targets_gate_${VERSION//./}.json" "/tmp/ags/research/targets_${VERSION}.json" "/tmp/ags/research/targets_${VERSION//./}.json"; do
             if [ -f "$cand" ]; then LIST="$cand"; break; fi
           done
           if [ -n "$LIST" ]; then
