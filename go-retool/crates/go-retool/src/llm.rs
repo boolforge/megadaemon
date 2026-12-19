@@ -531,13 +531,15 @@ pub fn providers() -> &'static [Provider] {
         Provider {
             name: "modelscope",
             shape: Shape::OpenAi,
-            // MEASURED (2026-12-18): the route of the inference answers (the
-            // list of the models answers HTTP 200 with 43 models and the
-            // header is Authorization: Bearer with the ACCESS TOKEN of the
-            // account).  The token is created in the console AFTER the login
-            // with the account of ALIBABA CLOUD, and the account has to be
-            // LINKED and the REAL-NAME VERIFICATION done: without it the token
-            // answers 401 even when it is valid.
+            // MEASURED (2026-12-18, with the token of the owner): the route
+            // of the inference answers (the list of the models is HTTP 200 with
+            // 43 models) and the header is Authorization: Bearer with the
+            // ACCESS TOKEN of the account, but the token is REFUSED (HTTP
+            // 401 "a valid ModelScope token is supplied") with the prefix
+            // sk-ms- and without it.  The token is created in the console
+            // AFTER the login with the account of ALIBABA CLOUD, and the
+            // account has to be LINKED and the REAL-NAME VERIFICATION done:
+            // that is the most probable cause of the refusal.
             base: "https://api-inference.modelscope.cn/v1/chat/completions",
             model: "Qwen/Qwen3.8-27B",
             env: Some("MODELSCOPE_API_KEY"),
@@ -575,10 +577,14 @@ pub fn providers() -> &'static [Provider] {
             name: "stepfun",
             shape: Shape::OpenAi,
             base: "https://api.stepfun.com/v1/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the route is
+            // the right one (it answers a JSON 401 and not a 404) but the key
+            // is REFUSED ("Incorrect API key provided") with four models and
+            // with the dot of the sentence at its end.
             model: "step-1v8k",
             env: Some("STEPFUN_API_KEY"),
             signup: true,
-            pace_secs: 0,
+            pace_secs: 2,
             endpoint_env: None,
             model_env: None,
         },
@@ -586,6 +592,10 @@ pub fn providers() -> &'static [Provider] {
             name: "deepseek",
             shape: Shape::OpenAi,
             base: "https://api.deepseek.com/chat/completions",
+            // MEASURED (2026-12-18, with the key of the owner): the key
+            // AUTHENTICATES (the answer is HTTP 402 "Insufficient Balance"
+            // and not 401): the account needs a balance, so DeepSeek is not a
+            // free tier and it leaves the rotation of the CI.
             model: "deepseek-chat",
             env: Some("DEEPSEEK_API_KEY"),
             signup: true,
