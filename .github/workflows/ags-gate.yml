@@ -46,7 +46,7 @@ jobs:
           ls /opt/djgpp/bin | head -5
 
       - name: 'the DOS tree of the version'
-        run: python3 /tmp/ags/tools/ci_tree.py --version '${{ inputs.version }}' --doswork "$AGS_DOSWORK" --toolchain "$AGS_TOOLCHAIN" --repo-root /tmp/ags
+        run: python3 /tmp/ags/tools/ci_tree.py --version '${{ inputs.version }}' --doswork "$AGS_DOSWORK" --toolchain "$AGS_TOOLCHAIN" --dosbox "$AGS_DOSBOX" --repo-root /tmp/ags
 
       - name: 'the build and the sweep (the gate)'
         run: |
