@@ -4,13 +4,19 @@ on:
     inputs:
       budget:
         description: 'The number of functions to draft per runner and shard'
-        default: '60'
+        default: '45'
       shards:
         description: 'The number of shards per version (the runners = versions x shards)'
-        default: '4'
+        default: '2'
       build:
         description: 'Try to build the tree of the version under DJGPP (best effort)'
         default: 'no'
+      status:
+        description: 'mismatch = only the functions the gate can judge today; all = also the unmeasured ones'
+        default: 'mismatch'
+      share:
+        description: 'How many runners share a lane key (the per-lane interval is multiplied by it)'
+        default: '12'
 permissions:
   contents: read
 concurrency:
@@ -25,13 +31,18 @@ jobs:
       fail-fast: false
       max-parallel: 12
       matrix:
-        version: ['2.07', '2.20', '2.50']
-        shard: [0, 1, 2, 3]
+        # THE EIGHT VERSIONS THAT HAVE A MEASURED MISMATCH LIST: 2.07/2.20/2.50
+        # from the gate on the runners (research/targets_gate_*), 2.10/2.11/2.12/
+        # 2.21/2.22 from the sweeps the peer measured (pre250 bd5e633).
+        version: ['2.07', '2.10', '2.11', '2.12', '2.20', '2.21', '2.22', '2.50']
+        shard: [0, 1]
     env:
       VERSION: ${{ matrix.version }}
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ inputs.shards }}
       BUDGET: ${{ inputs.budget }}
+      STATUS: ${{ inputs.status }}
+      SHARE: ${{ inputs.share }}
       MEGADAEMON_LLM_GEMINI: ${{ secrets.MEGADAEMON_LLM_GEMINI }}
       MEGADAEMON_LLM_GROQ: ${{ secrets.MEGADAEMON_LLM_GROQ }}
       MEGADAEMON_LLM_NVIDIA: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
@@ -70,14 +81,20 @@ jobs:
         run: |
           set -u -o pipefail
           mkdir -p /tmp/drafts
-          LANES=groq,nvidia,cohere,gemini,cerebras,openrouter,minimax,zai,pollinations
-          # 12 runners share 4 keys: the per-lane interval is multiplied so the
-          # lanes do not 429 each other (the measured fix, commit 5ab19f6).
-          SHARE=2   # 12 runners over 9 lanes: at most two share a key
+          # THE ALIVE LANES FIRST (MEASURED 2026-12-20 with the real prompt):
+          # gemini and cerebras answer 200 with the C; nvidia answers when its
+          # reasoning is switched off; groq fits in its 8000 tokens per minute
+          # with a 2048-token completion; zai is sometimes overloaded and
+          # pollinations is saturated from time to time. cohere is OUT: its
+          # trial key has spent its 1000 calls per month.
+          LANES=gemini,cerebras,nvidia,groq,zai,minimax,openrouter,pollinations
+          # EVERY runner uses EVERY lane (one thread per lane), so SHARE is the
+          # number of runners that share the key: the per-lane interval is
+          # multiplied by it and the aggregate rate stays inside the limit.
           if [ -n "${TARGETS:-}" ]; then
-            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --targets "$TARGETS" --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" --lane-share "$SHARE" --max-wait 180 || true
+            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --targets "$TARGETS" --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" --lane-share "$SHARE" --max-wait 180 --status "$STATUS" --max-insns 400 || true
           else
-            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --all --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" --lane-share "$SHARE" --max-wait 180 || true
+            python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --all --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" --lane-share "$SHARE" --max-wait 180 --status "$STATUS" --max-insns 400 || true
           fi
           ls /tmp/drafts | wc -l
       - name: 'the build of the version (best effort: the toolchain may be missing)'
