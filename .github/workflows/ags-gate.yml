@@ -3,12 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'The engine tree to judge (2.07, 2.20, 2.50)'
+        description: 'The engine tree to judge (2.07, 2.10, 2.11, 2.12, 2.20, 2.21, 2.22, 2.50)'
         default: '2.20'
 permissions:
   contents: read
 concurrency:
-  group: ags-gate
+  # ONE GATE PER VERSION AT A TIME, but the VERSIONS RUN IN PARALLEL: the gate
+  # is CPU-bound and it needs no quota, so five versions can be judged at
+  # the same time (the sweep matrix below does the drafting in parallel).
+  group: ags-gate-${{ inputs.version }}
   cancel-in-progress: false
 jobs:
   gate:
