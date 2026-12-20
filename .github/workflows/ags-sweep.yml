@@ -4,7 +4,7 @@ on:
     inputs:
       budget:
         description: 'The number of functions to draft per runner and shard'
-        default: '40'
+        default: '60'
       shards:
         description: 'The number of shards per version (the runners = versions x shards)'
         default: '4'
@@ -36,6 +36,10 @@ jobs:
       MEGADAEMON_LLM_GROQ: ${{ secrets.MEGADAEMON_LLM_GROQ }}
       MEGADAEMON_LLM_NVIDIA: ${{ secrets.MEGADAEMON_LLM_NVIDIA }}
       MEGADAEMON_LLM_COHERE: ${{ secrets.MEGADAEMON_LLM_COHERE }}
+      MEGADAEMON_LLM_CEREBRAS: ${{ secrets.MEGADAEMON_LLM_CEREBRAS }}
+      MEGADAEMON_LLM_MINIMAX: ${{ secrets.MEGADAEMON_LLM_MINIMAX }}
+      MEGADAEMON_LLM_ZAI: ${{ secrets.MEGADAEMON_LLM_ZAI }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
     steps:
       - name: 'binutils and dosbox'
         run: |
@@ -66,10 +70,10 @@ jobs:
         run: |
           set -u -o pipefail
           mkdir -p /tmp/drafts
-          LANES=groq,nvidia,cohere,gemini
+          LANES=groq,nvidia,cohere,gemini,cerebras,openrouter,minimax,zai,pollinations
           # 12 runners share 4 keys: the per-lane interval is multiplied so the
           # lanes do not 429 each other (the measured fix, commit 5ab19f6).
-          SHARE=3
+          SHARE=2   # 12 runners over 9 lanes: at most two share a key
           if [ -n "${TARGETS:-}" ]; then
             python3 /tmp/ags/work/parasite/draft_shard.py --version "$VERSION" --targets "$TARGETS" --shard-index "$SHARD" --shard-count "$SHARDS" --out /tmp/drafts --limit "$BUDGET" --lanes "$LANES" --lane-share "$SHARE" --max-wait 180 || true
           else
