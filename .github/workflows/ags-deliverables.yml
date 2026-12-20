@@ -37,7 +37,7 @@ jobs:
           sha256sum /tmp/ags2_decomp_deliverables.tar.gz
       - name: 'FALLBACK FIRST: artifact upload (runs even if Drive fails)'
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ags2_decomp-deliverables-2026-12-19
           path: /tmp/ags2_decomp_deliverables.tar.gz

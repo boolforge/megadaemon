@@ -105,7 +105,7 @@ jobs:
           echo "::notice::the DJGPP 2.8.1 toolchain is not in the repository: the build needs it (TRAPS 10-18: the DOS 127-character line limit, the stripped backslashes of make 3.76.1, the 8.3 name of libstdcxx.a and the stderr that djrun.py loses)"
       - name: 'the drafts (the artefact is always uploaded)'
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ags-sweep-${{ matrix.version }}-${{ matrix.shard }}
           path: /tmp/drafts
