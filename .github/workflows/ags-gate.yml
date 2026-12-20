@@ -64,6 +64,25 @@ jobs:
           tail -20 work/sweep_gate.tsv || true
           python3 -c "import json;d=json.load(open('research/targets_gate.json'));print('targets',len(d.get('targets',[])));print('matched',d.get('matched'),'mismatched',d.get('mismatched'));print('counts',d.get('counts'))" || true
 
+      - name: 'the externals of the version (the calls that leave the engine)'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          cd /tmp/ags
+          VER='${{ inputs.version }}'
+          TREE=$(echo "$VER" | tr -d '.')
+          CAND=""
+          for o in /tmp/doswork/$TREE/src/*.o; do
+            if [ -f "$o" ]; then CAND="$CAND --candidate $o"; fi
+          done
+          for lib in /opt/djgpp/lib/libc.a /opt/djgpp/lib/libstdcxx.a /opt/djgpp/lib/libm.a /opt/djgpp/lib/libgpp.a; do
+            if [ -f "$lib" ]; then CAND="$CAND --candidate $lib"; fi
+          done
+          echo "::notice::the candidates of the externals: $(echo $CAND | wc -w) arguments"
+          mkdir -p "work/parasite/$VER"
+          python3 tools/resolve_externals.py --image "/tmp/ags/$TREE/orig/ac.coff"             --symbols "/tmp/ags/$TREE/orig/ac_symbols.txt" $CAND             --report "work/parasite/$VER/externals_report.json" --quiet || true
+          ls -la "work/parasite/$VER" || true
+
       - name: 'the result (always uploaded)'
         if: always()
         uses: actions/upload-artifact@v4
@@ -73,5 +92,6 @@ jobs:
             /tmp/ags/work/sweep_gate.json
             /tmp/ags/work/sweep_gate.tsv
             /tmp/ags/research/targets_gate.json
+            /tmp/ags/work/parasite/*/externals_report.json
           if-no-files-found: warn
           retention-days: 14
