@@ -10,6 +10,8 @@ name: analisis (CodeQL + Semgrep + Trivy)
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   schedule:
     - cron: '0 3 * * 1'
   workflow_dispatch:
@@ -28,6 +30,7 @@ concurrency:
 jobs:
   codeql:
     name: CodeQL (${{ matrix.language }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -52,6 +55,7 @@ jobs:
 
   semgrep:
     name: Semgrep (public rules + the rules of the project)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -74,6 +78,7 @@ jobs:
 
   trivy:
     name: Trivy (lockfiles, secrets, misconfig)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
