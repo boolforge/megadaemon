@@ -34,7 +34,18 @@
 | File | Name | Trigger | Size |
 |---|---|---|---|
 | `.github/workflows/build.yml` | `megadaemon-build` | push, pull_request, workflow_dispatch | 64,679 bytes |
+| `.github/workflows/bots.yml` | `bots` | pull_request, schedule, workflow_dispatch | advisory external reviewers |
+| `.github/workflows/analisis.yml` | `analisis (CodeQL + Semgrep + Trivy)` | push, pull_request, schedule, workflow_dispatch | security reports |
 | `.github/workflows/canal.yml` | `canal` | workflow_dispatch + `schedule` every 20 minutes | 3,700 bytes |
+
+`analisis.yml` now also runs on same-repository pull requests to `main`.
+Fork pull requests skip the SARIF-upload jobs because their `GITHUB_TOKEN`
+cannot write security events. The analysis reports are advisory; the existing
+`build.yml` remains the project CI. Its stable **`megadaemon-build / quality
+required`** job fails unless syntax/in-repo gates, the focused quality job, and
+the full Rust-core suite all succeed. Main stays unprotected, as required by
+the documented direct-push agent workflow; maintainers can make this aggregate
+required if they later enable branch protection.
 
 `build.yml` sets a concurrency group (`:25-26`):
 `megadaemon-${{ github.event.pull_request.number || github.ref }}` with

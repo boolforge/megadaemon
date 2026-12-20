@@ -568,6 +568,30 @@ jobs:
       - name: "the whole suite of rust-core"
         run: crates/quality/target/release/md-quality suite
 
+  quality-required:
+    name: quality required
+    if: always()
+    needs:
+      - sintaxis
+      - quality
+      - quality-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless all core quality gates passed
+        env:
+          SYNTAX_RESULT: ${{ needs.sintaxis.result }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          SUITE_RESULT: ${{ needs['quality-suite'].result }}
+        run: |
+          set -euo pipefail
+          for result in "$SYNTAX_RESULT" "$QUALITY_RESULT" "$SUITE_RESULT"; do
+            test "$result" = success || {
+              echo "A core quality gate failed, was skipped, or was cancelled: $result"
+              exit 1
+            }
+          done
+
   # THE PIPELINE OF REVERSE ENGINEERING (rust-core/src/re_pipeline.rs).
   #
   # MEASURED (2026-12-15): the binary could not be built in the sandbox of the
