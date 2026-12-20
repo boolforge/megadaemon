@@ -189,7 +189,7 @@ jobs:
           DONE=$(grep -h -c -E 'super::llm_bodies::|Engine::' rust-core/src/antigravity_port/*.rs 2>/dev/null | paste -sd+ | bc 2>/dev/null || echo 0)
           echo "::notice::the port of the original: $DONE of $TOTAL RPC methods have the exact answer of the original, $PENDING are pending"
       - name: 'the report of the parasite port'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: port-parasite-report
           path: /tmp/parasite
@@ -261,7 +261,7 @@ jobs:
           bash /tmp/verify.sh || true
       - name: 'the drafts'
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ags-parasite-drafts
           path: /tmp/drafts
