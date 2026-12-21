@@ -41,7 +41,7 @@ rarfile==4.5
 rich==15.0.0
 selectolax==0.4.13
 shellingham==1.5.4
-soupsieve==4.1.4
+soupsieve==4.1.6
 structlog==26.1.0
 tenacity==9.1.4
 texttable==1.7.0
