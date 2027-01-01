@@ -39,7 +39,7 @@ sha2 = "0.10"
 # aws-lc-rs instead of ring: compiles a lot of C (slow and heavy) and the binary
 # It is not the one that has been measured.  Fixed to 3.5.2 (the daemon version,
 # rust-core/Cargo.toml) el proveedor es ring.
-ureq = { version = "=3.5.2", features = ["rustls", "json"] }
+ureq = { version = "=3.6.1", features = ["rustls", "json"] }
 
 [profile.release]
 opt-level = 2
